@@ -97,12 +97,19 @@ data:
   server.conf: |
     # Each declared path of an extension is proxied, prefix stripped, to its
     # upstream once infrared-api's /v1/auth/check (the /_ext_auth location)
-    # accepts the session: only a GitHub sign-in passes, and its login is sent
-    # as X-Infrared-Github with the proxy secret. The browser's Cookie and
-    # Authorization never reach the extension, and its Set-Cookie never reaches
-    # the browser. The proxy headers repeat the /api/ location's, because a
-    # location's own proxy_set_header drops the inherited ones. No add_header
-    # here, so the server's security headers still apply.
+    # accepts the session. The check answers with one header, never both and
+    # never neither, which goes on as the proxy's own: X-Infrared-Github, a
+    # GitHub login (a GitHub sign-in's, or the one a person signed in with
+    # Google linked), or X-Infrared-User, the User of a person signed in with
+    # Google who linked none, which the API passes only behind its rollout flag
+    # slotGoogleIdentity and for the people of the Workspace groups
+    # api.slotGoogleGroups lists. An empty value sends no header and replaces
+    # the browser's own, so a browser can set neither. Both go with the proxy
+    # secret. The browser's Cookie and Authorization never reach the extension,
+    # and its Set-Cookie never reaches the browser. The proxy headers repeat the
+    # /api/ location's, because a location's own proxy_set_header drops the
+    # inherited ones. No add_header here, so the server's security headers still
+    # apply.
     {{- range $exts }}
     {{- $e := . }}
     {{- range $e.paths }}
@@ -110,6 +117,7 @@ data:
     location ^~ /ext/{{ $e.id }}/{{ . }}/ {
       auth_request /_ext_auth;
       auth_request_set $ext_github $upstream_http_x_infrared_github;
+      auth_request_set $ext_user $upstream_http_x_infrared_user;
       proxy_pass http://{{ $e.name }}/{{ . }}/;
       proxy_http_version 1.1;
       proxy_set_header Host $http_host;
@@ -119,6 +127,7 @@ data:
       proxy_set_header X-Forwarded-Prefix /ext/{{ $e.id }};
       proxy_set_header Connection "";
       proxy_set_header X-Infrared-Github $ext_github;
+      proxy_set_header X-Infrared-User $ext_user;
       proxy_set_header X-Infrared-Proxy-Secret "{{ $e.proxySecret }}";
       proxy_set_header Cookie "";
       proxy_set_header Authorization "";

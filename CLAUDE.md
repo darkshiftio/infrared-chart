@@ -36,6 +36,14 @@ The Helm chart for Infrared (`charts/infrared`), published to
   and the operator the Secret `<fullname>-edge-proof` (key `credential`); no
   template renders it. No Secret holds
   the root user's password or its hash: no template names `infrared-admin`.
+- ADR 0042's A13, the extension slot's Google identity (workspace TODO: the sales hire's
+  access to Sales Hub): env `INFRARED_SLOT_GOOGLE_GROUPS` (`api.slotGoogleGroups`, the
+  Workspace groups whose people the slot passes with `X-Infrared-User`, comma-joined, at
+  most five, lower case) on the API alone, rendered only when set. Its rollout flag
+  `slotGoogleIdentity` is infrared-api's, set in `api.flags` and never here. Each extension
+  location reads both of the check's headers (`$ext_github`, `$ext_user`) and sends both
+  (`X-Infrared-Github`, `X-Infrared-User`): an empty value sends no header and replaces
+  the browser's own, and infrared-ui's `test/nginx/fixtures` are this ConfigMap's render.
 - ADR 0053, Infrared as the OpenID Connect provider of the install's tools: env
   `INFRARED_OIDC` (`oidc.enabled`) and `INFRARED_OIDC_GRAFANA_URL`
   (`oidc.grafanaURL`, a trailing slash trimmed) for the API and the operator,

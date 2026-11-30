@@ -1384,6 +1384,13 @@ check extensions.yaml "declared paths only for field-notes" '^    location \^~ /
 check extensions.yaml "everything else under /ext/<id>/ is 404" '^    location \^~ /ext/(back-office|field-notes)/ \{$' 2
 check extensions.yaml "every proxied location asks /_ext_auth first" '^      auth_request /_ext_auth;$' 4
 check extensions.yaml "login from the auth response" '^      proxy_set_header X-Infrared-Github [$]ext_github;$' 4
+# The check answers with one of two headers (the API's rollout flag slotGoogleIdentity; ADR 0042's A13): each
+# location reads both and sends both, and an empty value sends no header and replaces the browser's own, so a
+# browser can set neither.
+check extensions.yaml "the login is read from the auth response in every location" '^      auth_request_set [$]ext_github [$]upstream_http_x_infrared_github;$' 4
+check extensions.yaml "the User is read from the auth response in every location" '^      auth_request_set [$]ext_user [$]upstream_http_x_infrared_user;$' 4
+check extensions.yaml "the User from the auth response, beside the login" '^      proxy_set_header X-Infrared-User [$]ext_user;$' 4
+check extensions.yaml "nothing but the auth response's variables sets the two names" '^ +(auth_request_set|proxy_set_header) +(X-Infrared-User|X-Infrared-Github|[$]ext_(user|github)) ' 16
 check extensions.yaml "back-office's locations send its own proxy secret" \
   '^      proxy_set_header X-Infrared-Proxy-Secret "__EXT_PROXY_SECRET_BACK_OFFICE__";$' 2
 check extensions.yaml "field-notes', with none of its own, the shared one" '^      proxy_set_header X-Infrared-Proxy-Secret "__EXT_PROXY_SECRET__";$' 2
@@ -2154,6 +2161,40 @@ refuse "a callers' address over plain http fails" "at '/api/callersURL'" --set a
 refuse "a callers' address with a path fails" "at '/api/callersURL'" --set api.callersURL=https://hooks.example.com/api
 refuse "a public write address with a path fails" "at '/telemetry/publicURL'" \
   --set telemetry.publicURL=https://telemetry.example.com/api
+# The extension slot's Google identity (api.slotGoogleGroups; ADR 0042's A13 and ADR 0020): the API's rollout
+# flag slotGoogleIdentity is infrared-api's, set in api.flags like any flag, so it needs no value here; the groups
+# whose people it passes reach the API alone, comma-joined, only when listed, at most five, each an address.
+helm template infrared "$chart" -n infrared --set 'api.slotGoogleGroups={infrared-darkshift-sales@darkshift.io}' \
+  --set api.flags.slotGoogleIdentity=true >"$out/slot-groups.yaml"
+helm template infrared "$chart" -n infrared --set 'api.slotGoogleGroups={sales@example.com,ops-sales@example.com}' >"$out/slot-groups-two.yaml"
+helm template infrared "$chart" -n infrared --set-json 'api.slotGoogleGroups=[]' >"$out/slot-groups-empty.yaml"
+if helm lint --strict "$chart" --set 'api.slotGoogleGroups={sales@example.com}' >"$out/lint.log" 2>&1; then ok "lint with a group listed for the extension slot"
+else cat "$out/lint.log"; bad "lint with a group listed for the extension slot"; fi
+envs slot-groups; envs slot-groups-two; envs slot-groups-empty
+check defaults.env "no group is listed for the extension slot by default" '^INFRARED_SLOT_GOOGLE_GROUPS=' 0
+check slot-groups-empty.env "emptied, none is listed" '^INFRARED_SLOT_GOOGLE_GROUPS=' 0
+has slot-groups.env "a listed group reaches the API" 'INFRARED_SLOT_GOOGLE_GROUPS="infrared-darkshift-sales@darkshift.io"'
+has slot-groups-two.env "a list is comma-joined, in order" 'INFRARED_SLOT_GOOGLE_GROUPS="sales@example.com,ops-sales@example.com"'
+slot_env='^            - name: INFRARED_SLOT_GOOGLE_GROUPS$'
+if [[ "$(objn slot-groups Deployment infrared-api "$slot_env")" == 1 && "$(grep -cE -- "$slot_env" "$out/slot-groups.yaml")" == 1 ]]; then
+  ok "the groups reach the API alone"
+else bad "the extension slot's groups reach another container, or not the API"; fi
+check slot-groups.yaml "the rollout flag is a flag like any: api.flags renders it, as a string, with no value of its own" '^  slotGoogleIdentity: "true"$' 1
+check defaults.yaml "the flag is off by default: no ConfigMap key" 'slotGoogleIdentity' 0
+# The generated Secrets are given fixed values, so the two renders can be compared.
+slot_fixed=(--set "setup.token=ci-setup,session.key=ci-session,mcp.token=ci-mcp,mcp.access.token=ci-mcp-access")
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" >"$out/slot-groups-plain.yaml"
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" --set 'api.slotGoogleGroups={sales@example.com,ops-sales@example.com}' >"$out/slot-groups-fixed.yaml"
+slot_diff="$(diff "$out/slot-groups-plain.yaml" "$out/slot-groups-fixed.yaml" || true)"
+if [[ "$(grep -c '^<' <<<"$slot_diff" || true)" == 0 && "$(grep -E '^>' <<<"$slot_diff" | grep -vcE '^> +#' || true)" == 2 ]]; then
+  ok "listing groups adds the API's one variable, with its comment, and changes nothing else"
+else bad "listing groups for the extension slot changed more than the API's environment"; fi
+refuse "a slot group that is no address fails" "at '/api/slotGoogleGroups/0'" --set 'api.slotGoogleGroups={sales}'
+refuse "a slot group in capitals fails" "at '/api/slotGoogleGroups/0'" --set 'api.slotGoogleGroups={Sales@Example.com}'
+refuse "a slot group with a comma in it fails, since the list is comma-joined" "at '/api/slotGoogleGroups/0'" \
+  --set 'api.slotGoogleGroups={a@example.com\,b@example.com}'
+refuse "six slot groups fail" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,b@b.io,c@b.io,d@b.io,e@b.io,f@b.io}'
+refuse "a slot group listed twice fails" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,a@b.io}'
 # The edge's proof (api.clientAddressProof.enabled, workspace TODO 473, F4;
 # ADR 0066 D2): off by default, nothing gets it; on, with the client address
 # header, the API and the operator get the same Secret, <fullname>-edge-proof,
@@ -3001,7 +3042,7 @@ if [ -s "$out/private-edge-refusals.log" ] &&
 else bad "a refused Cloudflare credential is printed, or nothing was refused"; fi
 
 step "kubeconform"
-for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted; do
+for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

@@ -182,6 +182,14 @@ spec:
               value: {{ . | quote }}
             {{- end }}
             {{- end }}
+            {{- with $c.slotGoogleGroups }}
+            # The Workspace groups whose active people the extension slot passes when
+            # they signed in with Google and linked no GitHub login (api.slotGoogleGroups),
+            # as X-Infrared-User, while the API's rollout flag slotGoogleIdentity is on
+            # (set in api.flags). The directory reads each. Only when listed.
+            - name: INFRARED_SLOT_GOOGLE_GROUPS
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- if .Values.oidc.enabled }}
             # Infrared as the OpenID Connect provider of the install's own tools
             # (oidc.enabled, ADR 0053), at the Installation's sign-in URL's

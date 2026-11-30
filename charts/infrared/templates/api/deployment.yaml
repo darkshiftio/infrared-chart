@@ -51,6 +51,14 @@ the kubelet does not update. */}}
 {{- $volumes = append $volumes (dict "name" "support-chat" "secret" (dict "secretName" . "items" (list (dict "key" $.Values.supportChat.hmacKeySecret.key "path" "hmac-key")) "optional" true)) }}
 {{- $mounts = append $mounts (dict "name" "support-chat" "mountPath" "/var/run/infrared/support-chat" "readOnly" true) }}
 {{- end }}
+{{- with .Values.api.mail.passwordSecret.name }}
+{{- /* The mail sender's password (api.mail.passwordSecret), read once at start. */}}
+{{- $volumes = append $volumes (dict "name" "mail" "secret" (dict "secretName" . "items" (list (dict "key" $.Values.api.mail.passwordSecret.key "path" "password")))) }}
+{{- $mounts = append $mounts (dict "name" "mail" "mountPath" "/var/run/infrared/mail" "readOnly" true) }}
+{{- end }}
+{{- if and .Values.api.mail.addr (not .Values.api.mail.from) }}
+{{- fail "api.mail.addr names a mail server and api.mail.from is empty: set the address invitations come from, such as Infrared <hello@example.com>" }}
+{{- end }}
 {{- if include "infrared.metricsClients" . }}
 {{- /* The metrics' door from the stage clients on (observability.metricsAuth):
 the API's own ServiceAccount token, of the door's audience, which it sends with
@@ -309,6 +317,24 @@ spec:
             668), behind the API's rollout flag supportChat: each value only when set,
             and the API answers 404 until every one is, the key is in its file and an
             org is listed. */}}
+            {{- with .Values.api.mail }}
+            {{- if .addr }}
+            # The mail sender (api.mail): the SMTP server invitations go out
+            # through, their From, and a sign-in when the server takes one.
+            - name: INFRARED_SMTP_ADDR
+              value: {{ .addr | quote }}
+            - name: INFRARED_SMTP_FROM
+              value: {{ .from | quote }}
+            {{- with .username }}
+            - name: INFRARED_SMTP_USERNAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .passwordSecret.name }}
+            - name: INFRARED_SMTP_PASSWORD_FILE
+              value: /var/run/infrared/mail/password
+            {{- end }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.supportChat.baseUrl }}
             # The support desk's address in a browser (supportChat.baseUrl).
             - name: INFRARED_SUPPORT_CHAT_BASE_URL

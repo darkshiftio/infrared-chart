@@ -1444,6 +1444,24 @@ api:
     # older, the group gives no role until it is read again. infrared-operator's
     # GitHub team sync keeps its own ten minutes.
     maxAge: 10m
+  # The mail sender, for the emails Infrared sends: today an invitation (the
+  # rollout flag invitePeople). Empty addr sends none, and the person who
+  # invites passes on the link Infrared gives them.
+  mail:
+    # -- The SMTP server, host:port (INFRARED_SMTP_ADDR), such as
+    # smtp-relay.gmail.com:587. STARTTLS is used when offered, and required on 587.
+    addr: ""
+    # -- The From of every email (INFRARED_SMTP_FROM), such as
+    # `Infrared <hello@example.com>`. Required with addr.
+    from: ""
+    # -- The SMTP sign-in (INFRARED_SMTP_USERNAME). Empty relays without one, as a
+    # Google Workspace SMTP relay that allows the cluster's egress address does.
+    username: ""
+    # -- The Secret holding the SMTP password, read once at start: set name with
+    # username.
+    passwordSecret:
+      name: ""
+      key: password
 
 ui:
   image:

@@ -36,6 +36,11 @@ The Helm chart for Infrared (`charts/infrared`), published to
   and the operator the Secret `<fullname>-edge-proof` (key `credential`); no
   template renders it. No Secret holds
   the root user's password or its hash: no template names `infrared-admin`.
+- The mail sender (`api.mail`, the API's invitations behind the rollout flag
+  `invitePeople`): env `INFRARED_SMTP_ADDR`, `INFRARED_SMTP_FROM`,
+  `INFRARED_SMTP_USERNAME`, and `INFRARED_SMTP_PASSWORD_FILE` at
+  `/var/run/infrared/mail/password` from `api.mail.passwordSecret`, rendered only
+  when `addr` is set; `addr` without `from` fails the render.
 - ADR 0053, Infrared as the OpenID Connect provider of the install's tools: env
   `INFRARED_OIDC` (`oidc.enabled`) and `INFRARED_OIDC_GRAFANA_URL`
   (`oidc.grafanaURL`, a trailing slash trimmed) for the API and the operator,

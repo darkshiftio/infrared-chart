@@ -894,6 +894,41 @@
             }
           }
         },
+        "mail": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The mail sender for the emails Infrared sends, today invitations (rollout flag invitePeople); empty addr sends none.",
+          "properties": {
+            "addr": {
+              "type": "string",
+              "pattern": "^$|^[^:\\s]+:[0-9]{1,5}$",
+              "description": "INFRARED_SMTP_ADDR: the SMTP server, host:port; empty sends no email."
+            },
+            "from": {
+              "type": "string",
+              "description": "INFRARED_SMTP_FROM: the From of every email, an address or Name <address>; required with addr."
+            },
+            "username": {
+              "type": "string",
+              "description": "INFRARED_SMTP_USERNAME: the SMTP sign-in; empty relays without one."
+            },
+            "passwordSecret": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The Secret holding the SMTP password, mounted as INFRARED_SMTP_PASSWORD_FILE.",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The Secret's name; empty mounts none."
+                },
+                "key": {
+                  "type": "string",
+                  "description": "Its key."
+                }
+              }
+            }
+          }
+        },
         "metricsPort": {
           "type": "integer",
           "minimum": 1,

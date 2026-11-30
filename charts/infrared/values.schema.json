@@ -904,6 +904,41 @@
           },
           "description": "INFRARED_SLOT_GOOGLE_GROUPS (api, comma-joined): the Workspace groups, at most five lower-case addresses, whose active people the extension slot passes when they signed in with Google and linked no GitHub login, as X-Infrared-User, while the API's rollout flag slotGoogleIdentity is on. The directory reads each group, mapped by a team or not. Empty, as by default: such a person gets 401, and nothing renders."
         },
+        "mail": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The mail sender for the emails Infrared sends, today invitations (rollout flag invitePeople); empty addr sends none.",
+          "properties": {
+            "addr": {
+              "type": "string",
+              "pattern": "^$|^[^:\\s]+:[0-9]{1,5}$",
+              "description": "INFRARED_SMTP_ADDR: the SMTP server, host:port; empty sends no email."
+            },
+            "from": {
+              "type": "string",
+              "description": "INFRARED_SMTP_FROM: the From of every email, an address or Name <address>; required with addr."
+            },
+            "username": {
+              "type": "string",
+              "description": "INFRARED_SMTP_USERNAME: the SMTP sign-in; empty relays without one."
+            },
+            "passwordSecret": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The Secret holding the SMTP password, mounted as INFRARED_SMTP_PASSWORD_FILE.",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The Secret's name; empty mounts none."
+                },
+                "key": {
+                  "type": "string",
+                  "description": "Its key."
+                }
+              }
+            }
+          }
+        },
         "metricsPort": {
           "type": "integer",
           "minimum": 1,

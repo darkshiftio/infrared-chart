@@ -44,6 +44,11 @@ The Helm chart for Infrared (`charts/infrared`), published to
   location reads both of the check's headers (`$ext_github`, `$ext_user`) and sends both
   (`X-Infrared-Github`, `X-Infrared-User`): an empty value sends no header and replaces
   the browser's own, and infrared-ui's `test/nginx/fixtures` are this ConfigMap's render.
+- The mail sender (`api.mail`, the API's invitations behind the rollout flag
+  `invitePeople`): env `INFRARED_SMTP_ADDR`, `INFRARED_SMTP_FROM`,
+  `INFRARED_SMTP_USERNAME`, and `INFRARED_SMTP_PASSWORD_FILE` at
+  `/var/run/infrared/mail/password` from `api.mail.passwordSecret`, rendered only
+  when `addr` is set; `addr` without `from` fails the render.
 - ADR 0053, Infrared as the OpenID Connect provider of the install's tools: env
   `INFRARED_OIDC` (`oidc.enabled`) and `INFRARED_OIDC_GRAFANA_URL`
   (`oidc.grafanaURL`, a trailing slash trimmed) for the API and the operator,

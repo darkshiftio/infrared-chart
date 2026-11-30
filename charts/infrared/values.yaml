@@ -1444,6 +1444,17 @@ api:
     # older, the group gives no role until it is read again. infrared-operator's
     # GitHub team sync keeps its own ten minutes.
     maxAge: 10m
+  # -- The Workspace groups whose active people the extension slot passes when they
+  # signed in with Google and linked no GitHub login (INFRARED_SLOT_GOOGLE_GROUPS,
+  # comma-joined; rendered only when set), at most five addresses: while the API's
+  # rollout flag slotGoogleIdentity is on (`api.flags.slotGoogleIdentity: true`), its
+  # check answers such a person with X-Infrared-User, their User's name, which
+  # nginx sends the extension in place of X-Infrared-Github, and the extension's own
+  # list decides who gets in. The directory (api.directory) reads each group, mapped
+  # by a team or not; with it off nobody is in a group. Empty (the default), or the
+  # flag off: such a person gets 401, as before. Set it only after the release that
+  # carries this value is Synced: an older chart's schema refuses the key.
+  slotGoogleGroups: []
   # The mail sender, for the emails Infrared sends: today an invitation (the
   # rollout flag invitePeople). Empty addr sends none, and the person who
   # invites passes on the link Infrared gives them.
@@ -1489,8 +1500,11 @@ ui:
   affinity: {}
   topologySpreadConstraints: []
   # -- Extensions: services the org runs that the UI shows in its rail and proxies at
-  # /ext/<id>/<path>/, one location per declared path, to signed-in GitHub users only.
-  # Anything else under /ext/<id>/ is 404. Empty (the default) leaves the slot off: no
+  # /ext/<id>/<path>/, one location per declared path, to signed-in people with a GitHub
+  # login (a GitHub sign-in's, or the one a Google sign-in linked), who go upstream as
+  # X-Infrared-Github, and, behind the API's rollout flag slotGoogleIdentity, to the people
+  # of api.slotGoogleGroups' groups, who go upstream as X-Infrared-User. Anything else
+  # under /ext/<id>/ is 404. Empty (the default) leaves the slot off: no
   # ConfigMap, mount or env. `upstream` is an FQDN and port, because nginx's resolver
   # ignores search domains. Each extension gets a proxy secret of its own, which the
   # UI sends it alone as X-Infrared-Proxy-Secret, so no extension's copy lets anyone

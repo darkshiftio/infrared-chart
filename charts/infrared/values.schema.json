@@ -894,6 +894,16 @@
             }
           }
         },
+        "slotGoogleGroups": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._+-]{0,63}@[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+          },
+          "description": "INFRARED_SLOT_GOOGLE_GROUPS (api, comma-joined): the Workspace groups, at most five lower-case addresses, whose active people the extension slot passes when they signed in with Google and linked no GitHub login, as X-Infrared-User, while the API's rollout flag slotGoogleIdentity is on. The directory reads each group, mapped by a team or not. Empty, as by default: such a person gets 401, and nothing renders."
+        },
         "mail": {
           "type": "object",
           "additionalProperties": false,

@@ -44,6 +44,12 @@ The Helm chart for Infrared (`charts/infrared`), published to
   location reads both of the check's headers (`$ext_github`, `$ext_user`) and sends both
   (`X-Infrared-Github`, `X-Infrared-User`): an empty value sends no header and replaces
   the browser's own, and infrared-ui's `test/nginx/fixtures` are this ConfigMap's render.
+- ADR 0076, item 1, and ADR 0020 (its update of 2026-11-30), an extension in the simple
+  view's rail: an entry of `ui.extensions` may set `simple: true`, which
+  `/extensions.json` carries only when it is true, so infrared-ui's simple rail lists the
+  extension while infrared-api's rollout flag `simpleViewExtensions` is on. The flag is the
+  API's, set in `api.flags` and never here, so there is no chart value for it; nginx's
+  snippets are the same with `simple` as without, and only the UI's checksum differs.
 - The mail sender (`api.mail`, the API's invitations behind the rollout flag
   `invitePeople`): env `INFRARED_SMTP_ADDR`, `INFRARED_SMTP_FROM`,
   `INFRARED_SMTP_USERNAME`, and `INFRARED_SMTP_PASSWORD_FILE` at

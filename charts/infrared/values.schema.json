@@ -1115,6 +1115,10 @@
                   "existingSecret"
                 ]
               },
+              "simple": {
+                "type": "boolean",
+                "description": "List the extension in the simple view's rail too, after Products and Changes, for each person who may open it and with no count, while the API's rollout flag simpleViewExtensions is on (set in api.flags). Default false: the simple view lists no extension. The full view's rail lists every extension either way."
+              },
               "badge": {
                 "type": "object",
                 "additionalProperties": false,

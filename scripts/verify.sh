@@ -1475,6 +1475,39 @@ else bad "an alert without labelOne carries one anyway"; fi
 if [[ "$(ext_data extension-alert | jq -S -c 'del(.["extensions.json"])')" == "$(ext_data extension-plain | jq -S -c 'del(.["extensions.json"])')" ]]; then
   ok "an alert leaves http.conf and server.conf as they are"
 else bad "an alert changed http.conf or server.conf"; fi
+# An extension's simple (ADR 0076, item 1; ADR 0020, its update of 2026-11-30):
+# extensions.json carries it only when it is true, for the UI's simple rail while
+# the rollout flag simpleViewExtensions is on. Only the entry that sets it carries
+# it, and nginx's snippets are the same with it as without.
+helm template infrared "$chart" -n infrared --set "$support,ui.extensions[0].simple=true" >"$out/extension-simple.yaml"
+helm template infrared "$chart" -n infrared --set "$support,ui.extensions[0].simple=false" >"$out/extension-simple-false.yaml"
+# Two extensions, Support with a badge and Back Office on its own proxy secret, with simple on the first alone.
+two=(--set "$support,ui.extensions[0].badge.path=/ext/support/v1/summary,ui.extensions[0].badge.field=needsPerson"
+  --set "ui.extensions[1].id=back-office,ui.extensions[1].title=Back Office,ui.extensions[1].upstream=back-office.back-office-prod.svc.cluster.local:80"
+  --set "ui.extensions[1].proxySecret.existingSecret=infrared-ext-proxy-back-office")
+helm template infrared "$chart" -n infrared "${two[@]}" >"$out/extension-simple-none.yaml"
+helm template infrared "$chart" -n infrared "${two[@]}" --set "ui.extensions[0].simple=true" >"$out/extension-simple-two.yaml"
+check extensions.yaml "no simple in extensions.json unless an entry sets it" '"simple"' 0
+check extension-simple-false.yaml "simple: false is not sent either" '"simple"' 0
+if [[ "$(ext_data extension-simple | jq -S -c '.["extensions.json"] | fromjson')" == \
+  '[{"entry":"/ext/support/ui/entry.js","icon":"life-buoy","id":"support","simple":true,"title":"Support"}]' ]]; then
+  ok "extensions.json carries simple: true, as a boolean, beside the entry's own fields"
+else bad "extensions.json does not carry simple: true as a boolean"; fi
+if [[ "$(ext_data extension-simple-two | jq -S -c '.["extensions.json"] | fromjson | map({id, simple, badge: (.badge != null)})')" == \
+  '[{"badge":true,"id":"support","simple":true},{"badge":false,"id":"back-office","simple":null}]' ]]; then
+  ok "only the entry that sets simple carries it, its badge alongside"
+else bad "extensions.json does not carry simple on the one entry that sets it"; fi
+if [[ -n "$(ext_data extension-plain)" &&
+  "$(ext_data extension-simple-false | jq -S -c '.["extensions.json"] | fromjson')" == "$(ext_data extension-plain | jq -S -c '.["extensions.json"] | fromjson')" ]]; then
+  ok "simple: false renders extensions.json as no simple does"
+else bad "simple: false changed extensions.json"; fi
+for pair in extension-simple:extension-plain extension-simple-false:extension-plain extension-simple-two:extension-simple-none; do
+  with="${pair%%:*}" without="${pair##*:}"
+  if [[ -n "$(ext_data "$without")" &&
+    "$(ext_data "$with" | jq -S -c 'del(.["extensions.json"])')" == "$(ext_data "$without" | jq -S -c 'del(.["extensions.json"])')" ]]; then
+    ok "$with leaves http.conf and server.conf as $without has them"
+  else bad "$with changed http.conf or server.conf"; fi
+done
 # refuse <description> <expected error> <helm template args...>: the render must fail with that error.
 refuse() {
   local desc="$1" want="$2"; shift 2
@@ -1578,6 +1611,11 @@ refuse "an alert's field that is not an identifier fails" "/ui/extensions/0/badg
   --set-string "ui.extensions[0].badge.alert.field=over.due"
 refuse "an icon outside the set fails" "/ui/extensions/0/icon" \
   --set "$ext,ui.extensionsProxySecret.existingSecret=x,ui.extensions[0].icon=lifebuoy"
+# simple is a boolean: a word the UI would have to guess at is refused, never passed on.
+refuse "a simple that is a word fails" "/ui/extensions/0/simple" \
+  --set "$ext,ui.extensionsProxySecret.existingSecret=x" --set-string "ui.extensions[0].simple=yes"
+refuse "a simple that is a string of true fails" "/ui/extensions/0/simple" \
+  --set "$ext,ui.extensionsProxySecret.existingSecret=x" --set-string "ui.extensions[0].simple=true"
 refuse "an empty golangci-lint image fails" "at '/runner/golangciLintImage'" --set runner.golangciLintImage=
 refuse "a browser image without a digest fails" "at '/runner/e2eImage'" --set runner.e2eImage=mcr.microsoft.com/playwright:v1.64.0-noble
 # The metrics store's size, as the operator takes it: a whole number above zero

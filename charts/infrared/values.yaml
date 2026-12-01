@@ -1508,7 +1508,10 @@ ui:
   # ConfigMap, mount or env. `upstream` is an FQDN and port, because nginx's resolver
   # ignores search domains. Each extension gets a proxy secret of its own, which the
   # UI sends it alone as X-Infrared-Proxy-Secret, so no extension's copy lets anyone
-  # present a login to another (the incident response's Fix plan, C30).
+  # present a login to another (the incident response's Fix plan, C30). The full view's rail
+  # lists every extension a person may open; the simple view's lists none, unless the API's
+  # rollout flag simpleViewExtensions is on (`api.flags.simpleViewExtensions: true`) and the
+  # entry sets `simple: true`.
   extensions: []
   # - id: back-office
   #   title: Back Office
@@ -1519,6 +1522,9 @@ ui:
   #   proxySecret:          # the extension's own proxy secret (INFRARED_EXT_PROXY_SECRET_<ID>): a Secret in
   #     existingSecret: infrared-ext-proxy-back-office   # this namespace no other extension names; without
   #     key: secret         # one, the shared extensionsProxySecret below. key is optional, default secret
+  #   simple: true          # optional, default false: list it in the simple view's rail too, after Products and
+  #                         # Changes and with no count, for the people who may open it, while the rollout flag
+  #                         # simpleViewExtensions is on. Sent in /extensions.json only when true
   #   badge:                # optional: a count on its rail item while the rollout flag extensionBadges is on
   #     path: /ext/back-office/v1/summary   # a GET under one of its paths, sent as the person once a minute
   #     field: due          # the answer's top-level field, a whole number; 0 or anything else shows no count

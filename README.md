@@ -863,7 +863,8 @@ and annotates the pods with the ConfigMap's checksum so they roll when it
 changes. The UI's nginx then:
 
 - serves `/extensions.json`: `id`, `title`, `icon` and `entry` of each
-  extension, nothing else (`[]` without extensions);
+  extension, with its `badge` and its `simple` where set, nothing else (`[]`
+  without extensions);
 - proxies `/ext/<id>/<path>/` to `<upstream>/<path>/` for each declared path,
   once the API's `GET /v1/auth/check` accepts the session cookie. A GitHub
   login passes: a GitHub sign-in's, or the one a person signed in with Google
@@ -956,6 +957,32 @@ extension for see it, never on the extension's own pages. A person may
 dismiss it for the browser session; it shows again once the count rises above
 the number dismissed. The chart passes the alert on as set, its labels
 trimmed, and refuses a key it does not know.
+
+An extension may be listed in the simple view's rail too, with `simple: true`
+(infrared-docs-internal ADR 0076, item 1, and ADR 0020, its update of
+2026-11-30):
+
+```yaml
+ui:
+  extensions:
+    - id: back-office
+      title: Back Office
+      icon: landmark
+      upstream: back-office.back-office-prod.svc.cluster.local:80
+      simple: true            # optional, default false
+```
+
+The simple view's rail lists Products, Changes and You, and no extension. While
+the rollout flag `simpleViewExtensions` is on (declared in infrared-api, set
+with `api.flags`), the UI lists after Changes, with no count, each extension
+whose entry sets `simple: true` and that the signed-in person may open: the
+probe of its entry the full rail makes, so a person it refuses sees nothing. An
+extension's page opened from there has no band back to the simple view. The
+chart passes `simple` on in `/extensions.json` only when it is true, and leaves
+nginx as it is, so the locations are the same with it as without; the UI's
+checksum of the ConfigMap changes, so it rolls. With the flag off the simple
+view lists no extension, as before, and the full view lists every extension
+either way.
 
 ## Upgrading
 
@@ -1120,7 +1147,7 @@ only after the pin to a chart with `api.flags` is Synced.
 | `<c>.serviceAccount.annotations` | `{}` | ServiceAccount annotations |
 | `<c>.service.port` | operator 8081, api/mcp 8080, ui 80 | Service port |
 | `ui.service.type` | `ClusterIP` | Type of the primary Service |
-| `ui.extensions` | `[]` | Extensions in the UI's rail, proxied at `/ext/<id>/<path>/` after sign-in: `id`, `title`, `icon`, `upstream` (FQDN:port), `paths` (default `[v1, ui]`), `entry` (default `/ext/<id>/ui/entry.js`), `proxySecret` (`existingSecret` and `key`, default `secret`: the extension's own proxy secret, which the UI sends it alone as `X-Infrared-Proxy-Secret`, `INFRARED_EXT_PROXY_SECRET_<ID>`), `badge` (optional: `path`, `field`, `label`, a count on the rail item while the rollout flag `extensionBadges` is on; and `alert`, optional: `field`, `label`, `labelOne`, a banner from the same answer while `extensionBanners` is on too). See "Extensions" |
+| `ui.extensions` | `[]` | Extensions in the UI's rail, proxied at `/ext/<id>/<path>/` after sign-in: `id`, `title`, `icon`, `upstream` (FQDN:port), `paths` (default `[v1, ui]`), `entry` (default `/ext/<id>/ui/entry.js`), `proxySecret` (`existingSecret` and `key`, default `secret`: the extension's own proxy secret, which the UI sends it alone as `X-Infrared-Proxy-Secret`, `INFRARED_EXT_PROXY_SECRET_<ID>`), `badge` (optional: `path`, `field`, `label`, a count on the rail item while the rollout flag `extensionBadges` is on; and `alert`, optional: `field`, `label`, `labelOne`, a banner from the same answer while `extensionBanners` is on too), `simple` (optional boolean, default `false`: the extension is in the simple view's rail too while the rollout flag `simpleViewExtensions` is on, sent in `/extensions.json` only when `true`). See "Extensions" |
 | `ui.extensionsProxySecret.existingSecret` / `.key` | `""` / `secret` | Deprecated: the Secret whose value the UI sends as `X-Infrared-Proxy-Secret` to every extension without a `proxySecret` of its own (`INFRARED_EXT_PROXY_SECRET`); required while one has none. See "Extensions" |
 | `<c>.podAnnotations`, `nodeSelector`, `tolerations`, `affinity`, `topologySpreadConstraints` | empty | Scheduling |
 | `<c>.podSecurityContext` / `<c>.containerSecurityContext` | unset | Per-component override of the shared security contexts |

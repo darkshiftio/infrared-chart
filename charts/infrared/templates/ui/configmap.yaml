@@ -15,6 +15,12 @@ be under one of the extension's paths, so nginx's locations stay as they are.
 A badge's alert (its field, label and labelOne, the labels trimmed) goes with
 it: the UI's banner reads it from the same answer while the rollout flag
 extensionBanners is on too (workspace TODO 676).
+An extension's simple (a boolean, false unless set) goes into extensions.json
+only when it is true: the UI's simple rail lists the extension, beside its own
+places and without a count, while the rollout flag simpleViewExtensions is on
+(infrared-docs-internal ADR 0076, item 1, and ADR 0020). It leaves nginx as it
+is, so http.conf and server.conf are the same with it as without; only the UI's
+checksum of this ConfigMap, and so its rollout, differs.
 Each location sends its extension's own proxy secret, "__EXT_PROXY_SECRET_<ID>__",
 or the shared one, "__EXT_PROXY_SECRET__", for an extension without its own
 (the incident response's Fix plan, C30): with every extension on the shared
@@ -65,11 +71,14 @@ one, this renders what it rendered before each could have its own.
 {{- end }}
 {{- $_ := set $ext "badge" $shown }}
 {{- end }}
+{{- if .simple }}
+{{- $_ := set $ext "simple" true }}
+{{- end }}
 {{- $exts = append $exts $ext }}
 {{- end }}
 {{- $public := list }}
 {{- range $exts }}
-{{- $public = append $public (pick . "id" "title" "icon" "entry" "badge") }}
+{{- $public = append $public (pick . "id" "title" "icon" "entry" "badge" "simple") }}
 {{- end }}
 apiVersion: v1
 kind: ConfigMap

@@ -195,6 +195,12 @@ The Helm chart for Infrared (`charts/infrared`), published to
   step's read-only credentials and puts them in the step's own Secret, and no
   ClusterRole rule changed. It does nothing until the pinned runner image reads
   `INFRARED_READ_TOKENS`.
+- Workspace TODO 798, Fixes 1 and 6 (infrared-operator `api/v0.159.0`): env
+  `INFRARED_SUPERSEDE_WAITING_RUNS` (`operator.supersedeWaitingRuns`) and
+  `INFRARED_AGENT_ISSUES_SKIP_TRIAGE` (`operator.agentIssuesSkipTriage`) on the
+  operator, each rendered only when true. The chart renders nothing else for
+  them: the operator cancels the superseded run and passes the triage step
+  itself, and no ClusterRole rule changed.
 - infrared-docs-internal ADR 0100, install conformance and the private edge:
   env `INFRARED_CONFORMANCE_INSTALLS` (`conformance.installs.enabled`),
   `INFRARED_CONFORMANCE_DRILL_IMAGE` (`cli.image`, the platform's own `ir`

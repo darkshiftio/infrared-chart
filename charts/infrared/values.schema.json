@@ -586,6 +586,14 @@
           "type": "boolean",
           "description": "Let a step that plans or builds a Change read the repos of the org's other Products, with a read-only credential apart from its own token, and see the names of their variables and secrets, never the values (INFRARED_READ_ORG_REPOS). Off by default: a step reads its own Product alone."
         },
+        "supersedeWaitingRuns": {
+          "type": "boolean",
+          "description": "Cancel a run waiting for a person (AwaitingApproval or DeadLettered) once a newer scheduled run of the same AgentWorkflow on the same Product starts, or, for a run following a deployment not yet in production, once a newer Release of its Product is Released (INFRARED_SUPERSEDE_WAITING_RUNS). Off by default: nothing is cancelled."
+        },
+        "agentIssuesSkipTriage": {
+          "type": "boolean",
+          "description": "Pass the triage step by itself, as spec.triage agent does, for a Change whose issue the org's forge bot opened with source:<role>, size:S and infrared:arch-reviewed (INFRARED_AGENT_ISSUES_SKIP_TRIAGE). Off by default: triage waits for a person."
+        },
         "previewFallback": {
           "type": "boolean",
           "description": "Replace a zone snapshot of a sign-in or error page, or one mostly one colour, with a card drawn from the Product's assets (INFRARED_PREVIEW_FALLBACK)."

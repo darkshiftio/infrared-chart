@@ -1265,6 +1265,25 @@ operator:
   # review, report or resolve step get none. Reading needs a runner image that carries it. Off, a
   # step reads its own Product alone. Until the operator reads rollout flags (ADR 0061 decision 9).
   readOrgRepos: false
+  # -- Cancel a run a newer one has taken the place of (INFRARED_SUPERSEDE_WAITING_RUNS, operator;
+  # infrared-operator api/v0.159.0, workspace TODO 798): a run waiting for a person
+  # (AwaitingApproval or DeadLettered) is cancelled by Infrared, as `ir run cancel` cancels one,
+  # its reason naming what took its place, when a newer scheduled run of the same AgentWorkflow on
+  # the same Product (or Team) starts, both started by a schedule, neither carrying a Change nor
+  # following a deployment; or, for a run that follows a deployment not yet in production, once a
+  # newer Release of its Product is Released. A Change never cancels another, and a run a person
+  # started is never cancelled. Off, nothing is cancelled and nothing is watched.
+  # Until the operator reads rollout flags (ADR 0061 decision 9).
+  supersedeWaitingRuns: false
+  # -- Start a small issue Infrared's own agent filed without a person's triage
+  # (INFRARED_AGENT_ISSUES_SKIP_TRIAGE, operator; infrared-operator api/v0.159.0, workspace TODO
+  # 798): the triage step of a Change whose issue the org's own forge bot opened (the GitHub App's
+  # <slug>[bot], or the Gitea bot user), labelled source:<role> by the report step that filed it,
+  # and labelled size:S and infrared:arch-reviewed by hydration, passes by itself, as spec.triage:
+  # agent passes it. Where follow-ups are filed and the plan left some of the issue for later, it
+  # waits for a person all the same. Off, triage waits for a person as before.
+  # Until the operator reads rollout flags (ADR 0061 decision 9).
+  agentIssuesSkipTriage: false
   # -- End a request the org's policy forbids as Declined (INFRARED_DECLINED_OUTCOMES, operator;
   # infrared-docs-internal ADR 0076, item 8): a step whose agent answers DECLINE (hydration, the
   # policy and security reviewers) ends itself and the run Failed, with a finish time and the

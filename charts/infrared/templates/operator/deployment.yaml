@@ -239,6 +239,18 @@ spec:
             - name: INFRARED_READ_ORG_REPOS
               value: "true"
             {{- end }}
+            {{- if .Values.operator.supersedeWaitingRuns }}
+            # A run waiting for a person is cancelled once a newer run of its
+            # schedule, or a newer Release of its Product, takes its place.
+            - name: INFRARED_SUPERSEDE_WAITING_RUNS
+              value: "true"
+            {{- end }}
+            {{- if .Values.operator.agentIssuesSkipTriage }}
+            # A small issue the org's forge bot filed from a report step
+            # passes triage by itself.
+            - name: INFRARED_AGENT_ISSUES_SKIP_TRIAGE
+              value: "true"
+            {{- end }}
             {{- if .Values.operator.declinedOutcomes }}
             # A request the org's policy forbids ends Declined, never
             # dead-lettered, and its issue is closed as not planned (ADR 0076).

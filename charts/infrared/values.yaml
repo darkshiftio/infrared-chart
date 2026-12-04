@@ -444,6 +444,21 @@ substrate:
   # (INFRARED_DISABLED_COMPONENTS) unless this is true.
   testActors: false
 
+# The network service (infrared-docs-internal ADR 0099): TCP and UDP ports for
+# apps that are not websites, through an entry each org has to itself.
+networkService:
+  # -- How traffic reaches an org's entry (INFRARED_NETWORK_SERVICE, operator;
+  # infrared-operator api/v0.160.0): `loadBalancer`, a load balancer the cloud
+  # makes for each org that turns the service on, which bills for as long as
+  # that org has a port; or `nodePort`, ports on the nodes, for an install
+  # whose nodes can be reached. Empty: the install does not have the service,
+  # no org's ports are served, and an org that asks is told so. Setting it
+  # makes nothing by itself: an org admin turns the service on for the org
+  # (the Organization's spec.networkService.enabled), and its entry is made
+  # with the first port one of its zones claims and deleted with the last.
+  # Needs a Gateway edge (installation.edge: gateway).
+  mode: ""
+
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by
 # default, so an install that sets none behaves as before.

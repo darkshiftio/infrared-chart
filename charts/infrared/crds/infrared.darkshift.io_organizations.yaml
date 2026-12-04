@@ -427,6 +427,23 @@ spec:
                   frontier:
                     type: string
                 type: object
+              networkService:
+                description: |-
+                  NetworkService is the org's network service (infrared-docs-internal ADR
+                  0099): an entry of the org's own for the TCP and UDP ports its zones
+                  claim (a Product zone's ports). An org opts in: unset or off, the org
+                  has no entry, no load balancer and nothing new. It takes effect only on
+                  an install that has the network service (the chart's
+                  networkService.mode); elsewhere status.networkService says it is not
+                  available.
+                properties:
+                  enabled:
+                    description: |-
+                      Enabled makes the org's entry: a Gateway of the org's own, with a proxy
+                      and, on an install whose mode is loadBalancer, a load balancer only
+                      this org uses. Off deletes them.
+                    type: boolean
+                type: object
               platform:
                 description: Platform marks the org that administers the control plane.
                 type: boolean
@@ -1190,6 +1207,89 @@ spec:
               namespace:
                 description: Namespace that holds the org's resources, ir-org-<name>.
                 type: string
+              networkService:
+                description: |-
+                  NetworkService is the org's network service as it runs: its entry's
+                  address and each port its zones claim. Nil while the org has it off.
+                properties:
+                  addresses:
+                    description: 'Addresses of the org''s entry: the load balancer''s,
+                      or the nodes''.'
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  message:
+                    description: Message says what the phase waits on, or why it is
+                      Unavailable.
+                    type: string
+                  mode:
+                    description: |-
+                      Mode is how traffic reaches the entry on this install: loadBalancer or
+                      nodePort.
+                    type: string
+                  phase:
+                    description: Phase is Unavailable, Provisioning or Ready.
+                    type: string
+                  ports:
+                    description: |-
+                      Ports are the ports the org's zones claim, in the order they were
+                      first seen.
+                    items:
+                      description: OrgNetworkPort is one port a zone of the org claims
+                        on the org's entry.
+                      properties:
+                        message:
+                          description: Message says why a port is not Serving.
+                          type: string
+                        name:
+                          type: string
+                        port:
+                          description: Port is the app's port in its pod.
+                          format: int32
+                          type: integer
+                        product:
+                          description: Product and Zone that claim the port, and its
+                            Name there.
+                          type: string
+                        protocol:
+                          description: Protocol is TCP or UDP.
+                          type: string
+                        publicPort:
+                          description: PublicPort is the port of the listener on the
+                            org's entry.
+                          format: int32
+                          type: integer
+                        reachablePort:
+                          description: |-
+                            ReachablePort is the port a client outside connects to: PublicPort on
+                            a load balancer, the node port the cluster gave it in mode nodePort.
+                            0 until known.
+                          format: int32
+                          type: integer
+                        since:
+                          description: |-
+                            Since is when the claim was first seen: of two zones that claim one
+                            public port, the earlier keeps it.
+                          format: date-time
+                          type: string
+                        state:
+                          description: State is Serving, Conflict or Refused.
+                          type: string
+                        zone:
+                          type: string
+                      required:
+                      - name
+                      - port
+                      - product
+                      - protocol
+                      - publicPort
+                      - state
+                      - zone
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
               observedGeneration:
                 format: int64
                 type: integer

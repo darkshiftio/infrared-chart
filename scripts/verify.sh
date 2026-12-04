@@ -2519,6 +2519,18 @@ if [[ "$(awk '/^name:/{print $2}' "$chart/Chart.yaml")" == infrared-core ]] && g
   ok "the chart is infrared-core, and what it renders is still named infrared"
 else bad "the chart's name leaks into what it renders"; fi
 
+step "the network service (networkService.mode, ADR 0099)"
+# Empty by default: nothing handed to the operator. Set: its mode, and the
+# operator may write an org's Gateway, routes and EnvoyProxy.
+helm template infrared "$chart" -n infrared --set networkService.mode=loadBalancer >"$out/network-service.yaml"
+check defaults.yaml "the network service handed to nobody by default" 'INFRARED_NETWORK_SERVICE' 0
+if [[ "$(envv network-service INFRARED_NETWORK_SERVICE)" == loadBalancer ]]; then ok "the mode handed to the operator (INFRARED_NETWORK_SERVICE)"
+else bad "INFRARED_NETWORK_SERVICE is '$(envv network-service INFRARED_NETWORK_SERVICE)', want loadBalancer"; fi
+if helm template infrared "$chart" -n infrared --set networkService.mode=on >/dev/null 2>&1; then bad "a mode that is neither loadBalancer nor nodePort is accepted"
+else ok "a mode that is neither loadBalancer nor nodePort is refused"; fi
+check defaults.yaml "the operator may write TCP and UDP routes" '^  - tcproutes$' 1
+check defaults.yaml "the operator may write an org's EnvoyProxy" '^  - envoyproxies$' 1
+
 step "the network fence (tenancy.networkPolicies, ADR 0066 D1)"
 # Off by default: no NetworkPolicy, nothing handed to the operator. On: the
 # operator fences every org's namespaces, and this chart its own namespace.

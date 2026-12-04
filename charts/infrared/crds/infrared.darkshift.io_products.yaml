@@ -630,6 +630,58 @@ spec:
                           description: 'Name of the zone: its namespace, e.g. checkout-rc.'
                           minLength: 1
                           type: string
+                        ports:
+                          description: |-
+                            Ports are the TCP and UDP ports the app answers on beside HTTP, each
+                            served at a public port of the org's network service
+                            (infrared-docs-internal ADR 0099): a game server, a database, a broker.
+                            They are served only while the install has the network service and the
+                            org has turned it on (the Organization's spec.networkService); until
+                            then they are kept and the org's status says why none is served. Zones
+                            on the management cluster only.
+                          items:
+                            description: |-
+                              ZonePort is a TCP or UDP port of the app, served through the org's network
+                              service (infrared-docs-internal ADR 0099).
+                            properties:
+                              name:
+                                description: Name of the port, unique in the zone,
+                                  e.g. game.
+                                pattern: ^[a-z]([-a-z0-9]{0,13}[a-z0-9])?$
+                                type: string
+                              port:
+                                description: Port the app listens on in its pod, e.g.
+                                  25565.
+                                format: int32
+                                maximum: 65535
+                                minimum: 1
+                                type: integer
+                              protocol:
+                                default: TCP
+                                description: Protocol is TCP or UDP. Empty means TCP.
+                                enum:
+                                - TCP
+                                - UDP
+                                type: string
+                              publicPort:
+                                description: |-
+                                  PublicPort is the port clients connect to on the org's entry; 0 means
+                                  the same as Port. One port and protocol is one zone's across the org:
+                                  the first to claim it keeps it, and a later claim is refused in the
+                                  org's status.
+                                format: int32
+                                maximum: 65535
+                                minimum: 0
+                                type: integer
+                            required:
+                            - name
+                            - port
+                            type: object
+                          maxItems: 8
+                          type: array
+                          x-kubernetes-list-map-keys:
+                          - name
+                          x-kubernetes-list-type: map
                         preview:
                           description: |-
                             Preview gives the zone a URL, https://<zone>.<installation previews domain>,

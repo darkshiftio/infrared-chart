@@ -343,6 +343,14 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- with .Values.api.requestFiles }}
+            # Files on a request (api.requestFiles, ADR 0103): the org's quota and
+            # the days a request's files are kept once its Change ends.
+            - name: INFRARED_REQUEST_FILES_ORG_QUOTA
+              value: {{ .orgQuota | quote }}
+            - name: INFRARED_REQUEST_FILES_KEEP_DAYS
+              value: {{ .keepDays | quote }}
+            {{- end }}
             {{- with .Values.supportChat.baseUrl }}
             # The support desk's address in a browser (supportChat.baseUrl).
             - name: INFRARED_SUPPORT_CHAT_BASE_URL

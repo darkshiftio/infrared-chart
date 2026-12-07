@@ -1492,6 +1492,15 @@ api:
     passwordSecret:
       name: ""
       key: password
+  # Files a person attaches to a request (infrared-docs-internal ADR 0103, behind
+  # the API's rollout flag requestFiles): kept in the media store, each up to 1 GiB.
+  requestFiles:
+    # -- What the org's request files may take in all (INFRARED_REQUEST_FILES_ORG_QUOTA),
+    # a Kubernetes quantity; an upload past it is refused with what is used.
+    orgQuota: 10Gi
+    # -- Days a request's files are kept once its Change ends
+    # (INFRARED_REQUEST_FILES_KEEP_DAYS).
+    keepDays: 30
 
 ui:
   image:

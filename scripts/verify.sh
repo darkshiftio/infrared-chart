@@ -2519,6 +2519,20 @@ if [[ "$(awk '/^name:/{print $2}' "$chart/Chart.yaml")" == infrared-core ]] && g
   ok "the chart is infrared-core, and what it renders is still named infrared"
 else bad "the chart's name leaks into what it renders"; fi
 
+step "files on a request (api.requestFiles, ADR 0103)"
+# The API takes the org's quota and the days a request's files are kept; the
+# rollout flag requestFiles is the API's, never a value here.
+if [[ "$(envv defaults INFRARED_REQUEST_FILES_ORG_QUOTA)" == 10Gi && "$(envv defaults INFRARED_REQUEST_FILES_KEEP_DAYS)" == 30 ]]; then
+  ok "the API keeps request files to 10Gi an org, 30 days after the Change, by default"
+else bad "request files: quota '$(envv defaults INFRARED_REQUEST_FILES_ORG_QUOTA)', days '$(envv defaults INFRARED_REQUEST_FILES_KEEP_DAYS)'"; fi
+helm template infrared "$chart" -n infrared --set api.requestFiles.orgQuota=50Gi --set api.requestFiles.keepDays=7 >"$out/request-files.yaml"
+if [[ "$(envv request-files INFRARED_REQUEST_FILES_ORG_QUOTA)" == 50Gi && "$(envv request-files INFRARED_REQUEST_FILES_KEEP_DAYS)" == 7 ]]; then
+  ok "api.requestFiles sets the API's quota and days"
+else bad "api.requestFiles did not reach the API"; fi
+if helm template infrared "$chart" -n infrared --set api.requestFiles.orgQuota=lots >/dev/null 2>&1; then
+  bad "the schema takes a request-files quota that is no quantity"
+else ok "the schema refuses a request-files quota that is no quantity"; fi
+
 step "the network fence (tenancy.networkPolicies, ADR 0066 D1)"
 # Off by default: no NetworkPolicy, nothing handed to the operator. On: the
 # operator fences every org's namespaces, and this chart its own namespace.
@@ -2546,10 +2560,16 @@ else bad "infrared-fence is wrong: $fence"; fi
 api="$(np network-policies infrared-api)"
 # The API's callers, by rule: what each admits, as namespace/pod and port.
 callers="$(yq -p json -o json -I0 '[.ingress[] | ([.from[] | ((.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]) // "infrared") + "/" + ((.podSelector.matchLabels["app.kubernetes.io/component"]) // (.podSelector.matchLabels["app.kubernetes.io/name"]) // (.podSelector.matchLabels["gateway.envoyproxy.io/owning-gateway-name"]) // (.podSelector.matchExpressions[0].values | join("+")))] | join(",")) + "@" + ([.ports[].port | tostring] | join(","))]' <<<"$api")"
-if [[ "$callers" == '["infrared/ui,infrared/mcp,infrared/operator,infrared/summary-video@8080","envoy-gateway-system/edge,kube-system/traefik@8080","monitoring/vmalertmanager+grafana@8080","monitoring/vmagent@9090"]' ]] \
+if [[ "$callers" == '["infrared/ui,infrared/mcp,infrared/operator,infrared/summary-video@8080","infrared/@8080","envoy-gateway-system/edge,kube-system/traefik@8080","monitoring/vmalertmanager+grafana@8080","monitoring/vmagent@9090"]' ]] \
   && [[ "$(yq -p json -o json -I0 '.podSelector.matchLabels["app.kubernetes.io/component"]' <<<"$api")" == '"api"' ]]; then
-  ok "the API admits the UI, MCP, the operator, the summary videos, the edge, Alertmanager, Grafana and vmagent alone (ADR 0066 D2)"
+  ok "the API admits the UI, MCP, the operator, the summary videos, the steps with request files, the edge, Alertmanager, Grafana and vmagent alone (ADR 0066 D2)"
 else bad "infrared-api's callers are $callers"; fi
+# A step of a Change whose request carries files (ADR 0103): an org's runner pod
+# the operator labels, and only one of a run, fetches them from the API.
+if [[ "$(yq -p json -o json -I0 '.ingress[1].from' <<<"$api")" \
+    == '[{"namespaceSelector":{"matchLabels":{"app.kubernetes.io/managed-by":"infrared"},"matchExpressions":[{"key":"infrared.darkshift.io/org","operator":"Exists"}]},"podSelector":{"matchLabels":{"infrared.darkshift.io/request-files":"true"},"matchExpressions":[{"key":"infrared.darkshift.io/run","operator":"Exists"}]}}]' ]]; then
+  ok "the API admits an org's runner pods that fetch request files (ADR 0103), and no other org pod"
+else bad "infrared-api's request-files rule is $(yq -p json -o json -I0 '.ingress[1]' <<<"$api")"; fi
 snap="$(np network-policies infrared-zone-snapshot)"
 if [[ "$(yq -p json -o json -I0 '[.policyTypes[], (.egress | length | tostring), .egress[1].to[0].namespaceSelector.matchExpressions[0].key, .egress[2].to[0].ipBlock.cidr]' <<<"$snap")" \
     == '["Egress","3","infrared.darkshift.io/zone","0.0.0.0/0"]' ]]; then

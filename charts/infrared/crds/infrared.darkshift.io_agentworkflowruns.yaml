@@ -146,6 +146,52 @@ spec:
                 required:
                 - name
                 type: object
+              requestFiles:
+                description: |-
+                  RequestFiles are the files the person who asked attached to the
+                  request (infrared-docs-internal ADR 0103), set by the API when it starts
+                  the Change. The API keeps them in its media store; every step gets them
+                  in its workspace, fetched by the runner with the run's grant
+                  (RequestFilesSecretName).
+                items:
+                  description: |-
+                    RequestFile is a file attached to a request (ADR 0103): the API's id for
+                    it, and what the runner checks the fetched copy against.
+                  properties:
+                    contentType:
+                      description: ContentType is its media type as it was uploaded.
+                      maxLength: 255
+                      type: string
+                    id:
+                      description: ID is the API's id of the file.
+                      maxLength: 64
+                      minLength: 1
+                      pattern: ^[A-Za-z0-9_-]+$
+                      type: string
+                    name:
+                      description: Name is the file's name as it was uploaded, without
+                        a directory.
+                      maxLength: 255
+                      minLength: 1
+                      type: string
+                    sha256:
+                      description: SHA256 is the hex SHA-256 of its bytes.
+                      pattern: ^[0-9a-f]{64}$
+                      type: string
+                    size:
+                      description: Size is its size in bytes.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                  required:
+                  - id
+                  - name
+                  - sha256
+                  - size
+                  type: object
+                maxItems: 20
+                type: array
+                x-kubernetes-list-type: atomic
               requestedBy:
                 description: |-
                   RequestedBy is who asked for the Change (infrared-docs-internal ADR

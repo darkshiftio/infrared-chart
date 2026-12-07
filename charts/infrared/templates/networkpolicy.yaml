@@ -13,7 +13,8 @@ release namespace's part:
   infrared-api            the API admits its callers alone: the UI (every /api
                           request), infrared-mcp, the operator, the summary
                           video Jobs, the steps of a Change whose request
-                          carries files (ADR 0103), the edge (zones' sign-in checks: Envoy's
+                          carries files (ADR 0103), as runner pods or through
+                          Agent Substrate's atenet-egress, the edge (zones' sign-in checks: Envoy's
                           pods, or Traefik's), Alertmanager (its webhooks) and
                           Grafana (its sign-in) on 8080, and vmagent on the
                           metrics port
@@ -127,6 +128,19 @@ spec:
             matchExpressions:
               - key: infrared.darkshift.io/run
                 operator: Exists
+      ports:
+        - protocol: TCP
+          port: 8080
+    # The same fetch from a step on Agent Substrate actors: an actor's outbound
+    # TCP leaves through atenet-egress, which applies its EgressPolicy, and the
+    # operator allows the API's address only to a run with files.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ate-system
+          podSelector:
+            matchLabels:
+              app: atenet-egress
       ports:
         - protocol: TCP
           port: 8080

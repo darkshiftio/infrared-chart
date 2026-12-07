@@ -2559,10 +2559,10 @@ if [[ "$(yq -p json -o json -I0 '.podSelector' <<<"$fence")" == '{"matchExpressi
 else bad "infrared-fence is wrong: $fence"; fi
 api="$(np network-policies infrared-api)"
 # The API's callers, by rule: what each admits, as namespace/pod and port.
-callers="$(yq -p json -o json -I0 '[.ingress[] | ([.from[] | ((.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]) // "infrared") + "/" + ((.podSelector.matchLabels["app.kubernetes.io/component"]) // (.podSelector.matchLabels["app.kubernetes.io/name"]) // (.podSelector.matchLabels["gateway.envoyproxy.io/owning-gateway-name"]) // (.podSelector.matchExpressions[0].values | join("+")))] | join(",")) + "@" + ([.ports[].port | tostring] | join(","))]' <<<"$api")"
-if [[ "$callers" == '["infrared/ui,infrared/mcp,infrared/operator,infrared/summary-video@8080","infrared/@8080","envoy-gateway-system/edge,kube-system/traefik@8080","monitoring/vmalertmanager+grafana@8080","monitoring/vmagent@9090"]' ]] \
+callers="$(yq -p json -o json -I0 '[.ingress[] | ([.from[] | ((.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]) // "infrared") + "/" + ((.podSelector.matchLabels["app.kubernetes.io/component"]) // (.podSelector.matchLabels["app.kubernetes.io/name"]) // (.podSelector.matchLabels["gateway.envoyproxy.io/owning-gateway-name"]) // (.podSelector.matchLabels.app) // (.podSelector.matchExpressions[0].values | join("+")))] | join(",")) + "@" + ([.ports[].port | tostring] | join(","))]' <<<"$api")"
+if [[ "$callers" == '["infrared/ui,infrared/mcp,infrared/operator,infrared/summary-video@8080","infrared/@8080","ate-system/atenet-egress@8080","envoy-gateway-system/edge,kube-system/traefik@8080","monitoring/vmalertmanager+grafana@8080","monitoring/vmagent@9090"]' ]] \
   && [[ "$(yq -p json -o json -I0 '.podSelector.matchLabels["app.kubernetes.io/component"]' <<<"$api")" == '"api"' ]]; then
-  ok "the API admits the UI, MCP, the operator, the summary videos, the steps with request files, the edge, Alertmanager, Grafana and vmagent alone (ADR 0066 D2)"
+  ok "the API admits the UI, MCP, the operator, the summary videos, the steps with request files (as runner pods or through atenet-egress), the edge, Alertmanager, Grafana and vmagent alone (ADR 0066 D2)"
 else bad "infrared-api's callers are $callers"; fi
 # A step of a Change whose request carries files (ADR 0103): an org's runner pod
 # the operator labels, and only one of a run, fetches them from the API.
@@ -2570,6 +2570,12 @@ if [[ "$(yq -p json -o json -I0 '.ingress[1].from' <<<"$api")" \
     == '[{"namespaceSelector":{"matchLabels":{"app.kubernetes.io/managed-by":"infrared"},"matchExpressions":[{"key":"infrared.darkshift.io/org","operator":"Exists"}]},"podSelector":{"matchLabels":{"infrared.darkshift.io/request-files":"true"},"matchExpressions":[{"key":"infrared.darkshift.io/run","operator":"Exists"}]}}]' ]]; then
   ok "the API admits an org's runner pods that fetch request files (ADR 0103), and no other org pod"
 else bad "infrared-api's request-files rule is $(yq -p json -o json -I0 '.ingress[1]' <<<"$api")"; fi
+# The same fetch from a step on Agent Substrate actors leaves through
+# atenet-egress, which applies each actor's EgressPolicy (operator e77e825).
+if [[ "$(yq -p json -o json -I0 '.ingress[2].from' <<<"$api")" \
+    == '[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"ate-system"}},"podSelector":{"matchLabels":{"app":"atenet-egress"}}}]' ]]; then
+  ok "the API admits Agent Substrate's atenet-egress, the way out of actors that fetch request files"
+else bad "infrared-api's actors rule is $(yq -p json -o json -I0 '.ingress[2]' <<<"$api")"; fi
 snap="$(np network-policies infrared-zone-snapshot)"
 if [[ "$(yq -p json -o json -I0 '[.policyTypes[], (.egress | length | tostring), .egress[1].to[0].namespaceSelector.matchExpressions[0].key, .egress[2].to[0].ipBlock.cidr]' <<<"$snap")" \
     == '["Egress","3","infrared.darkshift.io/zone","0.0.0.0/0"]' ]]; then

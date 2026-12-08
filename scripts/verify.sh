@@ -197,6 +197,9 @@ helm template infrared "$chart" -n infrared --set runner.bedrock.enabled=true >"
 # C34), with the code index, where steps get Infrared's MCP server at all.
 helm template infrared "$chart" -n infrared -f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/code-index-values.yaml" \
   --set runner.stepMCPCredentials.enabled=true >"$out/step-mcp-credentials.yaml"
+# The same without the code index: every org's step reads its own org through
+# infrared-mcp's code listener with its own token (workspace TODO 493).
+helm template infrared "$chart" -n infrared --set runner.stepMCPCredentials.enabled=true >"$out/step-mcp-alone.yaml"
 # A role lists the MCP tools it uses (runner.mcpToolsListed.required, the Fix
 # plan's C15), with the code index, where steps get Infrared's MCP server at all.
 helm template infrared "$chart" -n infrared -f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/code-index-values.yaml" \
@@ -274,7 +277,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, bedrock, step-mcp-credentials, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, live-scene, live-scene-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, bedrock, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, live-scene, live-scene-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -283,7 +286,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off bedrock step-mcp-credentials mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage live-scene live-scene-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off bedrock step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage live-scene live-scene-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -1104,6 +1107,29 @@ has step-mcp-credentials.env "runner.stepMCPCredentials: steps reach the MCP ser
 for f in defaults code-index step-mcp-credentials; do
   check "$f.yaml" "$f: the chart renders no infrared-step-tokens, which the operator alone writes" '^  name: infrared-step-tokens$' 0
 done
+# infrared-mcp takes each step's own token on its code listener and reads with
+# it alone (INFRARED_MCP_STEP_TOKENS=on, workspace TODO 493), with the code index
+# or without it: then the code listener is served and steps are told of it all
+# the same. Off, the default, infrared-mcp takes the shared token alone.
+for f in defaults install code-index code-index-adopted mcp-tools-listed; do
+  check "$f.env" "$f: infrared-mcp takes the shared token alone (no INFRARED_MCP_STEP_TOKENS)" '^INFRARED_MCP_STEP_TOKENS=' 0
+done
+check defaults.env "defaults: no step is told of infrared-mcp without the code index or step credentials" '^INFRARED_MCP_URL=' 0
+for f in step-mcp-credentials step-mcp-alone; do
+  has "$f.env" "$f: infrared-mcp reads with each step's own token" 'INFRARED_MCP_STEP_TOKENS="on"'
+  if [[ "$(objn "$f" Deployment infrared-mcp '^            - name: INFRARED_MCP_STEP_TOKENS$')" == 1 ]]; then
+    ok "$f: INFRARED_MCP_STEP_TOKENS on infrared-mcp alone"
+  else bad "$f: INFRARED_MCP_STEP_TOKENS is not on infrared-mcp"; fi
+  check "$f.yaml" "$f: INFRARED_MCP_STEP_TOKENS on no other Deployment" '^ +- name: INFRARED_MCP_STEP_TOKENS$' 1
+done
+has step-mcp-alone.env "step-mcp-alone: steps reach the MCP server's in-cluster listener without the code index" \
+  'INFRARED_MCP_URL="http://infrared-mcp.infrared.svc.cluster.local:8081/mcp"'
+if [[ "$(objn step-mcp-alone Service infrared-mcp '^      port: 8081$')" == 1 && "$(objn step-mcp-alone Deployment infrared-mcp '^              containerPort: 8081$')" == 1 ]]; then
+  ok "step-mcp-alone: infrared-mcp's code listener is served without the code index"
+else bad "step-mcp-alone: infrared-mcp's code listener is not served"; fi
+if [[ "$(objn defaults Service infrared-mcp '^      port: 8081$')" == 0 ]]; then
+  ok "defaults: no code listener port without the code index or step credentials"
+else bad "defaults: the code listener port is served"; fi
 # C15's second half (F28): a role lists the MCP tools it uses. Off, the default,
 # the chart renders no INFRARED_MCP_TOOLS_LISTED_REQUIRED, so no step's spec.json
 # carries mcpToolsListedRequired and a role that lists none of a server's tools

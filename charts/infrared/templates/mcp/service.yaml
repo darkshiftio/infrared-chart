@@ -14,7 +14,7 @@ spec:
       port: {{ .Values.mcp.service.port }}
       targetPort: http
       protocol: TCP
-    {{- if .Values.codeIndex.enabled }}
+    {{- if include "infrared.mcpCodeListener" . }}
     # Agent steps' MCP server, with the code tools: inside the cluster only.
     - name: code
       port: 8081

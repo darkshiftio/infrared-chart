@@ -71,6 +71,13 @@ spec:
               value: "/var/run/infrared/api-token/token"
             - name: INFRARED_MCP_TOKEN_FILE
               value: "/var/run/infrared/mcp-access/token"
+            {{- if .Values.runner.stepMCPCredentials.enabled }}
+            # Each agent step's own token on the code listener, read with that
+            # token alone (runner.stepMCPCredentials; workspace TODO 493): the API
+            # answers it as one org, read-only, so the step reads its own org.
+            - name: INFRARED_MCP_STEP_TOKENS
+              value: "on"
+            {{- end }}
             {{- if dig "sharedEndpoint" "public" false $c }}
             # The shared-token /mcp on the public listener too (C33): off unless
             # mcp.sharedEndpoint.public, so the install's public name serves no
@@ -94,7 +101,7 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
-            {{- if .Values.codeIndex.enabled }}
+            {{- if include "infrared.mcpCodeListener" . }}
             # Every tool, the code index's among them, for agent steps inside the
             # cluster (INFRARED_MCP_CODE_LISTEN, :8081 by default). Never routed
             # outside it: /mcp on the public name stays on http, without them.

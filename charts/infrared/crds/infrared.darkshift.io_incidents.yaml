@@ -181,8 +181,10 @@ spec:
                             Change started: the run''s name.'
                           type: string
                         commands:
-                          description: Commands are, for kind commands, what a person
-                            runs, in order.
+                          description: |-
+                            Commands are, for kind commands, the ir commands or calls to
+                            Infrared's API a person runs, in order: Infrared actions, never a
+                            cluster or cloud tool.
                           items:
                             description: IncidentCommand is one command a person may
                               run, and what it does.
@@ -212,7 +214,12 @@ spec:
                           type: string
                         product:
                           description: Product is, for a change, the Product whose
-                            first repo gets the issue.
+                            repo gets the issue.
+                          type: string
+                        repo:
+                          description: |-
+                            Repo is, for a change, which of the Product's repos holds the fix, by
+                            name; empty for the Product's first repo.
                           type: string
                         risk:
                           description: Risk is low, medium or high.

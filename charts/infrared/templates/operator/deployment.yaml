@@ -245,6 +245,12 @@ spec:
             - name: INFRARED_SUPERSEDE_WAITING_RUNS
               value: "true"
             {{- end }}
+            {{- if .Values.operator.deadLetterExpiry }}
+            # A dead-lettered run nobody retried within its org's days is
+            # expired by Infrared.
+            - name: INFRARED_DEAD_LETTER_EXPIRY
+              value: "true"
+            {{- end }}
             {{- if .Values.operator.agentIssuesSkipTriage }}
             # A small issue the org's forge bot filed from a report step
             # passes triage by itself.

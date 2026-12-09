@@ -430,6 +430,24 @@ spec:
               platform:
                 description: Platform marks the org that administers the control plane.
                 type: boolean
+              runs:
+                description: |-
+                  Runs is how long the org's AgentWorkflowRuns are kept waiting for a
+                  person. Unset keeps the defaults.
+                properties:
+                  deadLetterExpiryDays:
+                    description: |-
+                      DeadLetterExpiryDays is how many days a dead-lettered run waits for a
+                      person to retry it before Infrared expires it: the run ends Cancelled,
+                      its outcome expired and its message naming Infrared, never a person.
+                      It applies where the install expires dead-lettered runs (the chart's
+                      operator.deadLetterExpiry). Unset means DefaultDeadLetterExpiryDays; 0
+                      means a dead-lettered run never expires.
+                    format: int32
+                    maximum: 365
+                    minimum: 0
+                    type: integer
+                type: object
               scheduling:
                 description: |-
                   Scheduling turns on AgentWorkflows' cron triggers for the org. Off by

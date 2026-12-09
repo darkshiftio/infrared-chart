@@ -828,3 +828,14 @@ place infrared-cloud's AWS credentials come from.
 {{- end }}
 {{- if $out }}{{ toJson $out }}{{ end }}
 {{- end }}
+
+{{/*
+infrared.mcpCodeListener is "true" when agent steps reach infrared-mcp's
+in-cluster code listener (8081): while the code index runs, or while each step
+carries its own MCP credential (runner.stepMCPCredentials), which any org's
+step may then use, reading its own org alone (workspace TODO 493). Empty
+otherwise.
+*/}}
+{{- define "infrared.mcpCodeListener" -}}
+{{- if or .Values.codeIndex.enabled .Values.runner.stepMCPCredentials.enabled }}true{{ end }}
+{{- end }}

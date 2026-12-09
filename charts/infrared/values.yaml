@@ -1044,10 +1044,14 @@ runner:
     # C34): a token the operator mints for the step's attempt, in place of the shared access token
     # (mcp.access), recorded in the Secret infrared-step-tokens in the release namespace, which the
     # operator alone writes, as limited to the run's org and to reading, and revoked when the attempt
-    # ends. Which steps get the server is unchanged. infrared-api and infrared-mcp honour such a token
-    # from the Fix plan's C3 and C7: with older ones, a step that carries its own gets no MCP tools and
-    # runs without them, so it goes on with them, at 0.2.0. False: every such step carries the shared
-    # access token, as before.
+    # ends. infrared-mcp takes such a token on its code listener and reads with it alone
+    # (INFRARED_MCP_STEP_TOKENS=on, rendered on infrared-mcp), and infrared-api honours it with its
+    # rollout flag stepTokens on (api.flags), as a viewer of the run's org that reads alone: so every
+    # org's step whose AgentRole names the server gets it, not only the platform org's, and the code
+    # listener is served without the code index too (the code tools go to the platform org's steps
+    # alone). Turn stepTokens on before this, or steps get no MCP tools and run without them (workspace
+    # TODO 493). False: only the platform org's steps get the server, carrying the shared access
+    # token, as before.
     enabled: false
   mcpToolsListed:
     # -- A role must list the MCP tools it uses (INFRARED_MCP_TOOLS_LISTED_REQUIRED, operator, rendered only when
@@ -1507,6 +1511,15 @@ api:
     passwordSecret:
       name: ""
       key: password
+  # Files a person attaches to a request (infrared-docs-internal ADR 0103, behind
+  # the API's rollout flag requestFiles): kept in the media store, each up to 1 GiB.
+  requestFiles:
+    # -- What the org's request files may take in all (INFRARED_REQUEST_FILES_ORG_QUOTA),
+    # a Kubernetes quantity; an upload past it is refused with what is used.
+    orgQuota: 10Gi
+    # -- Days a request's files are kept once its Change ends
+    # (INFRARED_REQUEST_FILES_KEEP_DAYS).
+    keepDays: 30
 
 ui:
   image:

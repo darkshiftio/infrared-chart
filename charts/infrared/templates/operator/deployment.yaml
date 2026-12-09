@@ -429,10 +429,11 @@ spec:
             - name: INFRARED_REGISTRY_RETENTION
               value: {{ . | quote }}
             {{- end }}
-            {{- if .Values.codeIndex.enabled }}
+            {{- if include "infrared.mcpCodeListener" . }}
             # Agent steps get Infrared's MCP server, the code tools among its
             # tools, at its in-cluster listener, with the access Secret's token
-            # behind the runner's proxy: only while the code index runs. A full
+            # behind the runner's proxy: only while the code index runs, or each
+            # step's own token (runner.stepMCPCredentials), for any org's step. A full
             # name: an Agent Substrate actor's DNS answers only the exact names
             # its egress policy holds, never a search suffix, so a short
             # <service>.<namespace>.svc does not resolve there (ADR 0089).

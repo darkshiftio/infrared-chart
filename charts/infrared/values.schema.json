@@ -947,6 +947,24 @@
             }
           }
         },
+        "requestFiles": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Files a person attaches to a request (infrared-docs-internal ADR 0103, behind the API's rollout flag requestFiles), kept in the media store.",
+          "properties": {
+            "orgQuota": {
+              "type": "string",
+              "pattern": "^[0-9]+(Ki|Mi|Gi|Ti)?$",
+              "description": "INFRARED_REQUEST_FILES_ORG_QUOTA: what the org's request files may take in all, a Kubernetes quantity such as 10Gi."
+            },
+            "keepDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "INFRARED_REQUEST_FILES_KEEP_DAYS: days a request's files are kept once its Change ends."
+            }
+          }
+        },
         "metricsPort": {
           "type": "integer",
           "minimum": 1,

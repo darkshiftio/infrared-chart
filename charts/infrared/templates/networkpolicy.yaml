@@ -12,7 +12,9 @@ release namespace's part:
                           that may use infrared-mcp to its code listener, 8081
   infrared-api            the API admits its callers alone: the UI (every /api
                           request), infrared-mcp, the operator, the summary
-                          video Jobs, the edge (zones' sign-in checks: Envoy's
+                          video Jobs, the steps of a Change whose request
+                          carries files (ADR 0103), as runner pods or through
+                          Agent Substrate's atenet-egress, the edge (zones' sign-in checks: Envoy's
                           pods, or Traefik's), Alertmanager (its webhooks) and
                           Grafana (its sign-in) on 8080, and vmagent on the
                           metrics port
@@ -107,6 +109,38 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: summary-video
+      ports:
+        - protocol: TCP
+          port: 8080
+    # A step of a Change whose request carries files (infrared-docs-internal
+    # ADR 0103): its runner fetches them with the run's grant; the operator's
+    # own policy lets only those pods out to the API.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              app.kubernetes.io/managed-by: infrared
+            matchExpressions:
+              - key: infrared.darkshift.io/org
+                operator: Exists
+          podSelector:
+            matchLabels:
+              infrared.darkshift.io/request-files: "true"
+            matchExpressions:
+              - key: infrared.darkshift.io/run
+                operator: Exists
+      ports:
+        - protocol: TCP
+          port: 8080
+    # The same fetch from a step on Agent Substrate actors: an actor's outbound
+    # TCP leaves through atenet-egress, which applies its EgressPolicy, and the
+    # operator allows the API's address only to a run with files.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ate-system
+          podSelector:
+            matchLabels:
+              app: atenet-egress
       ports:
         - protocol: TCP
           port: 8080

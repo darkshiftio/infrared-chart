@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# =============================================================================
+# ======================================================================
 # What has to stay true about the chart, asserted rather than eyeballed.
 # Needs: helm (v3.8+ or v4), kubeconform. Run via `make verify`; CI runs it too.
-# =============================================================================
+# ======================================================================
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -197,6 +197,9 @@ helm template infrared "$chart" -n infrared --set runner.bedrock.enabled=true >"
 # C34), with the code index, where steps get Infrared's MCP server at all.
 helm template infrared "$chart" -n infrared -f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/code-index-values.yaml" \
   --set runner.stepMCPCredentials.enabled=true >"$out/step-mcp-credentials.yaml"
+# The same without the code index: every org's step reads its own org through
+# infrared-mcp's code listener with its own token (workspace TODO 493).
+helm template infrared "$chart" -n infrared --set runner.stepMCPCredentials.enabled=true >"$out/step-mcp-alone.yaml"
 # A role lists the MCP tools it uses (runner.mcpToolsListed.required, the Fix
 # plan's C15), with the code index, where steps get Infrared's MCP server at all.
 helm template infrared "$chart" -n infrared -f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/code-index-values.yaml" \
@@ -274,7 +277,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, bedrock, step-mcp-credentials, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, live-scene, live-scene-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, bedrock, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, live-scene, live-scene-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -283,7 +286,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off bedrock step-mcp-credentials mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage live-scene live-scene-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off bedrock step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage live-scene live-scene-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -1104,6 +1107,29 @@ has step-mcp-credentials.env "runner.stepMCPCredentials: steps reach the MCP ser
 for f in defaults code-index step-mcp-credentials; do
   check "$f.yaml" "$f: the chart renders no infrared-step-tokens, which the operator alone writes" '^  name: infrared-step-tokens$' 0
 done
+# infrared-mcp takes each step's own token on its code listener and reads with
+# it alone (INFRARED_MCP_STEP_TOKENS=on, workspace TODO 493), with the code index
+# or without it: then the code listener is served and steps are told of it all
+# the same. Off, the default, infrared-mcp takes the shared token alone.
+for f in defaults install code-index code-index-adopted mcp-tools-listed; do
+  check "$f.env" "$f: infrared-mcp takes the shared token alone (no INFRARED_MCP_STEP_TOKENS)" '^INFRARED_MCP_STEP_TOKENS=' 0
+done
+check defaults.env "defaults: no step is told of infrared-mcp without the code index or step credentials" '^INFRARED_MCP_URL=' 0
+for f in step-mcp-credentials step-mcp-alone; do
+  has "$f.env" "$f: infrared-mcp reads with each step's own token" 'INFRARED_MCP_STEP_TOKENS="on"'
+  if [[ "$(objn "$f" Deployment infrared-mcp '^            - name: INFRARED_MCP_STEP_TOKENS$')" == 1 ]]; then
+    ok "$f: INFRARED_MCP_STEP_TOKENS on infrared-mcp alone"
+  else bad "$f: INFRARED_MCP_STEP_TOKENS is not on infrared-mcp"; fi
+  check "$f.yaml" "$f: INFRARED_MCP_STEP_TOKENS on no other Deployment" '^ +- name: INFRARED_MCP_STEP_TOKENS$' 1
+done
+has step-mcp-alone.env "step-mcp-alone: steps reach the MCP server's in-cluster listener without the code index" \
+  'INFRARED_MCP_URL="http://infrared-mcp.infrared.svc.cluster.local:8081/mcp"'
+if [[ "$(objn step-mcp-alone Service infrared-mcp '^      port: 8081$')" == 1 && "$(objn step-mcp-alone Deployment infrared-mcp '^              containerPort: 8081$')" == 1 ]]; then
+  ok "step-mcp-alone: infrared-mcp's code listener is served without the code index"
+else bad "step-mcp-alone: infrared-mcp's code listener is not served"; fi
+if [[ "$(objn defaults Service infrared-mcp '^      port: 8081$')" == 0 ]]; then
+  ok "defaults: no code listener port without the code index or step credentials"
+else bad "defaults: the code listener port is served"; fi
 # C15's second half (F28): a role lists the MCP tools it uses. Off, the default,
 # the chart renders no INFRARED_MCP_TOOLS_LISTED_REQUIRED, so no step's spec.json
 # carries mcpToolsListedRequired and a role that lists none of a server's tools
@@ -2531,6 +2557,20 @@ else ok "a mode that is neither loadBalancer nor nodePort is refused"; fi
 check defaults.yaml "the operator may write TCP and UDP routes" '^  - tcproutes$' 1
 check defaults.yaml "the operator may write an org's EnvoyProxy" '^  - envoyproxies$' 1
 
+step "files on a request (api.requestFiles, ADR 0103)"
+# The API takes the org's quota and the days a request's files are kept; the
+# rollout flag requestFiles is the API's, never a value here.
+if [[ "$(envv defaults INFRARED_REQUEST_FILES_ORG_QUOTA)" == 10Gi && "$(envv defaults INFRARED_REQUEST_FILES_KEEP_DAYS)" == 30 ]]; then
+  ok "the API keeps request files to 10Gi an org, 30 days after the Change, by default"
+else bad "request files: quota '$(envv defaults INFRARED_REQUEST_FILES_ORG_QUOTA)', days '$(envv defaults INFRARED_REQUEST_FILES_KEEP_DAYS)'"; fi
+helm template infrared "$chart" -n infrared --set api.requestFiles.orgQuota=50Gi --set api.requestFiles.keepDays=7 >"$out/request-files.yaml"
+if [[ "$(envv request-files INFRARED_REQUEST_FILES_ORG_QUOTA)" == 50Gi && "$(envv request-files INFRARED_REQUEST_FILES_KEEP_DAYS)" == 7 ]]; then
+  ok "api.requestFiles sets the API's quota and days"
+else bad "api.requestFiles did not reach the API"; fi
+if helm template infrared "$chart" -n infrared --set api.requestFiles.orgQuota=lots >/dev/null 2>&1; then
+  bad "the schema takes a request-files quota that is no quantity"
+else ok "the schema refuses a request-files quota that is no quantity"; fi
+
 step "the network fence (tenancy.networkPolicies, ADR 0066 D1)"
 # Off by default: no NetworkPolicy, nothing handed to the operator. On: the
 # operator fences every org's namespaces, and this chart its own namespace.
@@ -2557,11 +2597,23 @@ if [[ "$(yq -p json -o json -I0 '.podSelector' <<<"$fence")" == '{"matchExpressi
 else bad "infrared-fence is wrong: $fence"; fi
 api="$(np network-policies infrared-api)"
 # The API's callers, by rule: what each admits, as namespace/pod and port.
-callers="$(yq -p json -o json -I0 '[.ingress[] | ([.from[] | ((.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]) // "infrared") + "/" + ((.podSelector.matchLabels["app.kubernetes.io/component"]) // (.podSelector.matchLabels["app.kubernetes.io/name"]) // (.podSelector.matchLabels["gateway.envoyproxy.io/owning-gateway-name"]) // (.podSelector.matchExpressions[0].values | join("+")))] | join(",")) + "@" + ([.ports[].port | tostring] | join(","))]' <<<"$api")"
-if [[ "$callers" == '["infrared/ui,infrared/mcp,infrared/operator,infrared/summary-video@8080","envoy-gateway-system/edge,kube-system/traefik@8080","monitoring/vmalertmanager+grafana@8080","monitoring/vmagent@9090"]' ]] \
+callers="$(yq -p json -o json -I0 '[.ingress[] | ([.from[] | ((.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]) // "infrared") + "/" + ((.podSelector.matchLabels["app.kubernetes.io/component"]) // (.podSelector.matchLabels["app.kubernetes.io/name"]) // (.podSelector.matchLabels["gateway.envoyproxy.io/owning-gateway-name"]) // (.podSelector.matchLabels.app) // (.podSelector.matchExpressions[0].values | join("+")))] | join(",")) + "@" + ([.ports[].port | tostring] | join(","))]' <<<"$api")"
+if [[ "$callers" == '["infrared/ui,infrared/mcp,infrared/operator,infrared/summary-video@8080","infrared/@8080","ate-system/atenet-egress@8080","envoy-gateway-system/edge,kube-system/traefik@8080","monitoring/vmalertmanager+grafana@8080","monitoring/vmagent@9090"]' ]] \
   && [[ "$(yq -p json -o json -I0 '.podSelector.matchLabels["app.kubernetes.io/component"]' <<<"$api")" == '"api"' ]]; then
-  ok "the API admits the UI, MCP, the operator, the summary videos, the edge, Alertmanager, Grafana and vmagent alone (ADR 0066 D2)"
+  ok "the API admits the UI, MCP, the operator, the summary videos, the steps with request files (as runner pods or through atenet-egress), the edge, Alertmanager, Grafana and vmagent alone (ADR 0066 D2)"
 else bad "infrared-api's callers are $callers"; fi
+# A step of a Change whose request carries files (ADR 0103): an org's runner pod
+# the operator labels, and only one of a run, fetches them from the API.
+if [[ "$(yq -p json -o json -I0 '.ingress[1].from' <<<"$api")" \
+    == '[{"namespaceSelector":{"matchLabels":{"app.kubernetes.io/managed-by":"infrared"},"matchExpressions":[{"key":"infrared.darkshift.io/org","operator":"Exists"}]},"podSelector":{"matchLabels":{"infrared.darkshift.io/request-files":"true"},"matchExpressions":[{"key":"infrared.darkshift.io/run","operator":"Exists"}]}}]' ]]; then
+  ok "the API admits an org's runner pods that fetch request files (ADR 0103), and no other org pod"
+else bad "infrared-api's request-files rule is $(yq -p json -o json -I0 '.ingress[1]' <<<"$api")"; fi
+# The same fetch from a step on Agent Substrate actors leaves through
+# atenet-egress, which applies each actor's EgressPolicy (operator e77e825).
+if [[ "$(yq -p json -o json -I0 '.ingress[2].from' <<<"$api")" \
+    == '[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"ate-system"}},"podSelector":{"matchLabels":{"app":"atenet-egress"}}}]' ]]; then
+  ok "the API admits Agent Substrate's atenet-egress, the way out of actors that fetch request files"
+else bad "infrared-api's actors rule is $(yq -p json -o json -I0 '.ingress[2]' <<<"$api")"; fi
 snap="$(np network-policies infrared-zone-snapshot)"
 if [[ "$(yq -p json -o json -I0 '[.policyTypes[], (.egress | length | tostring), .egress[1].to[0].namespaceSelector.matchExpressions[0].key, .egress[2].to[0].ipBlock.cidr]' <<<"$snap")" \
     == '["Egress","3","infrared.darkshift.io/zone","0.0.0.0/0"]' ]]; then

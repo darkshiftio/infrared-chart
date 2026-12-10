@@ -185,6 +185,18 @@ spec:
             {{- end }}
             - name: INFRARED_BUILD_REGISTRY
               value: {{ .Values.builds.registry | quote }}
+            {{- with .Values.builds.cluster }}
+            # Tenant orgs' builds on a workload cluster of their own (builds.cluster, ADR 0104 D4).
+            - name: INFRARED_BUILDS_CLUSTER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.builds.clusterRegistry }}
+            {{- if not $.Values.builds.cluster }}
+            {{- fail "builds.clusterRegistry needs builds.cluster: name the workload Cluster the builds run on" }}
+            {{- end }}
+            - name: INFRARED_BUILDS_REGISTRY
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.registry.address }}
             # The install's own registry: a user, rule and push credential per
             # organization, steps that publish, and the gitops template's Registry.

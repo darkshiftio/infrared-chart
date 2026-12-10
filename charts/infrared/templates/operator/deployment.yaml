@@ -294,6 +294,12 @@ spec:
             - name: INFRARED_METRICS_STORAGE
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.tenancy.defaultCluster }}
+            # The default cluster for new environments (tenancy.defaultCluster,
+            # ADR 0104 D5): seeds the Installation's spec.defaultCluster.
+            - name: INFRARED_DEFAULT_CLUSTER
+              value: {{ . | quote }}
+            {{- end }}
             {{- if .Values.tenancy.networkPolicies.enabled }}
             # The network fence (tenancy.networkPolicies.enabled, ADR 0066 D1):
             # every org's namespaces fenced, and the template's side handed on.

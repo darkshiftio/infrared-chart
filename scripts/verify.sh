@@ -2765,6 +2765,17 @@ if [[ "$(rules_on defaults admissionregistration.k8s.io)" == *validatingadmissio
   ok "the operator may keep the policies, GKE's NetworkLogging and the quotas"
 else bad "the operator's ClusterRole lacks the tenancy's rules: $(rules_on defaults admissionregistration.k8s.io) $(rules_on defaults networking.gke.io)"; fi
 
+step "the default cluster (tenancy.defaultCluster; ADR 0104 D5, workspace TODO 958)"
+# Empty by default: nothing handed to the operator. Set: one variable, its name,
+# and no object of its own.
+helm template infrared "$chart" -n infrared --include-crds --set tenancy.defaultCluster=google-zone-saas-v1 >"$out/default-cluster.yaml"
+check defaults.yaml "INFRARED_DEFAULT_CLUSTER handed to nobody by default" INFRARED_DEFAULT_CLUSTER 0
+if [[ "$(openv default-cluster INFRARED_DEFAULT_CLUSTER)" == "google-zone-saas-v1" ]]; then
+  ok "the default cluster handed to the operator by name"
+else bad "INFRARED_DEFAULT_CLUSTER is '$(openv default-cluster INFRARED_DEFAULT_CLUSTER)'"; fi
+if [[ "$(objects default-cluster)" == "$(objects defaults)" ]]; then ok "the default cluster renders no object of its own"
+else bad "the default cluster renders objects of its own: $(diff <(objects defaults) <(objects default-cluster) | tr '\n' ' ')"; fi
+
 step "the caps (tenancy.buildCaps, tenancy.tenantStorage; workspace TODO 473)"
 # Off by default: nothing handed to the operator. On: one variable each, as
 # the JSON the operator reads, and no object of their own: the operator

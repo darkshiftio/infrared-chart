@@ -1356,6 +1356,14 @@ operator:
   # lets an org choose its days. Off, a dead-lettered run waits for ever, as before.
   # Until the operator reads rollout flags (ADR 0061 decision 9).
   deadLetterExpiry: false
+  # -- Lend a Product's build the secret variables it names (INFRARED_BUILD_SECRETS, operator;
+  # infrared-docs-internal ADR 0105, workspace TODO 953): the operator copies them from the zone,
+  # pre-production by default, into a Secret in the org's own builds namespace (the shared builds
+  # for the platform org alone), the Product's kpack Image mounts it for the build alone and Node
+  # loads it, and a Release whose image carries a value fails before it is tagged. Turn on with the
+  # API's rollout flag buildSecrets, which lets an org name them. Off, a build reads none, as before.
+  # Until the operator reads rollout flags (ADR 0061 decision 9).
+  buildSecrets: false
   # -- Start a small issue Infrared's own agent filed without a person's triage
   # (INFRARED_AGENT_ISSUES_SKIP_TRIAGE, operator; infrared-operator api/v0.159.0, workspace TODO
   # 798): the triage step of a Change whose issue the org's own forge bot opened (the GitHub App's

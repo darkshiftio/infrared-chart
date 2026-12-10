@@ -176,6 +176,32 @@ spec:
                   and the zones they are promoted through, in order. Without it Infrared
                   starts no releases for the Product.
                 properties:
+                  build:
+                    description: |-
+                      Build is what the Product's build may read (infrared-docs-internal ADR
+                      0105): the names of a zone's secret variables lent to the build alone,
+                      never to its image. Read while the install's operator.buildSecrets is
+                      on.
+                    properties:
+                      secrets:
+                        description: |-
+                          Secrets are the names of the zone's secret variables the build reads in
+                          its environment. Empty lends it none, the default.
+                        items:
+                          maxLength: 128
+                          pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                          type: string
+                        maxItems: 50
+                        type: array
+                        x-kubernetes-list-type: set
+                      zone:
+                        description: |-
+                          Zone is the zone whose values the build reads; empty is the Product's
+                          first zone, its pre-production. One image serves every zone, so the
+                          build reads one zone's values.
+                        maxLength: 63
+                        type: string
+                    type: object
                   buildImage:
                     description: |-
                       BuildImage is the kpack Image in namespace builds that builds Repo;
@@ -1443,6 +1469,36 @@ spec:
           status:
             description: ProductStatus is the observed state of a Product.
             properties:
+              buildSecrets:
+                description: BuildSecrets is what the Product's build reads now (ADR
+                  0105).
+                properties:
+                  lent:
+                    description: Lent are the names the build reads.
+                    items:
+                      type: string
+                    type: array
+                  message:
+                    description: Message says why nothing is lent, when nothing is.
+                    type: string
+                  missing:
+                    description: Missing are names the zone has no secret variable
+                      of.
+                    items:
+                      type: string
+                    type: array
+                  namespace:
+                    description: Namespace is the builds namespace that holds them.
+                    type: string
+                  observedGeneration:
+                    description: ObservedGeneration is the Product's generation these
+                      were lent for.
+                    format: int64
+                    type: integer
+                  zone:
+                    description: Zone is the zone whose values are lent.
+                    type: string
+                type: object
               conditions:
                 items:
                   description: Condition contains details for one aspect of the current

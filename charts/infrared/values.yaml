@@ -492,6 +492,15 @@ networkService:
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by
 # default, so an install that sets none behaves as before.
 tenancy:
+  # -- The workload Cluster every org's new environments go to when the org names
+  # none of its own (infrared-docs-internal ADR 0104 D5; INFRARED_DEFAULT_CLUSTER,
+  # operator): a hosted plane's tenant zone cluster, so no tenant lands on the
+  # control plane's. The operator seeds the Installation's spec.defaultCluster
+  # with it while that is empty, and lets every org use it without an allowlist
+  # entry; the API places new environments on it while the rollout flag
+  # zoneClusterDefault is on. Environments that exist keep their cluster. Empty:
+  # new environments stay on the management cluster, as before.
+  defaultCluster: ""
   networkPolicies:
     # -- The network fence (ADR 0066 D1; INFRARED_NETWORK_POLICIES, operator).
     # The operator gives every org's namespaces (ir-org-<org>, builds-<org> and

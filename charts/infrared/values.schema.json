@@ -1774,6 +1774,12 @@
       "additionalProperties": false,
       "description": "How the install fences one org from another and from the platform (infrared-docs-internal ADR 0066). Every switch is off by default.",
       "properties": {
+        "defaultCluster": {
+          "type": "string",
+          "description": "The workload Cluster every org's new environments go to when the org names none (ADR 0104 D5; INFRARED_DEFAULT_CLUSTER). Empty: the management cluster.",
+          "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$",
+          "maxLength": 253
+        },
         "networkPolicies": {
           "type": "object",
           "additionalProperties": false,

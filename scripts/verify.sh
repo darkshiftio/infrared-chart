@@ -2794,7 +2794,7 @@ step "the default cluster (tenancy.defaultCluster; ADR 0104 D5, workspace TODO 9
 # Empty by default: nothing handed to the operator. Set: one variable, its name,
 # and no object of its own.
 helm template infrared "$chart" -n infrared --include-crds --set tenancy.defaultCluster=google-zone-saas-v1 >"$out/default-cluster.yaml"
-check defaults.yaml "INFRARED_DEFAULT_CLUSTER handed to nobody by default" INFRARED_DEFAULT_CLUSTER 0
+check defaults.yaml "INFRARED_DEFAULT_CLUSTER handed to nobody by default" "name: INFRARED_DEFAULT_CLUSTER$" 0
 if [[ "$(openv default-cluster INFRARED_DEFAULT_CLUSTER)" == "google-zone-saas-v1" ]]; then
   ok "the default cluster handed to the operator by name"
 else bad "INFRARED_DEFAULT_CLUSTER is '$(openv default-cluster INFRARED_DEFAULT_CLUSTER)'"; fi

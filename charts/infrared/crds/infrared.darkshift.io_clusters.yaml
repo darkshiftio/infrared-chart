@@ -222,6 +222,59 @@ spec:
                 required:
                 - module
                 type: object
+              tenancy:
+                description: |-
+                  Tenancy is what Infrared requires of tenants' zones on this cluster
+                  (infrared-docs-internal ADR 0104). It is read only for a workload
+                  cluster of the platform's (no owner) reached by a kubeconfig, while the
+                  install's tenancy.remoteClusters is on; the management cluster, and a
+                  workload cluster connected in-cluster, take the install's own
+                  tenancy.tenantPods placement.
+                properties:
+                  placement:
+                    description: |-
+                      Placement is where tenants' zone pods run on this cluster: a node pool
+                      of their own, typically under GKE Sandbox. Unset, they carry no
+                      placement, and the scheduler is free.
+                    properties:
+                      nodeSelector:
+                        additionalProperties:
+                          type: string
+                        type: object
+                      runtimeClassName:
+                        description: |-
+                          RuntimeClassName is the pods' runtime class, such as gvisor on a GKE
+                          Sandbox pool.
+                        maxLength: 253
+                        pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                        type: string
+                      tolerations:
+                        items:
+                          description: ClusterToleration is a pod's toleration, as
+                            Kubernetes' core API has it.
+                          properties:
+                            effect:
+                              enum:
+                              - NoSchedule
+                              - PreferNoSchedule
+                              - NoExecute
+                              type: string
+                            key:
+                              type: string
+                            operator:
+                              enum:
+                              - Exists
+                              - Equal
+                              type: string
+                            tolerationSeconds:
+                              format: int64
+                              type: integer
+                            value:
+                              type: string
+                          type: object
+                        type: array
+                    type: object
+                type: object
               type:
                 description: ClusterType is the cluster's role.
                 enum:

@@ -240,6 +240,17 @@ spec:
                 - message: postgres.archive is not offered with gcs yet
                   rule: '!(has(self.destination) && self.destination.provider == ''gcs''
                     && has(self.postgres) && self.postgres.archive)'
+              defaultCluster:
+                description: |-
+                  DefaultCluster is the workload Cluster every org's new Products' zones
+                  are placed on when the org names none of its own (infrared-docs-internal
+                  ADR 0104 D5): a hosted plane's tenant zone cluster. Every org may use
+                  it without an allowlist entry. Seeded from the chart's
+                  tenancy.defaultCluster (INFRARED_DEFAULT_CLUSTER) while empty. Existing
+                  zones keep their cluster. Empty: the management cluster.
+                maxLength: 253
+                pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                type: string
               edge:
                 description: |-
                   Edge is how traffic reaches Infrared and its zones: traefik, through

@@ -400,12 +400,13 @@ spec:
                     maxItems: 3
                     type: array
                   kind:
-                    description: Kind is live, declined, stopped or cancelled.
+                    description: Kind is live, declined, stopped, cancelled or expired.
                     enum:
                     - live
                     - declined
                     - stopped
                     - cancelled
+                    - expired
                     type: string
                   owner:
                     description: |-

@@ -1775,6 +1775,17 @@ spec:
                 required:
                 - ready
                 type: object
+              unreachableRepos:
+                description: |-
+                  UnreachableRepos are the Product's repos its forge does not let
+                  Infrared read, as owner/name: they do not exist, or the GitHub App is
+                  not installed on them (on Gitea, its bot user cannot see them). A
+                  Change cannot be made in one, and a step that assesses every repo
+                  leaves them out. Checked on every change to the Product and every 30
+                  minutes; condition ReposReachable says the same.
+                items:
+                  type: string
+                type: array
               zoneFiles:
                 description: |-
                   ZoneFiles reports whether every delivery zone has its files in the

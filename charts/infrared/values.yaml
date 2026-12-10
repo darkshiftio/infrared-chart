@@ -1294,6 +1294,14 @@ operator:
   # started is never cancelled. Off, nothing is cancelled and nothing is watched.
   # Until the operator reads rollout flags (ADR 0061 decision 9).
   supersedeWaitingRuns: false
+  # -- Expire a dead-lettered run nobody retried (INFRARED_DEAD_LETTER_EXPIRY, operator;
+  # infrared-operator api/v0.164.0, workspace TODO 948): after its org's
+  # spec.runs.deadLetterExpiryDays (7 when unset, never when 0), the run ends Cancelled with the
+  # outcome expired and a message naming Infrared, as its cleanup and never a person's cancel, and a
+  # catalog rename it held back goes on. Turn on with the API's rollout flag deadLetterExpiry, which
+  # lets an org choose its days. Off, a dead-lettered run waits for ever, as before.
+  # Until the operator reads rollout flags (ADR 0061 decision 9).
+  deadLetterExpiry: false
   # -- Start a small issue Infrared's own agent filed without a person's triage
   # (INFRARED_AGENT_ISSUES_SKIP_TRIAGE, operator; infrared-operator api/v0.159.0, workspace TODO
   # 798): the triage step of a Change whose issue the org's own forge bot opened (the GitHub App's

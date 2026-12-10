@@ -590,6 +590,10 @@
           "type": "boolean",
           "description": "Cancel a run waiting for a person (AwaitingApproval or DeadLettered) once a newer scheduled run of the same AgentWorkflow on the same Product starts, or, for a run following a deployment not yet in production, once a newer Release of its Product is Released (INFRARED_SUPERSEDE_WAITING_RUNS). Off by default: nothing is cancelled."
         },
+        "deadLetterExpiry": {
+          "type": "boolean",
+          "description": "Expire a dead-lettered run nobody retried within its org's spec.runs.deadLetterExpiryDays (7 when unset, never when 0): it ends Cancelled with the outcome expired, as Infrared's cleanup (INFRARED_DEAD_LETTER_EXPIRY). Off by default: a dead-lettered run waits for ever."
+        },
         "agentIssuesSkipTriage": {
           "type": "boolean",
           "description": "Pass the triage step by itself, as spec.triage agent does, for a Change whose issue the org's forge bot opened with source:<role>, size:S and infrared:arch-reviewed (INFRARED_AGENT_ISSUES_SKIP_TRIAGE). Off by default: triage waits for a person."

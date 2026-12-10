@@ -221,7 +221,9 @@ The Helm chart for Infrared (`charts/infrared`), published to
   (`installation.privateEdge`) on the operator, rendered only when true, which
   needs `installation.edge: gateway` and fails beside `installation.tunnel`,
   `installation.previews.customHostnames` or a Cloudflare credential in
-  `platformTokens`, each refusal saying why in one line. The operator stops at
+  `platformTokens`, each refusal saying why in one line;
+  `INFRARED_EDGE_WORKLOAD_CLUSTERS` (`edge.workloadClusters`, ADR 0104 D2) on
+  the operator, rendered only when true. The operator stops at
   start on any value but `true` or empty (`false` too for the switch), so
   neither is rendered off. The chart renders nothing else for them: the
   operator makes each install run's drill Job, ConfigMap and Secrets in the

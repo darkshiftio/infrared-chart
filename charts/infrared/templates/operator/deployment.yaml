@@ -125,6 +125,12 @@ spec:
             - name: INFRARED_PRIVATE_EDGE
               value: "true"
             {{- end }}
+            {{- if .Values.edge.workloadClusters }}
+            # Each workload cluster marked for it gets an edge of its own, which
+            # serves its zones' addresses (edge.workloadClusters, ADR 0104 D2).
+            - name: INFRARED_EDGE_WORKLOAD_CLUSTERS
+              value: "true"
+            {{- end }}
             {{- if include "infrared.edgeProofOn" . }}
             # The edge's proof (api.clientAddressProof.enabled, workspace TODO
             # 473, F4): on a Gateway edge with Infrared's own host the operator

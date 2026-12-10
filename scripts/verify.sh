@@ -3078,6 +3078,13 @@ if [[ "$(added private-edge-off private-edge)" == 'INFRARED_PRIVATE_EDGE="true"'
 else bad "installation.privateEdge adds otherwise: $(added private-edge-off private-edge | tr '\n' ' ')"; fi
 has private-edge-adopted.env "after adoption the operator still gets the private edge" 'INFRARED_PRIVATE_EDGE="true"'
 has private-edge-adopted.env "...beside its Gateway edge" 'INFRARED_EDGE="gateway"'
+# A workload cluster's own edge (edge.workloadClusters, infrared-docs-internal
+# ADR 0104 D2): off by default, one variable when on.
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${edge_gateway[@]}" --set edge.workloadClusters=true >"$out/zone-edges.yaml"
+check defaults.env "no workload clusters' edges by default" '^INFRARED_EDGE_WORKLOAD_CLUSTERS=' 0
+if [[ "$(added private-edge-off zone-edges)" == 'INFRARED_EDGE_WORKLOAD_CLUSTERS="true"' ]]; then
+  ok "edge.workloadClusters adds INFRARED_EDGE_WORKLOAD_CLUSTERS to the operator, and nothing else"
+else bad "edge.workloadClusters adds otherwise: $(added private-edge-off zone-edges | tr '\n' ' ')"; fi
 # The CRDs, from the operator that reads them (infrared-operator api/v0.158.0):
 # the Installation's spec.privateEdge, the Cluster's spec.register, which
 # cannot change, the ConformanceSuite's spec.install with spec.workload

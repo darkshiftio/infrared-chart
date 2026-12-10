@@ -1700,6 +1700,17 @@
         }
       }
     },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The zones' edge on workload clusters (ADR 0104 D2).",
+      "properties": {
+        "workloadClusters": {
+          "type": "boolean",
+          "description": "INFRARED_EDGE_WORKLOAD_CLUSTERS (operator, rendered only when true): each workload cluster labelled infrared.darkshift.io/edge=tunnel, with its tunnel's UUID in the annotation infrared.darkshift.io/tunnel-id, gets an edge of its own that serves its zones' addresses under the previews domain (gitops template ZoneEdges). Off by default: a zone on a workload cluster has no address."
+        }
+      }
+    },
     "cli": {
       "type": "object",
       "additionalProperties": false,

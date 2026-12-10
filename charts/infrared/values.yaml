@@ -490,6 +490,11 @@ networkService:
   # with the first port one of its zones claims and deleted with the last.
   # Needs a Gateway edge (installation.edge: gateway).
   mode: ""
+  # -- The most ports the install serves for one org
+  # (INFRARED_NETWORK_SERVICE_MAX_PORTS, operator; infrared-operator
+  # api/v0.171.0). A port past it is Refused, the earliest claims served
+  # first, and the org's network service says so. 0: no limit.
+  maxPortsPerOrg: 0
 
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by

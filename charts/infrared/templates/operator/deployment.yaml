@@ -341,6 +341,11 @@ spec:
               value: {{ toJson . | quote }}
             {{- end }}
             {{- end }}
+            {{- if .Values.tenancy.remoteClusters.enabled }}
+            # The tenancy follows tenants' zones onto workload clusters (ADR 0104).
+            - name: INFRARED_TENANT_REMOTE_CLUSTERS
+              value: "true"
+            {{- end }}
             {{- if .Values.tenancy.denyLogging.enabled }}
             # GKE logs the denies of tenants' namespaces (ADR 0066 D10).
             - name: INFRARED_DENY_LOGGING

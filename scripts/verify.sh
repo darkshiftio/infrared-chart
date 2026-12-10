@@ -2702,12 +2702,13 @@ step "the rest of the tenancy (tenancy.tenantPods, quotas, admissionPolicies, de
 tenancy_on=(--set tenancy.tenantPods.enabled=true
   --set-json 'tenancy.tenantPods.placement={"nodeSelector":{"infrared.darkshift.io/pool":"tenants"},"tolerations":[{"key":"infrared.darkshift.io/tenants","operator":"Equal","value":"true","effect":"NoSchedule"}],"runtimeClassName":"gvisor"}'
   --set tenancy.quotas.enabled=true --set tenancy.admissionPolicies.enabled=true
-  --set tenancy.denyLogging.enabled=true --set tenancy.argoCD.restrictDefaultProject=true)
+  --set tenancy.denyLogging.enabled=true --set tenancy.argoCD.restrictDefaultProject=true
+  --set tenancy.remoteClusters.enabled=true)
 helm template infrared "$chart" -n infrared --include-crds "${tenancy_on[@]}" >"$out/tenancy.yaml"
 if helm lint --strict "$chart" "${install[@]}" "${tenancy_on[@]}" >"$out/lint.log" 2>&1; then
   ok "lint install with the rest of the tenancy"
 else cat "$out/lint.log"; bad "lint install with the rest of the tenancy"; fi
-for v in INFRARED_TENANT_PODS INFRARED_TENANT_QUOTAS INFRARED_ADMISSION_POLICIES INFRARED_ADMISSION_PLATFORM_NAMESPACES INFRARED_DENY_LOGGING INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT; do
+for v in INFRARED_TENANT_PODS INFRARED_TENANT_QUOTAS INFRARED_ADMISSION_POLICIES INFRARED_ADMISSION_PLATFORM_NAMESPACES INFRARED_DENY_LOGGING INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT INFRARED_TENANT_REMOTE_CLUSTERS; do
   check defaults.yaml "$v handed to nobody by default" "$v" 0
 done
 # The install's own platform namespaces, which Argo CD may make while the
@@ -2732,10 +2733,10 @@ if [[ "$(openv admission-namespaces INFRARED_ADMISSION_PLATFORM_NAMESPACES)" == 
   && [[ -z "$(openv admission-namespaces-off INFRARED_ADMISSION_PLATFORM_NAMESPACES)" ]]; then
   ok "the install's own platform namespaces handed on as JSON with the admission policies alone"
 else bad "INFRARED_ADMISSION_PLATFORM_NAMESPACES is '$(openv admission-namespaces INFRARED_ADMISSION_PLATFORM_NAMESPACES)' with the policies, '$(openv admission-namespaces-off INFRARED_ADMISSION_PLATFORM_NAMESPACES)' without"; fi
-switches="$(openv tenancy INFRARED_ADMISSION_POLICIES),$(openv tenancy INFRARED_DENY_LOGGING),$(openv tenancy INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT)"
-if [[ "$switches" == true,true,true ]]; then
-  ok "the admission policies, deny logging and Argo CD's default project handed to the operator"
-else bad "INFRARED_ADMISSION_POLICIES, INFRARED_DENY_LOGGING, INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT are $switches"; fi
+switches="$(openv tenancy INFRARED_ADMISSION_POLICIES),$(openv tenancy INFRARED_DENY_LOGGING),$(openv tenancy INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT),$(openv tenancy INFRARED_TENANT_REMOTE_CLUSTERS)"
+if [[ "$switches" == true,true,true,true ]]; then
+  ok "the admission policies, deny logging, Argo CD's default project and the tenancy on workload clusters handed to the operator"
+else bad "INFRARED_ADMISSION_POLICIES, INFRARED_DENY_LOGGING, INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT, INFRARED_TENANT_REMOTE_CLUSTERS are $switches"; fi
 helm template infrared "$chart" -n infrared --set tenancy.tenantPods.enabled=true --set tenancy.quotas.enabled=true \
   --set tenancy.quotas.zones.cpu=500m >"$out/tenancy-bare.yaml"
 if [[ "$(openv tenancy-bare INFRARED_TENANT_PODS)" == '{"placement":{}}' ]] \

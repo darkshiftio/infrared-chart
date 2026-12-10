@@ -171,6 +171,22 @@ installation:
     # -- The platform label, lowercase letters, digits and hyphens.
     platform: ""
 
+# The zones' edge on workload clusters (infrared-docs-internal ADR 0104 D2,
+# ADR 0068 D11).
+edge:
+  # -- Give each workload cluster marked for it an edge of its own
+  # (INFRARED_EDGE_WORKLOAD_CLUSTERS, operator, rendered only when true): a
+  # workload Cluster labelled infrared.darkshift.io/edge=tunnel, with its
+  # Cloudflare Tunnel's UUID in the annotation infrared.darkshift.io/tunnel-id,
+  # gets from the gitops template Envoy Gateway, a Gateway for
+  # *.<previews domain>, cloudflared and edge-auth, which relays a zone's
+  # sign-in check to the API's public address; the operator copies the key
+  # cloudflare-tunnel-credentials-<cluster> of infrared-platform-tokens there
+  # as envoy-gateway-system/cloudflared-credentials, and each zone on that
+  # cluster answers at its name under the previews domain. Only on a Gateway
+  # edge with a previews domain and Infrared's own host, not the private edge.
+  # Off: a zone on a workload cluster has no address, as before.
+  workloadClusters: false
 # -- The control plane's cloud (ADR 0033): "gcp" or "aws"; empty is "gcp". It
 # picks the default image registry and chart repository: darkshift's Artifact
 # Registry for "gcp" (us-central1-docker.pkg.dev/darkshift-preprod/infrared), its

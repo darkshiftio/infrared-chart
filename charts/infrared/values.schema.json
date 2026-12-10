@@ -1904,6 +1904,16 @@
             }
           }
         },
+        "remoteClusters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "The tenancy on workload clusters (ADR 0104; INFRARED_TENANT_REMOTE_CLUSTERS): the tenancy's pieces that are on also apply to tenants' zones on a workload cluster of the platform's reached by a kubeconfig, with the Cluster's own spec.tenancy.placement; with admissionPolicies, Argo CD acts there as an account of its own."
+            }
+          }
+        },
         "denyLogging": {
           "type": "object",
           "additionalProperties": false,

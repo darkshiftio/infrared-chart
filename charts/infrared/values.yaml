@@ -568,6 +568,19 @@ tenancy:
     # relies on CreateNamespace=true for a namespace not there yet is refused
     # until its namespace is listed here, e.g. `[private-access]`.
     platformNamespaces: []
+  remoteClusters:
+    # -- The tenancy on workload clusters (infrared-docs-internal ADR 0104;
+    # INFRARED_TENANT_REMOTE_CLUSTERS, operator). The pieces of the tenancy
+    # that are on (the network fence, tenantPods, quotas, denyLogging and
+    # admissionPolicies) also apply to tenants' zones on a workload cluster
+    # of the platform's reached by a kubeconfig, through that cluster's own
+    # client: Infrared makes and fences each zone's namespace there, and a
+    # zone's pods take the Cluster's own spec.tenancy.placement. With
+    # admissionPolicies, Argo CD acts there as an account of its own,
+    # infrared-argocd/argocd, never with Infrared's token. A cluster an org
+    # owns is never touched. Off: nothing on a workload cluster is touched,
+    # as before; turning it off leaves what it wrote.
+    enabled: false
   denyLogging:
     # -- Deny logging (ADR 0066 D10; INFRARED_DENY_LOGGING, operator). GKE
     # Dataplane V2 logs each connection a NetworkPolicy refuses in the

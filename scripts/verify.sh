@@ -2714,12 +2714,13 @@ step "the rest of the tenancy (tenancy.tenantPods, quotas, admissionPolicies, de
 tenancy_on=(--set tenancy.tenantPods.enabled=true
   --set-json 'tenancy.tenantPods.placement={"nodeSelector":{"infrared.darkshift.io/pool":"tenants"},"tolerations":[{"key":"infrared.darkshift.io/tenants","operator":"Equal","value":"true","effect":"NoSchedule"}],"runtimeClassName":"gvisor"}'
   --set tenancy.quotas.enabled=true --set tenancy.admissionPolicies.enabled=true
-  --set tenancy.denyLogging.enabled=true --set tenancy.argoCD.restrictDefaultProject=true)
+  --set tenancy.denyLogging.enabled=true --set tenancy.argoCD.restrictDefaultProject=true
+  --set tenancy.remoteClusters.enabled=true)
 helm template infrared "$chart" -n infrared --include-crds "${tenancy_on[@]}" >"$out/tenancy.yaml"
 if helm lint --strict "$chart" "${install[@]}" "${tenancy_on[@]}" >"$out/lint.log" 2>&1; then
   ok "lint install with the rest of the tenancy"
 else cat "$out/lint.log"; bad "lint install with the rest of the tenancy"; fi
-for v in INFRARED_TENANT_PODS INFRARED_TENANT_QUOTAS INFRARED_ADMISSION_POLICIES INFRARED_ADMISSION_PLATFORM_NAMESPACES INFRARED_DENY_LOGGING INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT; do
+for v in INFRARED_TENANT_PODS INFRARED_TENANT_QUOTAS INFRARED_ADMISSION_POLICIES INFRARED_ADMISSION_PLATFORM_NAMESPACES INFRARED_DENY_LOGGING INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT INFRARED_TENANT_REMOTE_CLUSTERS; do
   check defaults.yaml "$v handed to nobody by default" "$v" 0
 done
 # The install's own platform namespaces, which Argo CD may make while the
@@ -2744,10 +2745,10 @@ if [[ "$(openv admission-namespaces INFRARED_ADMISSION_PLATFORM_NAMESPACES)" == 
   && [[ -z "$(openv admission-namespaces-off INFRARED_ADMISSION_PLATFORM_NAMESPACES)" ]]; then
   ok "the install's own platform namespaces handed on as JSON with the admission policies alone"
 else bad "INFRARED_ADMISSION_PLATFORM_NAMESPACES is '$(openv admission-namespaces INFRARED_ADMISSION_PLATFORM_NAMESPACES)' with the policies, '$(openv admission-namespaces-off INFRARED_ADMISSION_PLATFORM_NAMESPACES)' without"; fi
-switches="$(openv tenancy INFRARED_ADMISSION_POLICIES),$(openv tenancy INFRARED_DENY_LOGGING),$(openv tenancy INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT)"
-if [[ "$switches" == true,true,true ]]; then
-  ok "the admission policies, deny logging and Argo CD's default project handed to the operator"
-else bad "INFRARED_ADMISSION_POLICIES, INFRARED_DENY_LOGGING, INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT are $switches"; fi
+switches="$(openv tenancy INFRARED_ADMISSION_POLICIES),$(openv tenancy INFRARED_DENY_LOGGING),$(openv tenancy INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT),$(openv tenancy INFRARED_TENANT_REMOTE_CLUSTERS)"
+if [[ "$switches" == true,true,true,true ]]; then
+  ok "the admission policies, deny logging, Argo CD's default project and the tenancy on workload clusters handed to the operator"
+else bad "INFRARED_ADMISSION_POLICIES, INFRARED_DENY_LOGGING, INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT, INFRARED_TENANT_REMOTE_CLUSTERS are $switches"; fi
 helm template infrared "$chart" -n infrared --set tenancy.tenantPods.enabled=true --set tenancy.quotas.enabled=true \
   --set tenancy.quotas.zones.cpu=500m >"$out/tenancy-bare.yaml"
 if [[ "$(openv tenancy-bare INFRARED_TENANT_PODS)" == '{"placement":{}}' ]] \
@@ -2771,11 +2772,34 @@ if [[ "$(openv runtime-class INFRARED_BUILD_PLACEMENT)" == '{"nodeSelector":{},"
   && [[ "$(openv defaults INFRARED_BUILD_PLACEMENT)" == '{"nodeSelector":{},"resources":{},"tolerations":[]}' ]]; then
   ok "runtimeClassName reaches the builds' and the steps' placements, and is absent by default"
 else bad "INFRARED_BUILD_PLACEMENT is '$(openv runtime-class INFRARED_BUILD_PLACEMENT)', INFRARED_AGENT_STEP_PLACEMENT '$(openv runtime-class INFRARED_AGENT_STEP_PLACEMENT)', by default '$(openv defaults INFRARED_BUILD_PLACEMENT)'"; fi
+# Tenant orgs' builds on a workload cluster (builds.cluster, ADR 0104 D4): both
+# values reach the operator; neither renders by default; the registry alone is refused.
+helm template infrared "$chart" -n infrared --set builds.cluster=google-zone-saas-v1 --set builds.clusterRegistry=10.108.0.50:5000 \
+  >"$out/builds-cluster.yaml"
+if [[ "$(openv builds-cluster INFRARED_BUILDS_CLUSTER)" == google-zone-saas-v1 ]] && [[ "$(openv builds-cluster INFRARED_BUILDS_REGISTRY)" == 10.108.0.50:5000 ]] \
+  && [[ -z "$(openv defaults INFRARED_BUILDS_CLUSTER)" ]] && [[ -z "$(openv defaults INFRARED_BUILDS_REGISTRY)" ]]; then
+  ok "builds.cluster and builds.clusterRegistry reach the operator, and are absent by default"
+else bad "INFRARED_BUILDS_CLUSTER is '$(openv builds-cluster INFRARED_BUILDS_CLUSTER)', INFRARED_BUILDS_REGISTRY '$(openv builds-cluster INFRARED_BUILDS_REGISTRY)', by default '$(openv defaults INFRARED_BUILDS_CLUSTER)'"; fi
+for key in builds.clusterRegistry=10.108.0.50:5000 builds.cluster=Not_A_Cluster builds.clusterRegistry=http://10.108.0.50:5000; do
+  if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the chart took $key"
+  else ok "the chart refuses $key"; fi
+done
 rules_on() { yq -N -o json -I0 "select(.kind == \"ClusterRole\" and .metadata.name == \"infrared-operator\") | [.rules[] | select(.apiGroups[] == \"$2\") | .resources[]] | unique" "$out/$1.yaml"; }
 if [[ "$(rules_on defaults admissionregistration.k8s.io)" == *validatingadmissionpolicies* ]] && [[ "$(rules_on defaults networking.gke.io)" == *networkloggings* ]] \
   && [[ "$(rules_on defaults '')" == *resourcequotas* ]]; then
   ok "the operator may keep the policies, GKE's NetworkLogging and the quotas"
 else bad "the operator's ClusterRole lacks the tenancy's rules: $(rules_on defaults admissionregistration.k8s.io) $(rules_on defaults networking.gke.io)"; fi
+
+step "the default cluster (tenancy.defaultCluster; ADR 0104 D5, workspace TODO 958)"
+# Empty by default: nothing handed to the operator. Set: one variable, its name,
+# and no object of its own.
+helm template infrared "$chart" -n infrared --include-crds --set tenancy.defaultCluster=google-zone-saas-v1 >"$out/default-cluster.yaml"
+check defaults.yaml "INFRARED_DEFAULT_CLUSTER handed to nobody by default" "name: INFRARED_DEFAULT_CLUSTER$" 0
+if [[ "$(openv default-cluster INFRARED_DEFAULT_CLUSTER)" == "google-zone-saas-v1" ]]; then
+  ok "the default cluster handed to the operator by name"
+else bad "INFRARED_DEFAULT_CLUSTER is '$(openv default-cluster INFRARED_DEFAULT_CLUSTER)'"; fi
+if [[ "$(objects default-cluster)" == "$(objects defaults)" ]]; then ok "the default cluster renders no object of its own"
+else bad "the default cluster renders objects of its own: $(diff <(objects defaults) <(objects default-cluster) | tr '\n' ' ')"; fi
 
 step "the caps (tenancy.buildCaps, tenancy.tenantStorage; workspace TODO 473)"
 # Off by default: nothing handed to the operator. On: one variable each, as
@@ -3077,6 +3101,13 @@ if [[ "$(added private-edge-off private-edge)" == 'INFRARED_PRIVATE_EDGE="true"'
 else bad "installation.privateEdge adds otherwise: $(added private-edge-off private-edge | tr '\n' ' ')"; fi
 has private-edge-adopted.env "after adoption the operator still gets the private edge" 'INFRARED_PRIVATE_EDGE="true"'
 has private-edge-adopted.env "...beside its Gateway edge" 'INFRARED_EDGE="gateway"'
+# A workload cluster's own edge (edge.workloadClusters, infrared-docs-internal
+# ADR 0104 D2): off by default, one variable when on.
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${edge_gateway[@]}" --set edge.workloadClusters=true >"$out/zone-edges.yaml"
+check defaults.env "no workload clusters' edges by default" '^INFRARED_EDGE_WORKLOAD_CLUSTERS=' 0
+if [[ "$(added private-edge-off zone-edges)" == 'INFRARED_EDGE_WORKLOAD_CLUSTERS="true"' ]]; then
+  ok "edge.workloadClusters adds INFRARED_EDGE_WORKLOAD_CLUSTERS to the operator, and nothing else"
+else bad "edge.workloadClusters adds otherwise: $(added private-edge-off zone-edges | tr '\n' ' ')"; fi
 # The CRDs, from the operator that reads them (infrared-operator api/v0.158.0):
 # the Installation's spec.privateEdge, the Cluster's spec.register, which
 # cannot change, the ConformanceSuite's spec.install with spec.workload

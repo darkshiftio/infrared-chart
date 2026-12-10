@@ -125,6 +125,12 @@ spec:
             - name: INFRARED_PRIVATE_EDGE
               value: "true"
             {{- end }}
+            {{- if .Values.edge.workloadClusters }}
+            # Each workload cluster marked for it gets an edge of its own, which
+            # serves its zones' addresses (edge.workloadClusters, ADR 0104 D2).
+            - name: INFRARED_EDGE_WORKLOAD_CLUSTERS
+              value: "true"
+            {{- end }}
             {{- if include "infrared.edgeProofOn" . }}
             # The edge's proof (api.clientAddressProof.enabled, workspace TODO
             # 473, F4): on a Gateway edge with Infrared's own host the operator
@@ -185,6 +191,18 @@ spec:
             {{- end }}
             - name: INFRARED_BUILD_REGISTRY
               value: {{ .Values.builds.registry | quote }}
+            {{- with .Values.builds.cluster }}
+            # Tenant orgs' builds on a workload cluster of their own (builds.cluster, ADR 0104 D4).
+            - name: INFRARED_BUILDS_CLUSTER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.builds.clusterRegistry }}
+            {{- if not $.Values.builds.cluster }}
+            {{- fail "builds.clusterRegistry needs builds.cluster: name the workload Cluster the builds run on" }}
+            {{- end }}
+            - name: INFRARED_BUILDS_REGISTRY
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.registry.address }}
             # The install's own registry: a user, rule and push credential per
             # organization, steps that publish, and the gitops template's Registry.
@@ -300,6 +318,12 @@ spec:
             - name: INFRARED_NETWORK_SERVICE
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.tenancy.defaultCluster }}
+            # The default cluster for new environments (tenancy.defaultCluster,
+            # ADR 0104 D5): seeds the Installation's spec.defaultCluster.
+            - name: INFRARED_DEFAULT_CLUSTER
+              value: {{ . | quote }}
+            {{- end }}
             {{- if .Values.tenancy.networkPolicies.enabled }}
             # The network fence (tenancy.networkPolicies.enabled, ADR 0066 D1):
             # every org's namespaces fenced, and the template's side handed on.
@@ -346,6 +370,11 @@ spec:
             - name: INFRARED_ADMISSION_PLATFORM_NAMESPACES
               value: {{ toJson . | quote }}
             {{- end }}
+            {{- end }}
+            {{- if .Values.tenancy.remoteClusters.enabled }}
+            # The tenancy follows tenants' zones onto workload clusters (ADR 0104).
+            - name: INFRARED_TENANT_REMOTE_CLUSTERS
+              value: "true"
             {{- end }}
             {{- if .Values.tenancy.denyLogging.enabled }}
             # GKE logs the denies of tenants' namespaces (ADR 0066 D10).

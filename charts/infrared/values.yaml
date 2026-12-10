@@ -171,6 +171,22 @@ installation:
     # -- The platform label, lowercase letters, digits and hyphens.
     platform: ""
 
+# The zones' edge on workload clusters (infrared-docs-internal ADR 0104 D2,
+# ADR 0068 D11).
+edge:
+  # -- Give each workload cluster marked for it an edge of its own
+  # (INFRARED_EDGE_WORKLOAD_CLUSTERS, operator, rendered only when true): a
+  # workload Cluster labelled infrared.darkshift.io/edge=tunnel, with its
+  # Cloudflare Tunnel's UUID in the annotation infrared.darkshift.io/tunnel-id,
+  # gets from the gitops template Envoy Gateway, a Gateway for
+  # *.<previews domain>, cloudflared and edge-auth, which relays a zone's
+  # sign-in check to the API's public address; the operator copies the key
+  # cloudflare-tunnel-credentials-<cluster> of infrared-platform-tokens there
+  # as envoy-gateway-system/cloudflared-credentials, and each zone on that
+  # cluster answers at its name under the previews domain. Only on a Gateway
+  # edge with a previews domain and Infrared's own host, not the private edge.
+  # Off: a zone on a workload cluster has no address, as before.
+  workloadClusters: false
 # -- The control plane's cloud (ADR 0033): "gcp" or "aws"; empty is "gcp". It
 # picks the default image registry and chart repository: darkshift's Artifact
 # Registry for "gcp" (us-central1-docker.pkg.dev/darkshift-preprod/infrared), its
@@ -183,7 +199,10 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.45: install conformance's own
+  # to install from a branch of the template. Here v0.1.47: a workload cluster's own
+  # edge for its zones (#98, infrared-docs-internal ADR 0104 D2), rendered only for the
+  # clusters an operator with INFRARED_EDGE_WORKLOAD_CLUSTERS hands it, on v0.1.46's
+  # alert routing (#97); v0.1.45 before it: install conformance's own
   # alerts, none investigated (#95), on v0.1.44's private edge, with no tunnel and no
   # public name (installation.privateEdge; #94, infrared-docs-internal ADR 0100 D2),
   # which renders only from an operator that hands the template PrivateEdge
@@ -238,7 +257,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.45
+  templateVersion: v0.1.47
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the
@@ -251,6 +270,19 @@ builds:
   # `123456789012.dkr.ecr.us-east-1.amazonaws.com/acme` (INFRARED_BUILD_REGISTRY).
   # Empty leaves the gitops template's builds component out.
   registry: ""
+  # -- The workload Cluster tenant orgs' builds run on (INFRARED_BUILDS_CLUSTER, operator;
+  # infrared-docs-internal ADR 0104 D4): every org's own builds namespace, builds-<org>, its
+  # credentials and builder, its products' kpack Images and their Builds live there, so a tenant's
+  # code is never built on this cluster. The platform org's builds, and any org building in the
+  # shared `builds` namespace, stay here. The cluster needs kpack and the ClusterBuilder
+  # `infrared-builder`. Empty: every build runs on this cluster, as before.
+  cluster: ""
+  # -- The install's registry as builds.cluster reaches it, host and port with no scheme, e.g.
+  # `10.108.0.50:5000`, a private address of the same Zot (INFRARED_BUILDS_REGISTRY, operator):
+  # kpack there pushes to it, and the images it reports are read back under registry.address.
+  # The cluster's nodes pull registry.address through their containerd hosts file. Empty:
+  # registry.address. Needs builds.cluster.
+  clusterRegistry: ""
   # -- Where the kpack builds of every Product run (INFRARED_BUILD_PLACEMENT, operator, as JSON):
   # a node selector, tolerations and resources the operator writes into each kpack Image's
   # spec.build, the Images already in the gitops repos included, so builds keep off the nodes
@@ -463,6 +495,15 @@ networkService:
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by
 # default, so an install that sets none behaves as before.
 tenancy:
+  # -- The workload Cluster every org's new environments go to when the org names
+  # none of its own (infrared-docs-internal ADR 0104 D5; INFRARED_DEFAULT_CLUSTER,
+  # operator): a hosted plane's tenant zone cluster, so no tenant lands on the
+  # control plane's. The operator seeds the Installation's spec.defaultCluster
+  # with it while that is empty, and lets every org use it without an allowlist
+  # entry; the API places new environments on it while the rollout flag
+  # zoneClusterDefault is on. Environments that exist keep their cluster. Empty:
+  # new environments stay on the management cluster, as before.
+  defaultCluster: ""
   networkPolicies:
     # -- The network fence (ADR 0066 D1; INFRARED_NETWORK_POLICIES, operator).
     # The operator gives every org's namespaces (ir-org-<org>, builds-<org> and
@@ -568,6 +609,19 @@ tenancy:
     # relies on CreateNamespace=true for a namespace not there yet is refused
     # until its namespace is listed here, e.g. `[private-access]`.
     platformNamespaces: []
+  remoteClusters:
+    # -- The tenancy on workload clusters (infrared-docs-internal ADR 0104;
+    # INFRARED_TENANT_REMOTE_CLUSTERS, operator). The pieces of the tenancy
+    # that are on (the network fence, tenantPods, quotas, denyLogging and
+    # admissionPolicies) also apply to tenants' zones on a workload cluster
+    # of the platform's reached by a kubeconfig, through that cluster's own
+    # client: Infrared makes and fences each zone's namespace there, and a
+    # zone's pods take the Cluster's own spec.tenancy.placement. With
+    # admissionPolicies, Argo CD acts there as an account of its own,
+    # infrared-argocd/argocd, never with Infrared's token. A cluster an org
+    # owns is never touched. Off: nothing on a workload cluster is touched,
+    # as before; turning it off leaves what it wrote.
+    enabled: false
   denyLogging:
     # -- Deny logging (ADR 0066 D10; INFRARED_DENY_LOGGING, operator). GKE
     # Dataplane V2 logs each connection a NetworkPolicy refuses in the

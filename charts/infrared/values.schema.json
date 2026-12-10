@@ -1368,6 +1368,16 @@
           "type": "string",
           "description": "Registry prefix product images are built into; empty disables the builds component."
         },
+        "cluster": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)?$",
+          "description": "The workload Cluster tenant orgs' builds run on (ADR 0104 D4): their builds-<org> namespaces, kpack Images and Builds; empty: this cluster, as before."
+        },
+        "clusterRegistry": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?)?$",
+          "description": "The install's registry as builds.cluster reaches it, host and port with no scheme; empty: registry.address. Needs builds.cluster."
+        },
         "placement": {
           "type": "object",
           "additionalProperties": false,
@@ -1700,6 +1710,17 @@
         }
       }
     },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The zones' edge on workload clusters (ADR 0104 D2).",
+      "properties": {
+        "workloadClusters": {
+          "type": "boolean",
+          "description": "INFRARED_EDGE_WORKLOAD_CLUSTERS (operator, rendered only when true): each workload cluster labelled infrared.darkshift.io/edge=tunnel, with its tunnel's UUID in the annotation infrared.darkshift.io/tunnel-id, gets an edge of its own that serves its zones' addresses under the previews domain (gitops template ZoneEdges). Off by default: a zone on a workload cluster has no address."
+        }
+      }
+    },
     "cli": {
       "type": "object",
       "additionalProperties": false,
@@ -1753,6 +1774,12 @@
       "additionalProperties": false,
       "description": "How the install fences one org from another and from the platform (infrared-docs-internal ADR 0066). Every switch is off by default.",
       "properties": {
+        "defaultCluster": {
+          "type": "string",
+          "description": "The workload Cluster every org's new environments go to when the org names none (ADR 0104 D5; INFRARED_DEFAULT_CLUSTER). Empty: the management cluster.",
+          "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$",
+          "maxLength": 253
+        },
         "networkPolicies": {
           "type": "object",
           "additionalProperties": false,
@@ -1901,6 +1928,16 @@
                 "maxLength": 63,
                 "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
               }
+            }
+          }
+        },
+        "remoteClusters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "The tenancy on workload clusters (ADR 0104; INFRARED_TENANT_REMOTE_CLUSTERS): the tenancy's pieces that are on also apply to tenants' zones on a workload cluster of the platform's reached by a kubeconfig, with the Cluster's own spec.tenancy.placement; with admissionPolicies, Argo CD acts there as an account of its own."
             }
           }
         },

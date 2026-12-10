@@ -2772,6 +2772,18 @@ if [[ "$(openv runtime-class INFRARED_BUILD_PLACEMENT)" == '{"nodeSelector":{},"
   && [[ "$(openv defaults INFRARED_BUILD_PLACEMENT)" == '{"nodeSelector":{},"resources":{},"tolerations":[]}' ]]; then
   ok "runtimeClassName reaches the builds' and the steps' placements, and is absent by default"
 else bad "INFRARED_BUILD_PLACEMENT is '$(openv runtime-class INFRARED_BUILD_PLACEMENT)', INFRARED_AGENT_STEP_PLACEMENT '$(openv runtime-class INFRARED_AGENT_STEP_PLACEMENT)', by default '$(openv defaults INFRARED_BUILD_PLACEMENT)'"; fi
+# Tenant orgs' builds on a workload cluster (builds.cluster, ADR 0104 D4): both
+# values reach the operator; neither renders by default; the registry alone is refused.
+helm template infrared "$chart" -n infrared --set builds.cluster=google-zone-saas-v1 --set builds.clusterRegistry=10.108.0.50:5000 \
+  >"$out/builds-cluster.yaml"
+if [[ "$(openv builds-cluster INFRARED_BUILDS_CLUSTER)" == google-zone-saas-v1 ]] && [[ "$(openv builds-cluster INFRARED_BUILDS_REGISTRY)" == 10.108.0.50:5000 ]] \
+  && [[ -z "$(openv defaults INFRARED_BUILDS_CLUSTER)" ]] && [[ -z "$(openv defaults INFRARED_BUILDS_REGISTRY)" ]]; then
+  ok "builds.cluster and builds.clusterRegistry reach the operator, and are absent by default"
+else bad "INFRARED_BUILDS_CLUSTER is '$(openv builds-cluster INFRARED_BUILDS_CLUSTER)', INFRARED_BUILDS_REGISTRY '$(openv builds-cluster INFRARED_BUILDS_REGISTRY)', by default '$(openv defaults INFRARED_BUILDS_CLUSTER)'"; fi
+for key in builds.clusterRegistry=10.108.0.50:5000 builds.cluster=Not_A_Cluster builds.clusterRegistry=http://10.108.0.50:5000; do
+  if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the chart took $key"
+  else ok "the chart refuses $key"; fi
+done
 rules_on() { yq -N -o json -I0 "select(.kind == \"ClusterRole\" and .metadata.name == \"infrared-operator\") | [.rules[] | select(.apiGroups[] == \"$2\") | .resources[]] | unique" "$out/$1.yaml"; }
 if [[ "$(rules_on defaults admissionregistration.k8s.io)" == *validatingadmissionpolicies* ]] && [[ "$(rules_on defaults networking.gke.io)" == *networkloggings* ]] \
   && [[ "$(rules_on defaults '')" == *resourcequotas* ]]; then

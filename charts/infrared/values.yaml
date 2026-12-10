@@ -267,6 +267,19 @@ builds:
   # `123456789012.dkr.ecr.us-east-1.amazonaws.com/acme` (INFRARED_BUILD_REGISTRY).
   # Empty leaves the gitops template's builds component out.
   registry: ""
+  # -- The workload Cluster tenant orgs' builds run on (INFRARED_BUILDS_CLUSTER, operator;
+  # infrared-docs-internal ADR 0104 D4): every org's own builds namespace, builds-<org>, its
+  # credentials and builder, its products' kpack Images and their Builds live there, so a tenant's
+  # code is never built on this cluster. The platform org's builds, and any org building in the
+  # shared `builds` namespace, stay here. The cluster needs kpack and the ClusterBuilder
+  # `infrared-builder`. Empty: every build runs on this cluster, as before.
+  cluster: ""
+  # -- The install's registry as builds.cluster reaches it, host and port with no scheme, e.g.
+  # `10.108.0.50:5000`, a private address of the same Zot (INFRARED_BUILDS_REGISTRY, operator):
+  # kpack there pushes to it, and the images it reports are read back under registry.address.
+  # The cluster's nodes pull registry.address through their containerd hosts file. Empty:
+  # registry.address. Needs builds.cluster.
+  clusterRegistry: ""
   # -- Where the kpack builds of every Product run (INFRARED_BUILD_PLACEMENT, operator, as JSON):
   # a node selector, tolerations and resources the operator writes into each kpack Image's
   # spec.build, the Images already in the gitops repos included, so builds keep off the nodes

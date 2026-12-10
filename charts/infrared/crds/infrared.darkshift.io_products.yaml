@@ -637,8 +637,8 @@ spec:
                             (infrared-docs-internal ADR 0099): a game server, a database, a broker.
                             They are served only while the install has the network service and the
                             org has turned it on (the Organization's spec.networkService); until
-                            then they are kept and the org's status says why none is served. Zones
-                            on the management cluster only.
+                            then they are kept and the org's status says why none is served. A zone
+                            on a workload cluster is served through that cluster's own edge.
                           items:
                             description: |-
                               ZonePort is a TCP or UDP port of the app, served through the org's network

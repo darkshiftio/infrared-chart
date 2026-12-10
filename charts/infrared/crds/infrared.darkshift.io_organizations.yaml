@@ -322,6 +322,17 @@ spec:
                   or from a cluster template through one of the org's own cloud accounts.
                   Set by a platform admin. Off by default.
                 type: boolean
+              defaultCluster:
+                description: |-
+                  DefaultCluster is the workload Cluster a new Product's zones of this
+                  org are placed on (infrared-docs-internal ADR 0104 D5), over the
+                  Installation's spec.defaultCluster. Set by a platform admin; it must
+                  be on clusterAllowlist or be the org's own, and it grants nothing by
+                  itself. Existing zones keep their cluster. Empty: the install's
+                  default, or the management cluster.
+                maxLength: 253
+                pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                type: string
               displayName:
                 minLength: 1
                 type: string
@@ -1280,6 +1291,17 @@ spec:
                       description: OrgNetworkPort is one port a zone of the org claims
                         on the org's entry.
                       properties:
+                        address:
+                          description: |-
+                            Address is the address of the org's entry on that cluster, for a
+                            Serving port; empty until the cluster gives one. Each cluster's entry
+                            has its own.
+                          type: string
+                        cluster:
+                          description: |-
+                            Cluster is the workload cluster the zone runs on, whose own edge holds
+                            the org's entry for this port; empty for the management cluster.
+                          type: string
                         message:
                           description: Message says why a port is not Serving.
                           type: string

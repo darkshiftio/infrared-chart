@@ -269,6 +269,12 @@ spec:
             - name: INFRARED_DEAD_LETTER_EXPIRY
               value: "true"
             {{- end }}
+            {{- if .Values.operator.buildSecrets }}
+            # A Product's build reads the secrets it names, lent in the
+            # org's own builds namespace (ADR 0105).
+            - name: INFRARED_BUILD_SECRETS
+              value: "true"
+            {{- end }}
             {{- if .Values.operator.agentIssuesSkipTriage }}
             # A small issue the org's forge bot filed from a report step
             # passes triage by itself.

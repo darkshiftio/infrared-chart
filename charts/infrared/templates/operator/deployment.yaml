@@ -324,6 +324,11 @@ spec:
             - name: INFRARED_NETWORK_SERVICE
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.networkService.maxPortsPerOrg }}
+            # The most ports served for one org (networkService.maxPortsPerOrg).
+            - name: INFRARED_NETWORK_SERVICE_MAX_PORTS
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.tenancy.defaultCluster }}
             # The default cluster for new environments (tenancy.defaultCluster,
             # ADR 0104 D5): seeds the Installation's spec.defaultCluster.

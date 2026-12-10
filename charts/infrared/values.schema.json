@@ -1770,6 +1770,11 @@
           "type": "string",
           "enum": ["", "loadBalancer", "nodePort"],
           "description": "How traffic reaches an org's entry (INFRARED_NETWORK_SERVICE, operator): a load balancer for each org that turns the service on, or ports on the nodes. Empty: the install does not have the service."
+        },
+        "maxPortsPerOrg": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The most ports the install serves for one org (INFRARED_NETWORK_SERVICE_MAX_PORTS, operator): a port past it is Refused. 0: no limit."
         }
       }
     },

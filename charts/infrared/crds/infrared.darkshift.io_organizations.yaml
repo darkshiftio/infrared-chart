@@ -1271,6 +1271,13 @@ spec:
                       type: string
                     type: array
                     x-kubernetes-list-type: atomic
+                  maxPorts:
+                    description: |-
+                      MaxPorts is the most ports this install serves for one org
+                      (the chart's networkService.maxPortsPerOrg); 0 is no limit. A port
+                      past it is Refused, the earliest claims served first.
+                    format: int32
+                    type: integer
                   message:
                     description: Message says what the phase waits on, or why it is
                       Unavailable.

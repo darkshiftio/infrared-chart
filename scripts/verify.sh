@@ -2554,6 +2554,12 @@ if [[ "$(envv network-service INFRARED_NETWORK_SERVICE)" == loadBalancer ]]; the
 else bad "INFRARED_NETWORK_SERVICE is '$(envv network-service INFRARED_NETWORK_SERVICE)', want loadBalancer"; fi
 if helm template infrared "$chart" -n infrared --set networkService.mode=on >/dev/null 2>&1; then bad "a mode that is neither loadBalancer nor nodePort is accepted"
 else ok "a mode that is neither loadBalancer nor nodePort is refused"; fi
+helm template infrared "$chart" -n infrared --set networkService.mode=loadBalancer --set networkService.maxPortsPerOrg=5 >"$out/network-service-cap.yaml"
+check defaults.yaml "no cap on an org's ports by default" 'INFRARED_NETWORK_SERVICE_MAX_PORTS' 0
+if [[ "$(envv network-service-cap INFRARED_NETWORK_SERVICE_MAX_PORTS)" == 5 ]]; then ok "the cap handed to the operator (INFRARED_NETWORK_SERVICE_MAX_PORTS)"
+else bad "INFRARED_NETWORK_SERVICE_MAX_PORTS is '$(envv network-service-cap INFRARED_NETWORK_SERVICE_MAX_PORTS)', want 5"; fi
+if helm template infrared "$chart" -n infrared --set networkService.maxPortsPerOrg=-1 >/dev/null 2>&1; then bad "a negative cap is accepted"
+else ok "a negative cap is refused"; fi
 check defaults.yaml "the operator may write TCP and UDP routes" '^  - tcproutes$' 1
 check defaults.yaml "the operator may write an org's EnvoyProxy" '^  - envoyproxies$' 1
 

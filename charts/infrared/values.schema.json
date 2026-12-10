@@ -1736,6 +1736,18 @@
         }
       }
     },
+    "networkService": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The network service (infrared-docs-internal ADR 0099): TCP and UDP ports for apps, through an entry each org has to itself.",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["", "loadBalancer", "nodePort"],
+          "description": "How traffic reaches an org's entry (INFRARED_NETWORK_SERVICE, operator): a load balancer for each org that turns the service on, or ports on the nodes. Empty: the install does not have the service."
+        }
+      }
+    },
     "tenancy": {
       "type": "object",
       "additionalProperties": false,

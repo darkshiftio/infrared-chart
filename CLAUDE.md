@@ -77,6 +77,12 @@ The Helm chart for Infrared (`charts/infrared`), published to
   `supportChat.hmacKeySecret.name`, key `.key`, mounted optional and never
   through a subPath) for the API alone, each rendered only when set. The
   install makes that Secret; no template renders it.
+- ADR 0099, the network service: env `INFRARED_NETWORK_SERVICE`
+  (`networkService.mode`: `loadBalancer`, `nodePort`, or empty) on the operator,
+  rendered only when set. The chart renders nothing else for it: the operator
+  writes an org's Gateway, EnvoyProxy, routes, Services and NetworkPolicies
+  when that org turns the service on, under the ClusterRole rules
+  `hack/sync-operator.sh` copies (gateways, tcproutes, udproutes, envoyproxies).
 - ADR 0066 D1, the network fence: env `INFRARED_NETWORK_POLICIES`
   (`tenancy.networkPolicies.enabled`) on the operator, rendered only when set,
   and `templates/networkpolicy.yaml` (`infrared-fence`, `infrared-api`,

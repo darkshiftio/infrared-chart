@@ -294,6 +294,12 @@ spec:
             - name: INFRARED_METRICS_STORAGE
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.networkService.mode }}
+            # The network service (networkService.mode, ADR 0099): how traffic
+            # reaches the entry of an org that turned it on.
+            - name: INFRARED_NETWORK_SERVICE
+              value: {{ . | quote }}
+            {{- end }}
             {{- if .Values.tenancy.networkPolicies.enabled }}
             # The network fence (tenancy.networkPolicies.enabled, ADR 0066 D1):
             # every org's namespaces fenced, and the template's side handed on.

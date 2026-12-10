@@ -17,6 +17,7 @@ rules:
   - namespaces
   - resourcequotas
   - serviceaccounts
+  - services
   verbs:
   - create
   - delete
@@ -214,18 +215,9 @@ rules:
   - list
   - patch
 - apiGroups:
-  - gateway.networking.k8s.io
+  - gateway.envoyproxy.io
   resources:
-  - httproutes
-  verbs:
-  - get
-  - list
-  - watch
-- apiGroups:
-  - gateway.networking.k8s.io
-  resources:
-  - listenersets
-  - referencegrants
+  - envoyproxies
   verbs:
   - create
   - delete
@@ -233,6 +225,30 @@ rules:
   - list
   - patch
   - update
+  - watch
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - gateways
+  - listenersets
+  - referencegrants
+  - tcproutes
+  - udproutes
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  verbs:
+  - get
+  - list
   - watch
 - apiGroups:
   - infrared.darkshift.io

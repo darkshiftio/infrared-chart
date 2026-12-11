@@ -580,6 +580,18 @@ spec:
             - name: INFRARED_BEDROCK
               value: "true"
             {{- end }}
+            {{- if .Values.runner.anthropicFederation.enabled }}
+            {{- if not .Values.runner.anthropicFederation.organizationID }}
+            {{- fail "runner.anthropicFederation.enabled needs runner.anthropicFederation.organizationID: each org's runner exchanges its token in the install's Anthropic organization (infrared-docs-internal ADR 0106)" }}
+            {{- end }}
+            # Agent steps on the Anthropic API with no key for each org whose
+            # spec.modelProvider names its federation (runner.anthropicFederation,
+            # infrared-docs-internal ADR 0106).
+            - name: INFRARED_ANTHROPIC_FEDERATION
+              value: "true"
+            - name: INFRARED_ANTHROPIC_ORGANIZATION_ID
+              value: {{ .Values.runner.anthropicFederation.organizationID | quote }}
+            {{- end }}
             {{- if .Values.runner.stepMCPCredentials.enabled }}
             # Each agent step that gets Infrared's MCP server carries a token of
             # its own, limited to its run's org and to reading, in place of the

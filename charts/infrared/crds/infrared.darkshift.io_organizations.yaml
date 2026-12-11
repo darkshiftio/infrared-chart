@@ -403,8 +403,44 @@ spec:
                   ModelProvider is where the org's agent steps reach Claude. Unset is the
                   Anthropic API with the org's key. Bedrock is honoured only where the
                   install turns it on (INFRARED_BEDROCK); a Bedrock org's ModelTiers name
-                  Bedrock model IDs or inference profiles.
+                  Bedrock model IDs or inference profiles. AnthropicFederation, likewise,
+                  only where INFRARED_ANTHROPIC_FEDERATION is on.
                 properties:
+                  anthropicFederation:
+                    description: |-
+                      AnthropicFederation runs the org's agent steps on the Anthropic API
+                      with no key, by Workload Identity Federation (infrared-docs-internal
+                      ADR 0106): each step's runner trades a projected token of the
+                      ServiceAccount infrared-model in the org's namespace for an access
+                      token under the org's federation rule. Honoured only where the install
+                      turns it on (INFRARED_ANTHROPIC_FEDERATION); the Anthropic organization
+                      is the install's.
+                    properties:
+                      federationRuleID:
+                        description: |-
+                          FederationRuleID is the federation rule that trades the runner's token,
+                          fdrl_...
+                        maxLength: 128
+                        pattern: ^fdrl_
+                        type: string
+                      serviceAccountID:
+                        description: |-
+                          ServiceAccountID is the Anthropic service account the org's tokens act
+                          as, svac_...
+                        maxLength: 128
+                        pattern: ^svac_
+                        type: string
+                      workspaceID:
+                        description: WorkspaceID is the org's Anthropic workspace,
+                          wrkspc_...
+                        maxLength: 128
+                        pattern: ^wrkspc_
+                        type: string
+                    required:
+                    - federationRuleID
+                    - serviceAccountID
+                    - workspaceID
+                    type: object
                   bedrock:
                     description: |-
                       Bedrock runs the org's agent steps on AWS Bedrock; unset, on the
@@ -426,6 +462,10 @@ spec:
                     - region
                     type: object
                 type: object
+                x-kubernetes-validations:
+                - message: 'bedrock and anthropicFederation are exclusive: an org
+                    reaches Claude one way'
+                  rule: '!(has(self.bedrock) && has(self.anthropicFederation))'
               modelTiers:
                 description: |-
                   ModelTiers overrides the Installation's tier-to-model mapping for this

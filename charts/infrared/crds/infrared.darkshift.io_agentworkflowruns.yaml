@@ -623,13 +623,14 @@ spec:
                             type: object
                           provider:
                             description: |-
-                              Provider is where the attempt's model calls went: anthropic, bedrock or
-                              claude-code. The runner names it; for a result that names none, the
+                              Provider is where the attempt's model calls went: anthropic, bedrock,
+                              anthropic-federated or claude-code. The runner names it; for a result that names none, the
                               operator records the provider it placed the step on. Empty for an
                               attempt an operator from before recorded.
                             enum:
                             - anthropic
                             - bedrock
+                            - anthropic-federated
                             - claude-code
                             type: string
                           ranAs:

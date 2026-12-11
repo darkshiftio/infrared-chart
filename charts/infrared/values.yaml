@@ -523,6 +523,14 @@ tenancy:
   # zoneClusterDefault is on. Environments that exist keep their cluster. Empty:
   # new environments stay on the management cluster, as before.
   defaultCluster: ""
+  # -- Whether tenant orgs' zones may run on the management cluster
+  # (infrared-docs-internal ADR 0108; INFRARED_TENANCY_CONTROL_PLANE, operator and
+  # API): open, the default, keeps a proof of concept on one cluster; closed moves
+  # every tenant zone to defaultCluster under the platform's authority (zones with
+  # volumes, ports or custom domains stay, named in the Product's condition
+  # PlatformPlacement) and the API refuses a tenant's zone placed back there. The
+  # platform org's zones are never moved. Closed needs defaultCluster.
+  controlPlane: open
   networkPolicies:
     # -- The network fence (ADR 0066 D1; INFRARED_NETWORK_POLICIES, operator).
     # The operator gives every org's namespaces (ir-org-<org>, builds-<org> and

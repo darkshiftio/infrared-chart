@@ -341,6 +341,15 @@ spec:
             - name: INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS
               value: {{ . | quote }}
             {{- end }}
+            {{- if eq .Values.tenancy.controlPlane "closed" }}
+            {{- if not .Values.tenancy.defaultCluster }}
+            {{- fail "tenancy.controlPlane: closed needs tenancy.defaultCluster, the shared workload Cluster tenants' zones move to" }}
+            {{- end }}
+            # The management cluster closed to tenants (tenancy.controlPlane,
+            # ADR 0108): the operator moves their zones to the default cluster.
+            - name: INFRARED_TENANCY_CONTROL_PLANE
+              value: closed
+            {{- end }}
             {{- with .Values.tenancy.defaultCluster }}
             # The default cluster for new environments (tenancy.defaultCluster,
             # ADR 0104 D5): seeds the Installation's spec.defaultCluster.

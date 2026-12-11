@@ -2588,6 +2588,10 @@
           "type": "boolean",
           "description": "Replace a shipped Change's closing scene, Where it's live, as its deployment reaches each new zone (INFRARED_SUMMARY_VIDEO_LIVE_SCENE, operator)."
         },
+        "illustrations": {
+          "type": "boolean",
+          "description": "Open up to two list scenes of a summary video on a picture, about 3.4 cents each in the cap (INFRARED_SUMMARY_VIDEO_ILLUSTRATIONS, operator)."
+        },
         "store": {
           "type": "string",
           "enum": [

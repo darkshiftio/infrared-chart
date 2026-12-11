@@ -2560,6 +2560,10 @@ if [[ "$(envv network-service-cap INFRARED_NETWORK_SERVICE_MAX_PORTS)" == 5 ]]; 
 else bad "INFRARED_NETWORK_SERVICE_MAX_PORTS is '$(envv network-service-cap INFRARED_NETWORK_SERVICE_MAX_PORTS)', want 5"; fi
 if helm template infrared "$chart" -n infrared --set networkService.maxPortsPerOrg=-1 >/dev/null 2>&1; then bad "a negative cap is accepted"
 else ok "a negative cap is refused"; fi
+helm template infrared "$chart" -n infrared --set networkService.mode=loadBalancer --set networkService.loadBalancerClass=networking.gke.io/l4-regional-external >"$out/network-service-class.yaml"
+check defaults.yaml "no load balancer class by default" 'INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS' 0
+if [[ "$(envv network-service-class INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS)" == networking.gke.io/l4-regional-external ]]; then ok "the load balancer class handed to the operator"
+else bad "INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS is '$(envv network-service-class INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS)'"; fi
 check defaults.yaml "the operator may write TCP and UDP routes" '^  - tcproutes$' 1
 check defaults.yaml "the operator may write an org's EnvoyProxy" '^  - envoyproxies$' 1
 

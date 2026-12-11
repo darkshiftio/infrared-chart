@@ -495,6 +495,14 @@ networkService:
   # api/v0.171.0). A port past it is Refused, the earliest claims served
   # first, and the org's network service says so. 0: no limit.
   maxPortsPerOrg: 0
+  # -- The class of an org's load balancer in mode loadBalancer
+  # (INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS, operator; the Service's
+  # spec.loadBalancerClass). Empty: the cluster's default. On GKE the
+  # default serves one protocol for a Service, so an org with TCP ports
+  # cannot add a UDP port: set networking.gke.io/l4-regional-external
+  # there. Changing it makes each org's load balancer again, at a new
+  # address.
+  loadBalancerClass: ""
 
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by

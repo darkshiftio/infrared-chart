@@ -1775,6 +1775,10 @@
           "type": "integer",
           "minimum": 0,
           "description": "The most ports the install serves for one org (INFRARED_NETWORK_SERVICE_MAX_PORTS, operator): a port past it is Refused. 0: no limit."
+        },
+        "loadBalancerClass": {
+          "type": "string",
+          "description": "The class of an org's load balancer in mode loadBalancer (INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS, operator). Empty: the cluster's default. On GKE, networking.gke.io/l4-regional-external serves TCP and UDP together."
         }
       }
     },

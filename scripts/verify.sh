@@ -1448,7 +1448,11 @@ check extensions.yaml "back-office proxies v1 and ui only" '^    location \^~ /e
 check extensions.yaml "v1 prefix stripped to the upstream" '^      proxy_pass http://ext_back_office/v1/;$' 1
 check extensions.yaml "declared paths only for field-notes" '^    location \^~ /ext/field-notes/(api|ui)/ \{$' 2
 check extensions.yaml "everything else under /ext/<id>/ is 404" '^    location \^~ /ext/(back-office|field-notes)/ \{$' 2
-check extensions.yaml "every proxied location asks /_ext_auth first" '^      auth_request /_ext_auth;$' 4
+# Each proxied location asks the check first: field-notes' two as ever, back-office's two by its name, since
+# its entry lists roles (asserted with the roles, below).
+check extensions.yaml "every proxied location asks the check first" '^      auth_request /_ext_auth(/[a-z][a-z0-9-]*)?;$' 4
+check extensions.yaml "an extension that lists no roles asks /_ext_auth, as before" '^      auth_request /_ext_auth;$' 2
+check extensions-shared.yaml "...and so does every location where no entry lists a role" '^      auth_request /_ext_auth;$' 4
 check extensions.yaml "login from the auth response" '^      proxy_set_header X-Infrared-Github [$]ext_github;$' 4
 # The check answers with one of two headers (the API's rollout flag slotGoogleIdentity; ADR 0042's A13): each
 # location reads both and sends both, and an empty value sends no header and replaces the browser's own, so a
@@ -2305,6 +2309,133 @@ refuse "a slot group with a comma in it fails, since the list is comma-joined" "
   --set 'api.slotGoogleGroups={a@example.com\,b@example.com}'
 refuse "six slot groups fail" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,b@b.io,c@b.io,d@b.io,e@b.io,f@b.io}'
 refuse "a slot group listed twice fails" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,a@b.io}'
+# An extension's roles (ui.extensions[].roles; infrared-docs-internal ADR 0020, its update of 2026-12-11): the
+# API's rollout flag extensionRoles is infrared-api's, set in api.flags like any flag, so it needs no value here.
+# The role words and the groups that hold them reach the API alone, as one JSON object, only when an entry lists
+# a role, and never /extensions.json. An extension with roles asks the check through a location of its own, which
+# names it to the API; one without asks as before. Every extension location sends X-Infrared-Roles as the check
+# answered it, with roles listed or not, so a browser's own never passes.
+# ext_auth <render> <id>: the check each of that extension's locations asks, in order.
+ext_auth() {
+  yq 'select(.kind == "ConfigMap" and .metadata.name == "infrared-ui-extensions") | .data["server.conf"]' "$out/$1.yaml" |
+    awk -v id="$2" '/^location \^~ \/ext\// {in_ext = index($3, "/ext/" id "/") == 1} in_ext && $1 == "auth_request" {gsub(/;/, "", $2); print $2}' |
+    tr '\n' ' ' | sed 's/ $//'
+}
+# ext_named <render> <id>: the body of that extension's own check location, each directive ended with a bar.
+ext_named() {
+  yq 'select(.kind == "ConfigMap" and .metadata.name == "infrared-ui-extensions") | .data["server.conf"]' "$out/$1.yaml" |
+    awk -v open="location = /_ext_auth/$2 {" '$0 == open {p = 1; next} p && /^\}$/ {p = 0} p {sub(/^ +/, ""); printf "%s|", $0}'
+}
+envs extensions; envs extensions-shared; envs extensions-own
+if [[ "$(ext_auth extensions back-office)" == "/_ext_auth/back-office /_ext_auth/back-office" &&
+      "$(ext_auth extensions field-notes)" == "/_ext_auth /_ext_auth" ]]; then
+  ok "an extension with roles asks the check by its name in each of its locations; the other asks as before"
+else bad "the checks asked are back-office's $(ext_auth extensions back-office) and field-notes' $(ext_auth extensions field-notes)"; fi
+if [[ "$(ext_named extensions back-office)" == 'internal;|rewrite ^ /_ext_auth?extension=back-office? last;|' ]]; then
+  ok "its check is internal and names it to the API, whatever the request's own query"
+else bad "back-office's check location is $(ext_named extensions back-office)"; fi
+check extensions.yaml "one such location, for the one extension with roles" '^    location = /_ext_auth/' 1
+for f in extensions-shared extensions-own; do
+  check "$f.yaml" "$f: no entry lists a role, so no check names an extension" '^ +(location = |auth_request |rewrite \^ )/_ext_auth[/?]' 0
+  check "$f.env" "$f: ...and no roles reach the API" '^INFRARED_EXTENSION_ROLES=' 0
+done
+for f in extensions extensions-shared extensions-own; do
+  check "$f.yaml" "$f: the roles are read from the auth response in every location" \
+    '^      auth_request_set [$]ext_roles [$]upstream_http_x_infrared_roles;$' 4
+  check "$f.yaml" "$f: ...and sent on, empty or not, so a browser's own never passes" '^      proxy_set_header X-Infrared-Roles [$]ext_roles;$' 4
+  check "$f.yaml" "$f: nothing but the auth response's variable sets X-Infrared-Roles" \
+    '^ +(auth_request_set|proxy_set_header) +(X-Infrared-Roles|[$]ext_roles) ' 8
+done
+check defaults.env "no extension roles by default" '^INFRARED_EXTENSION_ROLES=' 0
+has extensions.env "the roles reach the API as one JSON object: each extension's words, each to its groups" \
+  'INFRARED_EXTENSION_ROLES="{\"back-office\":{\"admin\":[\"leadership@example.com\"],\"viewer\":[\"staff@example.com\",\"sales@example.com\"]}}"'
+if [[ "$(yq -o json -I0 'select(.kind == "Deployment" and .metadata.name == "infrared-api") | .spec.template.spec.containers[0].env[]
+    | select(.name == "INFRARED_EXTENSION_ROLES") | .value | from_json' "$out/extensions.yaml")" == \
+  '{"back-office":{"admin":["leadership@example.com"],"viewer":["staff@example.com","sales@example.com"]}}' ]]; then
+  ok "...which parses, an extension without roles left out"
+else bad "INFRARED_EXTENSION_ROLES is not the JSON the API reads"; fi
+roles_env='^            - name: INFRARED_EXTENSION_ROLES$'
+if [[ "$(objn extensions Deployment infrared-api "$roles_env")" == 1 && "$(grep -cE -- "$roles_env" "$out/extensions.yaml")" == 1 ]]; then
+  ok "the roles reach the API alone"
+else bad "an extension's roles reach another container, or not the API"; fi
+check extensions.yaml "a group's address is in the API's environment and nowhere else" '@example\.com' 1
+if [[ "$(ext_data extensions | jq -c '[.["extensions.json"] | fromjson | .[] | keys] | add | unique')" == '["entry","icon","id","title"]' ]]; then
+  ok "extensions.json carries no roles: id, title, icon and entry, as before"
+else bad "extensions.json carries more than id, title, icon and entry"; fi
+# Listing a role changes that extension's check, the API's one variable and the UI's checksum, and nothing else.
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" --set "$support" >"$out/roles-plain.yaml"
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" --set "$support" \
+  --set 'ui.extensions[0].roles.agent={support@example.com}' --set api.flags.extensionRoles=true >"$out/roles-fixed.yaml"
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" --set "$support" --set api.flags.extensionRoles=true >"$out/roles-flag.yaml"
+roles_diff="$(diff "$out/roles-flag.yaml" "$out/roles-fixed.yaml" || true)"
+if [[ "$(grep -cE '^<' <<<"$roles_diff" || true)" == 3 &&
+      "$(grep -E '^<' <<<"$roles_diff" | grep -vcE '^< +(auth_request /_ext_auth;|checksum/extensions: [0-9a-f]{64})$' || true)" == 0 &&
+      "$(grep -E '^>' <<<"$roles_diff" | grep -vcE '^> *(#.*)?$' || true)" == 9 ]]; then
+  ok "listing a role changes that extension's check, the API's one variable and the UI's checksum, and nothing else"
+else bad "listing a role for an extension changed more than its check, the API's environment and the UI's checksum"; fi
+check roles-fixed.yaml "the rollout flag is a flag like any: api.flags renders it, as a string, with no value of its own" '^  extensionRoles: "true"$' 1
+check defaults.yaml "the flag is off by default: no ConfigMap key" 'extensionRoles' 0
+if [[ "$(diff "$out/roles-plain.yaml" "$out/roles-flag.yaml" | grep -cE '^[<>]' || true)" -gt 0 &&
+      "$(diff "$out/roles-plain.yaml" "$out/roles-flag.yaml" | grep -E '^[<>]' | grep -vcE '^> +extensionRoles: "true"$|^[<>] data:( \{\})?$' || true)" == 0 ]]; then
+  ok "the flag alone, with no role listed, changes the flags ConfigMap and nothing nginx or the API's environment reads"
+else bad "the flag extensionRoles alone changed more than the flags ConfigMap"; fi
+if helm lint --strict "$chart" --set "$support" --set 'ui.extensions[0].roles.agent={support@example.com}' >"$out/lint.log" 2>&1; then
+  ok "lint with a role listed for an extension"
+else cat "$out/lint.log"; bad "lint with a role listed for an extension"; fi
+# roles_json <roles> <groups a role> [shared]: that many roles of that many groups each, as JSON; with shared,
+# every role names the same groups.
+roles_json() {
+  jq -cn --argjson r "$1" --argjson g "$2" --arg shared "${3:-}" \
+    '[range(0; $r) as $i | {key: "role\($i)", value: [range(0; $g) | "g\(if $shared == "" then $i else 0 end)-\(.)@example.com"]}] | from_entries'
+}
+# ext_roles <roles as JSON>: sets ext_args to one extension with those roles, as helm arguments.
+ext_roles() {
+  ext_args=(--set ui.extensionsProxySecret.existingSecret=infrared-ext-proxy --set-json
+    "ui.extensions=[{\"id\":\"support\",\"title\":\"Support\",\"upstream\":\"support.support-prod.svc.cluster.local:80\",\"roles\":$1}]")
+}
+ext_roles "$(roles_json 4 5)"
+if helm template infrared "$chart" -n infrared "${ext_args[@]}" >"$out/roles-twenty.yaml" 2>"$out/refuse.log"; then ok "twenty groups in all render"
+else cat "$out/refuse.log"; bad "twenty groups in all do not render"; fi
+ext_roles "$(roles_json 8 5 shared)"
+if helm template infrared "$chart" -n infrared "${ext_args[@]}" >"$out/roles-shared-groups.yaml" 2>"$out/refuse.log"; then
+  ok "a group several roles name counts once: eight roles of the same five groups render"
+else cat "$out/refuse.log"; bad "eight roles of the same five groups do not render"; fi
+ext_roles "$(roles_json 5 5)"
+refuse "more than twenty groups in all fail" "their roles name 25 Workspace groups in all: at most 20" "${ext_args[@]}"
+ext_roles "$(roles_json 9 1)"
+refuse "nine roles for an extension fail" "at '/ui/extensions/0/roles'" "${ext_args[@]}"
+ext_roles '{"admin":[]}'
+refuse "a role with no group fails" "at '/ui/extensions/0/roles/admin'" "${ext_args[@]}"
+ext_roles '{}'
+refuse "roles with no role fail" "at '/ui/extensions/0/roles'" "${ext_args[@]}"
+ext_roles '["admin"]'
+refuse "roles as a list of words fail: each word names its groups" "at '/ui/extensions/0/roles'" "${ext_args[@]}"
+refuse "a role word in capitals fails" "additional properties 'Admin' not allowed" --set "$support" --set 'ui.extensions[0].roles.Admin={a@b.io}'
+refuse "a role word with a space fails" "additional properties 'back office' not allowed" --set "$support" \
+  --set 'ui.extensions[0].roles.back office={a@b.io}'
+refuse "a role's group that is no address fails" "at '/ui/extensions/0/roles/admin/0'" --set "$support" --set 'ui.extensions[0].roles.admin={leaders}'
+refuse "a role's group in capitals fails" "at '/ui/extensions/0/roles/admin/0'" --set "$support" \
+  --set 'ui.extensions[0].roles.admin={Leaders@Example.com}'
+refuse "six groups for a role fail" "at '/ui/extensions/0/roles/admin'" --set "$support" \
+  --set 'ui.extensions[0].roles.admin={a@b.io,b@b.io,c@b.io,d@b.io,e@b.io,f@b.io}'
+refuse "a group listed twice for a role fails" "at '/ui/extensions/0/roles/admin'" --set "$support" --set 'ui.extensions[0].roles.admin={a@b.io,a@b.io}'
+# YAML reads an unquoted on, yes or y as true, and off, no or n as false, so a values file's role word would not be
+# the word the extension is sent: both are refused by name, written as YAML or as a string.
+cat >"$out/roles-yaml-words.yaml" <<'YAML'
+ui:
+  extensionsProxySecret:
+    existingSecret: infrared-ext-proxy
+  extensions:
+    - id: support
+      title: Support
+      upstream: support.support-prod.svc.cluster.local:80
+      roles:
+        on: [oncall@example.com]
+YAML
+refuse "an unquoted on for a role word fails: YAML reads it as true" "support has a role named true, which is what YAML makes of" \
+  -f "$out/roles-yaml-words.yaml"
+ext_roles '{"admin":["a@example.com"],"false":["b@example.com"]}'
+refuse "a role named false fails, however it is written" "support has a role named false" "${ext_args[@]}"
 # The monthly agent budget a new org gets (api.defaultMonthlyBudgetUSD; infrared-docs-internal ADR 0107): no
 # rollout flag, so the default reaches the API, and the API alone; another amount is passed as written, and
 # emptied, none is rendered and the API's own 100.00 holds. The schema refuses what the API would refuse at start.

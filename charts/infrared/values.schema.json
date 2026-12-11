@@ -1159,6 +1159,25 @@
                 "type": "boolean",
                 "description": "List the extension in the simple view's rail too, after Products and Changes, for each person who may open it and with no count, while the API's rollout flag simpleViewExtensions is on (set in api.flags). Default false: the simple view lists no extension. The full view's rail lists every extension either way."
               },
+              "roles": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 8,
+                "additionalProperties": false,
+                "description": "The extension's roles, held by Workspace groups: each key a role word of the extension's own (a lower-case letter, then at most 30 lower-case letters, digits and hyphens), each value the lower-case addresses of the groups whose active people hold it; at most eight roles for an extension, five groups for a role and twenty groups across every extension. They go to the API alone (INFRARED_EXTENSION_ROLES), never into /extensions.json. While the API's rollout flag extensionRoles is on (set in api.flags), its check, which this extension's locations then ask by name, answers a person signed in with Google with X-Infrared-Roles, the words they hold, sorted and comma-joined; nginx sends it to the extension beside the header that names the person, and a person with no linked GitHub login who holds a role passes by X-Infrared-User. The directory (api.directory) reads each group, mapped by a team or not; with it off nobody is in a group. The extension decides what a word lets a person do. With the flag off, or no roles: no X-Infrared-Roles reaches the extension, a browser's own included.",
+                "patternProperties": {
+                  "^[a-z][a-z0-9-]{0,30}$": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9._+-]{0,63}@[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+                    }
+                  }
+                }
+              },
               "badge": {
                 "type": "object",
                 "additionalProperties": false,

@@ -4,8 +4,10 @@
 # proxy secret (proxySecret, from the Secret infrared-ext-proxy-back-office);
 # field-notes, with none of its own yet, the shared one (the deprecated
 # ui.extensionsProxySecret), as an install has it while it moves its
-# extensions one by one. infrared-ui's start-nginx test uses this render as its
-# fixture.
+# extensions one by one. Back Office also lists roles, each held by Workspace
+# groups, so its locations' check names it to the API (the rollout flag
+# extensionRoles); field-notes lists none and asks as before. infrared-ui's
+# start-nginx test uses this render as its fixture.
 managementCluster:
   name: ci-mgmt
 ui:
@@ -16,6 +18,9 @@ ui:
       upstream: back-office.back-office.svc.cluster.local:8080
       proxySecret:
         existingSecret: infrared-ext-proxy-back-office
+      roles:
+        admin: [leadership@example.com]
+        viewer: [staff@example.com, sales@example.com]
     - id: field-notes
       title: Field notes
       upstream: field-notes.tools.svc.cluster.local:9090

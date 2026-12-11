@@ -329,6 +329,11 @@ spec:
             - name: INFRARED_NETWORK_SERVICE_MAX_PORTS
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.networkService.loadBalancerClass }}
+            # The class of an org's load balancer (networkService.loadBalancerClass).
+            - name: INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.tenancy.defaultCluster }}
             # The default cluster for new environments (tenancy.defaultCluster,
             # ADR 0104 D5): seeds the Installation's spec.defaultCluster.

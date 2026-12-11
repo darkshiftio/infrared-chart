@@ -217,6 +217,7 @@ rules:
 - apiGroups:
   - gateway.envoyproxy.io
   resources:
+  - backendtrafficpolicies
   - envoyproxies
   verbs:
   - create

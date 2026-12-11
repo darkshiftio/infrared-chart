@@ -509,6 +509,14 @@ networkService:
   # there. Changing it makes each org's load balancer again, at a new
   # address.
   loadBalancerClass: ""
+  # -- Give each org's entry a name (INFRARED_NETWORK_SERVICE_NAMES,
+  # operator): net.<the org's label>.<the previews domain>, a DNS record
+  # straight to the load balancer's address that follows it when it
+  # changes. Needs mode loadBalancer, a previews domain whose DNS the
+  # install manages (installation.previews.cloudflareTokenSecret) and org
+  # labels (installation.previews.orgLabels). Off: an entry is reached by
+  # its address alone.
+  names: false
 
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by

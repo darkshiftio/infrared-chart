@@ -2613,6 +2613,10 @@ helm template infrared "$chart" -n infrared --set networkService.mode=loadBalanc
 check defaults.yaml "no load balancer class by default" 'INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS' 0
 if [[ "$(envv network-service-class INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS)" == networking.gke.io/l4-regional-external ]]; then ok "the load balancer class handed to the operator"
 else bad "INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS is '$(envv network-service-class INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS)'"; fi
+helm template infrared "$chart" -n infrared --set networkService.mode=loadBalancer --set networkService.names=true >"$out/network-service-names.yaml"
+check defaults.yaml "no name for an org's entry by default" 'INFRARED_NETWORK_SERVICE_NAMES' 0
+if [[ "$(envv network-service-names INFRARED_NETWORK_SERVICE_NAMES)" == true ]]; then ok "entry names handed to the operator (INFRARED_NETWORK_SERVICE_NAMES)"
+else bad "INFRARED_NETWORK_SERVICE_NAMES is '$(envv network-service-names INFRARED_NETWORK_SERVICE_NAMES)', want true"; fi
 check defaults.yaml "the operator may write TCP and UDP routes" '^  - tcproutes$' 1
 check defaults.yaml "the operator may write an org's EnvoyProxy" '^  - envoyproxies$' 1
 

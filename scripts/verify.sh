@@ -780,11 +780,12 @@ has callers.env "the public write address reaches the API, its trailing slash tr
 has callers.env "the callers' address reaches the API, its trailing slash trimmed" 'INFRARED_CALLERS_URL="https://hooks.example.com"'
 check callers.yaml "the public write address and the callers' address are the API's alone" \
   '^            - name: INFRARED_(TELEMETRY_PUBLIC_URL|CALLERS_URL)$' 2
-# The API deletes the install's telemetry token on PUT /v1/telemetry, that one
-# Secret by name and nothing else: the only delete the API has on Secrets.
+# The API deletes two Secrets by name and nothing else: the install's telemetry
+# token on PUT /v1/telemetry, and an org's stored key model-provider-anthropic on
+# remove-org-model-provider-key (ADR 0106 F11).
 api_secret_rules="$(yq -N -r 'select(.kind == "ClusterRole" and .metadata.name == "infrared-api") | [.rules[] | select((.resources | join(",")) == "secrets") | ((.resourceNames // []) | join(",")) + ":" + (.verbs | join(","))] | join(" ")' "$out/defaults.yaml" | { grep -v '^$' || true; })"
-if [[ "$api_secret_rules" == ":get,list,create,update,patch telemetry-token:delete" ]]; then
-  ok "the API may delete the Secret telemetry-token by name, and no other Secret"
+if [[ "$api_secret_rules" == ":get,list,create,update,patch telemetry-token:delete model-provider-anthropic:delete" ]]; then
+  ok "the API may delete the Secrets telemetry-token and model-provider-anthropic by name, and no other Secret"
 else
   bad "the API's Secret rules are '$api_secret_rules'"
 fi

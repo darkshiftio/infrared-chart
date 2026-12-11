@@ -106,6 +106,14 @@ rules:
     resources: ["secrets"]
     resourceNames: ["telemetry-token"]
     verbs: ["delete"]
+  # An org's stored Anthropic key (remove-org-model-provider-key, infrared-api
+  # v0.72.0; infrared-docs-internal ADR 0106 F11): DELETE
+  # /v1/orgs/{org}/model-provider/key removes the Secret model-provider-anthropic
+  # in the org's namespace once the org no longer runs on it. By name, as above.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["model-provider-anthropic"]
+    verbs: ["delete"]
   {{- if .Values.runner.anthropicFederation.enabled }}
   # A federated org's summary story, merge and logo suggestions
   # (runner.anthropicFederation, infrared-docs-internal ADR 0106, F8 as

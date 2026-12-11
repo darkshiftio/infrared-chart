@@ -431,6 +431,7 @@ rules:
   resources:
   - vmalertmanagerconfigs
   - vmrules
+  - vmscrapeconfigs
   verbs:
   - create
   - delete

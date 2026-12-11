@@ -193,6 +193,9 @@ helm template infrared "$chart" -n infrared -f "$chart/ci/security-evidence-valu
 helm template infrared "$chart" -n infrared --set security.evidence.images.syft=registry.example.org/anchore/syft:v1.56.0-debug@sha256:1111111111111111111111111111111111111111111111111111111111111111 >"$out/security-evidence-off.yaml"
 # Agent steps on Amazon Bedrock for the orgs that ask (runner.bedrock.enabled).
 helm template infrared "$chart" -n infrared --set runner.bedrock.enabled=true >"$out/bedrock.yaml"
+# Agent steps on the Anthropic API by each org's federation, keyless (runner.anthropicFederation, ADR 0106).
+helm template infrared "$chart" -n infrared --set runner.anthropicFederation.enabled=true \
+  --set runner.anthropicFederation.organizationID=8a3c0f0e-1d2b-4c5d-9e6f-7a8b9c0d1e2f >"$out/anthropic-federation.yaml"
 # Each agent step's own MCP credential (runner.stepMCPCredentials, the Fix plan's
 # C34), with the code index, where steps get Infrared's MCP server at all.
 helm template infrared "$chart" -n infrared -f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/code-index-values.yaml" \
@@ -277,7 +280,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, bedrock, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, live-scene, live-scene-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, live-scene, live-scene-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -286,7 +289,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off bedrock step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage live-scene live-scene-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage live-scene live-scene-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -622,6 +625,15 @@ check defaults.yaml "runner.actors off: no pod certificate and no router volume"
 check defaults.env "agent steps on the Anthropic API by default" '^INFRARED_BEDROCK=' 0
 check install.env "agent steps on the Anthropic API unless runner.bedrock.enabled is set" '^INFRARED_BEDROCK=' 0
 has bedrock.env "agent steps on Bedrock for the orgs that ask" 'INFRARED_BEDROCK="true"'
+# Federation only when asked for, and with the install's Anthropic organization: off, the
+# operator gets neither and every org stays on its key whatever its spec.modelProvider says.
+check defaults.env "agent steps on each org's key by default" '^INFRARED_ANTHROPIC_(FEDERATION|ORGANIZATION_ID)=' 0
+check install.env "agent steps on each org's key unless runner.anthropicFederation.enabled is set" '^INFRARED_ANTHROPIC_(FEDERATION|ORGANIZATION_ID)=' 0
+check bedrock.env "Bedrock alone turns no federation on" '^INFRARED_ANTHROPIC_' 0
+has anthropic-federation.env "agent steps by federation for the orgs that ask" 'INFRARED_ANTHROPIC_FEDERATION="true"'
+has anthropic-federation.env "federation in the install's Anthropic organization" 'INFRARED_ANTHROPIC_ORGANIZATION_ID="8a3c0f0e-1d2b-4c5d-9e6f-7a8b9c0d1e2f"'
+helm template infrared "$chart" -n infrared --set runner.anthropicFederation.organizationID=8a3c0f0e >"$out/anthropic-federation-off.yaml"
+check anthropic-federation-off.yaml "an organization alone turns no federation on" 'INFRARED_ANTHROPIC_' 0
 check defaults.env "no external zones by default" '^INFRARED_EXTERNAL_ZONES=' 0
 has external-zones.env "a platform Product may have an external zone" 'INFRARED_EXTERNAL_ZONES="true"'
 check defaults.env "every screenshot kept as taken by default" '^INFRARED_PREVIEW_FALLBACK=' 0
@@ -1577,6 +1589,10 @@ refuse "a license.key that is not a licence fails" "license.key is not an Infrar
 refuse "mcp.sharedEndpoint.public takes true or false alone" "/mcp/sharedEndpoint/public': got string, want boolean" --set-string mcp.sharedEndpoint.public=yes
 refuse "runner.stepMCPCredentials.enabled takes true or false alone" "/runner/stepMCPCredentials/enabled': got string, want boolean" \
   --set-string runner.stepMCPCredentials.enabled=yes
+refuse "runner.anthropicFederation.enabled without its organization fails" \
+  "runner.anthropicFederation.enabled needs runner.anthropicFederation.organizationID" --set runner.anthropicFederation.enabled=true
+refuse "runner.anthropicFederation.organizationID takes an ID, not words" "/runner/anthropicFederation/organizationID'" \
+  --set runner.anthropicFederation.enabled=true --set "runner.anthropicFederation.organizationID=an org"
 refuse "runner.stepMCPCredentials takes enabled alone" "additional properties 'perStep' not allowed" --set runner.stepMCPCredentials.perStep=true
 refuse "runner.mcpToolsListed.required takes true or false alone" "/runner/mcpToolsListed/required': got string, want boolean" \
   --set-string runner.mcpToolsListed.required=yes

@@ -126,6 +126,12 @@ The Helm chart for Infrared (`charts/infrared`), published to
   (`managementCluster.egressAddresses`, comma-separated), each rendered only
   when set. The operator writes the runners' FQDN network policies; the chart
   renders none.
+- infrared-docs-internal ADR 0106, the Anthropic API by each org's federation, keyless:
+  env `INFRARED_ANTHROPIC_FEDERATION` and `INFRARED_ANTHROPIC_ORGANIZATION_ID`
+  (`runner.anthropicFederation.enabled` and `.organizationID`) on the operator,
+  rendered only when enabled; enabled without the organization fails the render.
+  The chart renders nothing else for it: the operator makes each federated org's
+  ServiceAccount `infrared-model` and mounts its token in the runner itself.
 - The incident response's Fix plan, C19's second half, each agent step's
   own keys for its agent and e2e hosts: env `INFRARED_STEP_SECRET_REQUIRED`
   (`runner.stepSecret.required`) on the operator, rendered only when true.

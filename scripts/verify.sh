@@ -634,7 +634,16 @@ check defaults.env "agent steps on each org's key by default" '^INFRARED_ANTHROP
 check install.env "agent steps on each org's key unless runner.anthropicFederation.enabled is set" '^INFRARED_ANTHROPIC_(FEDERATION|ORGANIZATION_ID)=' 0
 check bedrock.env "Bedrock alone turns no federation on" '^INFRARED_ANTHROPIC_' 0
 has anthropic-federation.env "agent steps by federation for the orgs that ask" 'INFRARED_ANTHROPIC_FEDERATION="true"'
-has anthropic-federation.env "federation in the install's Anthropic organization" 'INFRARED_ANTHROPIC_ORGANIZATION_ID="8a3c0f0e-1d2b-4c5d-9e6f-7a8b9c0d1e2f"'
+has anthropic-federation.env "federation in the install's Anthropic organization, to the operator and the API" 'INFRARED_ANTHROPIC_ORGANIZATION_ID="8a3c0f0e-1d2b-4c5d-9e6f-7a8b9c0d1e2f"' 2
+# The API trades a federated org's token for its story, merge and logo suggestions (ADR 0106, F8 as amended): a token
+# of infrared-model alone, by name, and the ServiceAccount made where the operator has not; nothing of it when off.
+fed_api_rules="$(yq -N -r 'select(.kind == "ClusterRole" and .metadata.name == "infrared-api") | [.rules[] | select(.resources[] | test("^serviceaccounts")) | (.resources | join(",")) + ":" + ((.resourceNames // []) | join(",")) + ":" + (.verbs | join(","))] | join(" ")' "$out/anthropic-federation.yaml" | { grep -v '^$' || true; })"
+if [[ "$fed_api_rules" == "serviceaccounts/token:infrared-model:create serviceaccounts::create" ]]; then
+  ok "federation on: the API creates infrared-model's token alone, and the ServiceAccount"
+else bad "federation on: the API's ServiceAccount rules are '$fed_api_rules'"; fi
+if [[ -z "$(yq -N -r 'select(.kind == "ClusterRole" and .metadata.name == "infrared-api") | .rules[] | select(.resources[] | test("^serviceaccounts")) | .verbs[]' "$out/defaults.yaml" | { grep -v '^$' || true; })" ]]; then
+  ok "federation off: the API touches no ServiceAccount"
+else bad "federation off: the API's ClusterRole has ServiceAccount rules"; fi
 helm template infrared "$chart" -n infrared --set runner.anthropicFederation.organizationID=8a3c0f0e >"$out/anthropic-federation-off.yaml"
 check anthropic-federation-off.yaml "an organization alone turns no federation on" 'INFRARED_ANTHROPIC_' 0
 check defaults.env "no external zones by default" '^INFRARED_EXTERNAL_ZONES=' 0

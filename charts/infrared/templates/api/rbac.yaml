@@ -106,6 +106,24 @@ rules:
     resources: ["secrets"]
     resourceNames: ["telemetry-token"]
     verbs: ["delete"]
+  {{- if .Values.runner.anthropicFederation.enabled }}
+  # A federated org's summary story, merge and logo suggestions
+  # (runner.anthropicFederation, infrared-docs-internal ADR 0106, F8 as
+  # amended): the API requests a token of the org's ServiceAccount
+  # infrared-model for Anthropic's audience and trades it under the org's
+  # rule. RBAC matches a subresource's create by name, so that ServiceAccount
+  # alone; it cannot match a namespace prefix, so in every namespace. Where the
+  # operator has not yet made it (before the org's first federated step), the
+  # API makes it as the operator does, with no role: create, which RBAC cannot
+  # match by name, and nothing else.
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["infrared-model"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["serviceaccounts"]
+    verbs: ["create"]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

@@ -1125,8 +1125,11 @@ runner:
     # rollout flags (ADR 0061 decision 9); retired once federation is generally available.
     enabled: false
     # -- The install's Anthropic organization, every federated org's workspace in it
-    # (INFRARED_ANTHROPIC_ORGANIZATION_ID, operator, rendered only with enabled). An ID, not a
-    # secret. Required when enabled: the render fails without it.
+    # (INFRARED_ANTHROPIC_ORGANIZATION_ID, operator and API, rendered only with enabled). An ID,
+    # not a secret. Required when enabled: the render fails without it. Enabled, the API also
+    # writes a federated org's summary story, merge and logo suggestions with an access token
+    # traded under its rule (ADR 0106, F8 as amended), and its ClusterRole gets create on
+    # serviceaccounts/token for infrared-model and on serviceaccounts.
     organizationID: ""
   stepMCPCredentials:
     # -- Each agent step that gets Infrared's MCP server carries a credential of its own

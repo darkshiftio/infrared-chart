@@ -1105,6 +1105,23 @@ runner:
     # org's `modelProvider` is ignored. Until the operator reads rollout flags (ADR 0061 decision 9);
     # retired once Bedrock is generally available.
     enabled: false
+  anthropicFederation:
+    # -- Agent steps on the Anthropic API with no key, by Workload Identity Federation, for each org
+    # that sets `spec.modelProvider.anthropicFederation` (INFRARED_ANTHROPIC_FEDERATION, operator,
+    # rendered only when true; infrared-docs-internal ADR 0106). Such an org names its Anthropic
+    # workspace, service account and federation rule; the operator makes the ServiceAccount
+    # `infrared-model` in `ir-org-<org>`, which holds no role, runs the step's pod as it, and mounts
+    # a projected token of it (audience `https://api.anthropic.com`, an hour) in the runner's
+    # container alone, which trades it for an access token under the rule. The rule trusts the
+    # cluster's OIDC issuer for `system:serviceaccount:ir-org-<org>:infrared-model`; the agent's
+    # container holds no credential, and no ANTHROPIC_API_KEY is set. Off: every org runs on its
+    # key, as before, and an org's `anthropicFederation` is ignored. Until the operator reads
+    # rollout flags (ADR 0061 decision 9); retired once federation is generally available.
+    enabled: false
+    # -- The install's Anthropic organization, every federated org's workspace in it
+    # (INFRARED_ANTHROPIC_ORGANIZATION_ID, operator, rendered only with enabled). An ID, not a
+    # secret. Required when enabled: the render fails without it.
+    organizationID: ""
   stepMCPCredentials:
     # -- Each agent step that gets Infrared's MCP server carries a credential of its own
     # (INFRARED_STEP_MCP_CREDENTIALS, operator, rendered only when true; the incident response's Fix plan,

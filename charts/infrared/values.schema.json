@@ -2241,6 +2241,22 @@
             }
           }
         },
+        "anthropicFederation": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Agent steps on the Anthropic API with no key, by Workload Identity Federation, for each org that sets spec.modelProvider.anthropicFederation (infrared-docs-internal ADR 0106).",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "INFRARED_ANTHROPIC_FEDERATION on the operator, rendered only when true: an org whose spec.modelProvider.anthropicFederation names its workspace, service account and federation rule runs its agent steps as the ServiceAccount infrared-model, its runner trading the pod's projected token for an access token. Off: every org on its key, as before."
+            },
+            "organizationID": {
+              "type": "string",
+              "pattern": "^[^\\s/]*$",
+              "description": "INFRARED_ANTHROPIC_ORGANIZATION_ID on the operator, rendered only with enabled, which needs it: the install's Anthropic organization."
+            }
+          }
+        },
         "stepMCPCredentials": {
           "type": "object",
           "additionalProperties": false,

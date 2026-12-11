@@ -2264,7 +2264,7 @@
             "organizationID": {
               "type": "string",
               "pattern": "^[^\\s/]*$",
-              "description": "INFRARED_ANTHROPIC_ORGANIZATION_ID on the operator, rendered only with enabled, which needs it: the install's Anthropic organization."
+              "description": "INFRARED_ANTHROPIC_ORGANIZATION_ID on the operator and the API, rendered only with enabled, which needs it: the install's Anthropic organization."
             }
           }
         },

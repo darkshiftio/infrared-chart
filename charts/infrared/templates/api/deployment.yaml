@@ -198,6 +198,15 @@ spec:
             - name: INFRARED_DEFAULT_MONTHLY_BUDGET_USD
               value: {{ . | quote }}
             {{- end }}
+            {{- if .Values.runner.anthropicFederation.enabled }}
+            # The install's Anthropic organization (runner.anthropicFederation,
+            # infrared-docs-internal ADR 0106, F8 as amended): a federated org's
+            # summary story, merge and logo suggestions go with an access token
+            # traded under its rule for a token of its ServiceAccount
+            # infrared-model, not a key. Only with the federation on.
+            - name: INFRARED_ANTHROPIC_ORGANIZATION_ID
+              value: {{ .Values.runner.anthropicFederation.organizationID | quote }}
+            {{- end }}
             {{- with $c.slotGoogleGroups }}
             # The Workspace groups whose active people the extension slot passes when
             # they signed in with Google and linked no GitHub login (api.slotGoogleGroups),

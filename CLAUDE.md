@@ -130,8 +130,12 @@ The Helm chart for Infrared (`charts/infrared`), published to
   env `INFRARED_ANTHROPIC_FEDERATION` and `INFRARED_ANTHROPIC_ORGANIZATION_ID`
   (`runner.anthropicFederation.enabled` and `.organizationID`) on the operator,
   rendered only when enabled; enabled without the organization fails the render.
-  The chart renders nothing else for it: the operator makes each federated org's
-  ServiceAccount `infrared-model` and mounts its token in the runner itself.
+  The operator makes each federated org's ServiceAccount `infrared-model` and
+  mounts its token in the runner itself, and requests one for its videos under
+  its generated rules. Enabled, the API gets `INFRARED_ANTHROPIC_ORGANIZATION_ID`
+  too (F8 as amended: a federated org's story, merge and logo suggestions without
+  a key), and its ClusterRole `create` on `serviceaccounts/token` with
+  `resourceNames: [infrared-model]` and on `serviceaccounts`, rendered only then.
 - infrared-docs-internal ADR 0107, a monthly agent budget for every org: env
   `INFRARED_DEFAULT_MONTHLY_BUDGET_USD` (`api.defaultMonthlyBudgetUSD`, `"100.00"`,
   the budget the API gives an org it makes) on the API alone, rendered whenever

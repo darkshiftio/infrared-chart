@@ -1382,6 +1382,11 @@
           "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?)?$",
           "description": "The install's registry as builds.cluster reaches it, host and port with no scheme; empty: registry.address. Needs builds.cluster."
         },
+        "clusterGitea": {
+          "type": "string",
+          "pattern": "^(https?://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?)?$",
+          "description": "The install's Gitea as builds.cluster reaches it, a scheme, host and port with no path; empty: Gitea's in-cluster address. Needs builds.cluster."
+        },
         "placement": {
           "type": "object",
           "additionalProperties": false,

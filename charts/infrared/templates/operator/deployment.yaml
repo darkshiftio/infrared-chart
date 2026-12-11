@@ -203,6 +203,13 @@ spec:
             - name: INFRARED_BUILDS_REGISTRY
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.builds.clusterGitea }}
+            {{- if not $.Values.builds.cluster }}
+            {{- fail "builds.clusterGitea needs builds.cluster: name the workload Cluster the builds run on" }}
+            {{- end }}
+            - name: INFRARED_BUILDS_GITEA
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.registry.address }}
             # The install's own registry: a user, rule and push credential per
             # organization, steps that publish, and the gitops template's Registry.

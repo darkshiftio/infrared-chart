@@ -910,6 +910,12 @@
             }
           }
         },
+        "defaultMonthlyBudgetUSD": {
+          "type": "string",
+          "pattern": "^([0-9]+(\\.[0-9]{1,2})?)?$",
+          "maxLength": 16,
+          "description": "INFRARED_DEFAULT_MONTHLY_BUDGET_USD: the monthly agent budget, in US dollars with at most two decimals, the API gives each org it makes (infrared-docs-internal ADR 0107); empty renders nothing and the API's own 100.00 holds."
+        },
         "slotGoogleGroups": {
           "type": "array",
           "uniqueItems": true,

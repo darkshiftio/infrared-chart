@@ -132,6 +132,15 @@ The Helm chart for Infrared (`charts/infrared`), published to
   rendered only when enabled; enabled without the organization fails the render.
   The chart renders nothing else for it: the operator makes each federated org's
   ServiceAccount `infrared-model` and mounts its token in the runner itself.
+- infrared-docs-internal ADR 0107, a monthly agent budget for every org: env
+  `INFRARED_DEFAULT_MONTHLY_BUDGET_USD` (`api.defaultMonthlyBudgetUSD`, `"100.00"`,
+  the budget the API gives an org it makes) on the API alone, rendered whenever
+  set, so by default; emptied, none is rendered and the API's own 100.00 holds.
+  The schema takes what the API takes (dollars, at most two decimals, at most 16
+  characters), since the API refuses to start on anything else. No rollout flag
+  (the owner, 2026-12-11). `Organization.spec.monthlyBudget` comes with the CRDs
+  from `make sync-operator`; the operator enforces it and no ClusterRole rule
+  changed.
 - The incident response's Fix plan, C19's second half, each agent step's
   own keys for its agent and e2e hosts: env `INFRARED_STEP_SECRET_REQUIRED`
   (`runner.stepSecret.required`) on the operator, rendered only when true.

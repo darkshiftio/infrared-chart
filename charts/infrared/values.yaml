@@ -1607,6 +1607,14 @@ api:
   # flag off: such a person gets 401, as before. Set it only after the release that
   # carries this value is Synced: an older chart's schema refuses the key.
   slotGoogleGroups: []
+  # -- The monthly agent budget, in US dollars with at most two decimals, that
+  # the API gives each org it makes (INFRARED_DEFAULT_MONTHLY_BUDGET_USD;
+  # infrared-docs-internal ADR 0107). The operator holds an org's agent steps
+  # once its runs this calendar month (UTC) have spent its budget, and while it
+  # has none; an org admin or a platform admin changes it afterwards. The API
+  # refuses to start on an amount it cannot read. Empty renders nothing and the
+  # API's own 100.00 holds. No rollout flag: on from the release that carries it.
+  defaultMonthlyBudgetUSD: "100.00"
   # The mail sender, for the emails Infrared sends: today an invitation (the
   # rollout flag invitePeople). Empty addr sends none, and the person who
   # invites passes on the link Infrared gives them.

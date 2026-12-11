@@ -1790,6 +1790,10 @@
         "loadBalancerClass": {
           "type": "string",
           "description": "The class of an org's load balancer in mode loadBalancer (INFRARED_NETWORK_SERVICE_LOAD_BALANCER_CLASS, operator). Empty: the cluster's default. On GKE, networking.gke.io/l4-regional-external serves TCP and UDP together."
+        },
+        "names": {
+          "type": "boolean",
+          "description": "Give each org's entry a DNS name under the org's label in the previews domain (INFRARED_NETWORK_SERVICE_NAMES, operator). Needs mode loadBalancer, installation.previews.cloudflareTokenSecret and installation.previews.orgLabels."
         }
       }
     },

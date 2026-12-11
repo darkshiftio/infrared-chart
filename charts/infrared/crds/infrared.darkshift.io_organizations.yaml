@@ -546,6 +546,15 @@ spec:
                     maximum: 365
                     minimum: 0
                     type: integer
+                  githubEvents:
+                    description: |-
+                      GitHubEvents says whether issues and pull requests on the org's GitHub
+                      repos start its AgentWorkflows (their event and onChange triggers).
+                      Unset, they do, as they always have. Infrared sets it false when it
+                      makes the org's GitHub App with its webhook on, so pushes deploy from
+                      the start and an org admin chooses when issues and pull requests start
+                      runs, which spend the org's model tokens. Pushes deploy either way.
+                    type: boolean
                 type: object
               scheduling:
                 description: |-
@@ -1358,6 +1367,33 @@ spec:
                       Mode is how traffic reaches the entry on this install: loadBalancer or
                       nodePort.
                     type: string
+                  names:
+                    description: |-
+                      Names are the DNS records Infrared keeps for the org's entries, one
+                      for each cluster's, where the install gives entries a name (the
+                      chart's networkService.names).
+                    items:
+                      description: OrgNetworkName is the DNS record of one cluster's
+                        entry of an org.
+                      properties:
+                        address:
+                          description: 'Address is what the name answers with: the
+                            entry''s address.'
+                          type: string
+                        cluster:
+                          description: |-
+                            Cluster is the workload cluster the entry is on; empty for the
+                            management cluster.
+                          type: string
+                        host:
+                          description: Host is the name, such as net.acme.apps.example.com.
+                          type: string
+                      required:
+                      - address
+                      - host
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
                   phase:
                     description: Phase is Unavailable, Provisioning or Ready.
                     type: string
@@ -1379,6 +1415,11 @@ spec:
                           description: |-
                             Cluster is the workload cluster the zone runs on, whose own edge holds
                             the org's entry for this port; empty for the management cluster.
+                          type: string
+                        hostname:
+                          description: |-
+                            Hostname is the name that answers with Address, where the install
+                            gives entries a name: it stays the same when the address changes.
                           type: string
                         message:
                           description: Message says why a port is not Serving.

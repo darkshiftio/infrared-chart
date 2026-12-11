@@ -2295,6 +2295,23 @@ refuse "a slot group with a comma in it fails, since the list is comma-joined" "
   --set 'api.slotGoogleGroups={a@example.com\,b@example.com}'
 refuse "six slot groups fail" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,b@b.io,c@b.io,d@b.io,e@b.io,f@b.io}'
 refuse "a slot group listed twice fails" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,a@b.io}'
+# The monthly agent budget a new org gets (api.defaultMonthlyBudgetUSD; infrared-docs-internal ADR 0107): no
+# rollout flag, so the default reaches the API, and the API alone; another amount is passed as written, and
+# emptied, none is rendered and the API's own 100.00 holds. The schema refuses what the API would refuse at start.
+helm template infrared "$chart" -n infrared --set-string api.defaultMonthlyBudgetUSD=250.5 >"$out/budget-set.yaml"
+helm template infrared "$chart" -n infrared --set-string api.defaultMonthlyBudgetUSD= >"$out/budget-empty.yaml"
+envs budget-set; envs budget-empty
+has defaults.env "a new org's monthly budget is 100.00 by default" 'INFRARED_DEFAULT_MONTHLY_BUDGET_USD="100.00"'
+has budget-set.env "another monthly budget reaches the API as written" 'INFRARED_DEFAULT_MONTHLY_BUDGET_USD="250.5"'
+check budget-empty.env "emptied, no monthly budget is rendered" '^INFRARED_DEFAULT_MONTHLY_BUDGET_USD=' 0
+budget_env='^            - name: INFRARED_DEFAULT_MONTHLY_BUDGET_USD$'
+if [[ "$(objn defaults Deployment infrared-api "$budget_env")" == 1 && "$(grep -cE -- "$budget_env" "$out/defaults.yaml")" == 1 ]]; then
+  ok "the monthly budget reaches the API alone"
+else bad "the monthly budget reaches another container, or not the API"; fi
+refuse "a monthly budget with three decimals fails" "at '/api/defaultMonthlyBudgetUSD'" --set-string api.defaultMonthlyBudgetUSD=100.001
+refuse "a monthly budget with a thousands separator fails" "at '/api/defaultMonthlyBudgetUSD'" --set-string 'api.defaultMonthlyBudgetUSD=1 000'
+refuse "a negative monthly budget fails" "at '/api/defaultMonthlyBudgetUSD'" --set-string api.defaultMonthlyBudgetUSD=-5
+refuse "a monthly budget given as a number fails" "at '/api/defaultMonthlyBudgetUSD'" --set api.defaultMonthlyBudgetUSD=100
 # The edge's proof (api.clientAddressProof.enabled, workspace TODO 473, F4;
 # ADR 0066 D2): off by default, nothing gets it; on, with the client address
 # header, the API and the operator get the same Secret, <fullname>-edge-proof,

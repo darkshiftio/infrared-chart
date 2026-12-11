@@ -478,6 +478,37 @@ spec:
                   frontier:
                     type: string
                 type: object
+              monthlyBudget:
+                description: |-
+                  MonthlyBudget is what the org's agent runs may spend in a calendar
+                  month (UTC), in US dollars (infrared-docs-internal ADR 0107). The
+                  operator holds every agentRole step of the org, before it starts,
+                  while the org's runs created this month have spent it, and while the
+                  org has none: every org must have one. An org admin sets usd, up to
+                  ceilingUSD; a platform admin sets both.
+                properties:
+                  ceilingUSD:
+                    description: |-
+                      CeilingUSD is the most USD may be, set by a platform admin: the orgs
+                      Darkshift pays for carry their Anthropic workspace's limit here. Empty
+                      means no ceiling.
+                    maxLength: 16
+                    pattern: ^[0-9]+(\.[0-9]{1,2})?$
+                    type: string
+                  usd:
+                    description: |-
+                      USD is what the org's agent runs may spend in a calendar month (UTC):
+                      the cost the operator records on the org's AgentWorkflowRuns
+                      (status.usage.costUSD) created since 00:00 UTC on the first of the
+                      month. Once it is spent, each agentRole step of the org waits before it
+                      starts until the budget is raised or the month turns; a step already
+                      running finishes, so the month can overrun by a step's cost. "0.00"
+                      holds every step. Empty means the org has none, which holds every step
+                      too. It may not pass CeilingUSD.
+                    maxLength: 16
+                    pattern: ^[0-9]+(\.[0-9]{1,2})?$
+                    type: string
+                type: object
               networkService:
                 description: |-
                   NetworkService is the org's network service (infrared-docs-internal ADR

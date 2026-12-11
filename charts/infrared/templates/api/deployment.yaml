@@ -190,6 +190,14 @@ spec:
               value: {{ . | quote }}
             {{- end }}
             {{- end }}
+            {{- with $c.defaultMonthlyBudgetUSD }}
+            # The monthly agent budget, in US dollars, the API gives an org it
+            # makes (api.defaultMonthlyBudgetUSD, infrared-docs-internal ADR
+            # 0107). The API refuses to start on an amount it cannot read; empty,
+            # none is rendered and the API's own 100.00 holds.
+            - name: INFRARED_DEFAULT_MONTHLY_BUDGET_USD
+              value: {{ . | quote }}
+            {{- end }}
             {{- with $c.slotGoogleGroups }}
             # The Workspace groups whose active people the extension slot passes when
             # they signed in with Google and linked no GitHub login (api.slotGoogleGroups),

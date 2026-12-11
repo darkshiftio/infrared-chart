@@ -542,6 +542,12 @@ spec:
             - name: INFRARED_SUMMARY_VIDEO_LIVE_SCENE
               value: "true"
             {{- end }}
+            {{- if .Values.summaryvideo.illustrations }}
+            # Up to two list scenes a video open on a picture, about 3.4 cents
+            # each in the cap (infrared-summary-video src/illustrate.mjs).
+            - name: INFRARED_SUMMARY_VIDEO_ILLUSTRATIONS
+              value: "true"
+            {{- end }}
             - name: INFRARED_UI_URL
               value: {{ printf "http://%s.%s.svc:%d" (include "infrared.fullname" .) .Release.Namespace (int .Values.ui.service.port) | quote }}
             {{- end }}

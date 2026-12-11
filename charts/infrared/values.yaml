@@ -1280,6 +1280,14 @@ summaryvideo:
   # D7): one card and one spoken line, about a tenth of a cent each. Off, the video
   # keeps the scene it was made with.
   liveScene: false
+  # -- Open up to two list scenes of a summary video on a picture (a Change's
+  # criteria or test output; an org summary's Product, people or health card):
+  # the script describes an invented machine for each, the light image model
+  # draws it in one house style, and the scene pushes in on it before its card
+  # (INFRARED_SUMMARY_VIDEO_ILLUSTRATIONS, operator; infrared-summary-video
+  # src/illustrate.mjs). About 3.4 cents a picture, at most about 7 cents a
+  # video, in the org's monthly cap. Off, the videos are as before.
+  illustrations: false
   # -- Where the API keeps the videos and pictures (INFRARED_MEDIA_STORE;
   # infrared-docs-internal ADR 0087 D4 and D7): volume, on its own volume below,
   # as before; both, on the volume and in the stores' bucket media, every write

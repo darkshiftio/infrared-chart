@@ -283,6 +283,12 @@ builds:
   # The cluster's nodes pull registry.address through their containerd hosts file. Empty:
   # registry.address. Needs builds.cluster.
   clusterRegistry: ""
+  # -- The install's Gitea as builds.cluster reaches it, a scheme, host and port with no path, e.g.
+  # `http://10.108.0.51:3000`, a private address of the same Gitea (INFRARED_BUILDS_GITEA, operator):
+  # the kpack Images placed there clone an org's Gitea repositories from it, and their clone
+  # credential names it. Empty: they clone from Gitea's in-cluster address, which only works when
+  # the builds cluster resolves and reaches it. Needs builds.cluster.
+  clusterGitea: ""
   # -- Where the kpack builds of every Product run (INFRARED_BUILD_PLACEMENT, operator, as JSON):
   # a node selector, tolerations and resources the operator writes into each kpack Image's
   # spec.build, the Images already in the gitops repos included, so builds keep off the nodes

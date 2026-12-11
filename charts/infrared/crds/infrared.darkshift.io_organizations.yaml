@@ -1365,6 +1365,11 @@ spec:
                         protocol:
                           description: Protocol is TCP or UDP.
                           type: string
+                        proxyProtocol:
+                          description: |-
+                            ProxyProtocol says the port sends the client's address to the app with
+                            the PROXY protocol.
+                          type: boolean
                         publicPort:
                           description: PublicPort is the port of the listener on the
                             org's entry.

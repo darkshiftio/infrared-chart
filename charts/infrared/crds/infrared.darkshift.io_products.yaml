@@ -689,6 +689,13 @@ spec:
                                 - TCP
                                 - UDP
                                 type: string
+                              proxyProtocol:
+                                description: |-
+                                  ProxyProtocol sends the client's own address to the app ahead of its
+                                  bytes, as the PROXY protocol, version 2: without it the app sees the
+                                  org's proxy as every client's address. The app must read the header,
+                                  and takes no connection without it once it does. TCP only.
+                                type: boolean
                               publicPort:
                                 description: |-
                                   PublicPort is the port clients connect to on the org's entry; 0 means
@@ -703,6 +710,10 @@ spec:
                             - name
                             - port
                             type: object
+                            x-kubernetes-validations:
+                            - message: proxyProtocol is for a TCP port
+                              rule: '!has(self.proxyProtocol) || !self.proxyProtocol
+                                || !has(self.protocol) || self.protocol == ''TCP'''
                           maxItems: 8
                           type: array
                           x-kubernetes-list-map-keys:

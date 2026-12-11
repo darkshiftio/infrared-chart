@@ -198,6 +198,12 @@ spec:
             - name: INFRARED_DEFAULT_MONTHLY_BUDGET_USD
               value: {{ . | quote }}
             {{- end }}
+            {{- if eq .Values.tenancy.controlPlane "closed" }}
+            # The management cluster closed to tenants (tenancy.controlPlane,
+            # ADR 0108): a tenant org's write may not place a zone there.
+            - name: INFRARED_TENANCY_CONTROL_PLANE
+              value: closed
+            {{- end }}
             {{- if .Values.runner.anthropicFederation.enabled }}
             # The install's Anthropic organization (runner.anthropicFederation,
             # infrared-docs-internal ADR 0106, F8 as amended): a federated org's

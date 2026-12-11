@@ -1804,6 +1804,11 @@
           "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$",
           "maxLength": 253
         },
+        "controlPlane": {
+          "type": "string",
+          "description": "Whether tenant orgs' zones may run on the management cluster (ADR 0108; INFRARED_TENANCY_CONTROL_PLANE): open, or closed, which moves them to defaultCluster.",
+          "enum": ["open", "closed"]
+        },
         "networkPolicies": {
           "type": "object",
           "additionalProperties": false,

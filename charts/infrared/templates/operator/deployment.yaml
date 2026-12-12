@@ -365,6 +365,10 @@ spec:
             - name: INFRARED_ZONE_VOLUME_BACKUPS_IMAGE
               value: {{ . | quote }}
             {{- end }}
+            {{- with .orgs }}
+            - name: INFRARED_ZONE_VOLUME_BACKUPS_ORGS
+              value: {{ . | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if eq .Values.tenancy.controlPlane "closed" }}

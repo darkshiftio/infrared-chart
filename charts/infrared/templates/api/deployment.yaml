@@ -384,7 +384,7 @@ spec:
             # copy's Job sends its parts here. No key: Google's endpoint, as
             # this pod's ServiceAccount.
             - name: INFRARED_VOLUME_COPIES
-              value: {{ dict "bucketPrefix" .bucketPrefix "endpoint" .endpoint "region" .region "location" .location | toJson | quote }}
+              value: {{ dict "bucketPrefix" .bucketPrefix "endpoint" .endpoint "region" .region "location" .location "orgs" .orgs | toJson | quote }}
             {{- with .keySecret }}
             - name: INFRARED_VOLUME_COPIES_ACCESS_KEY_ID
               valueFrom:

@@ -793,6 +793,28 @@ spec:
                             description: ZoneVolume is a persistent volume mounted
                               into the app.
                             properties:
+                              backup:
+                                description: |-
+                                  Backup asks for copies of the volume kept outside its cluster
+                                  (infrared-docs-internal ADR 0109). Absent, the volume is never copied.
+                                  It acts only on an install that turned volume copies on.
+                                properties:
+                                  keep:
+                                    description: |-
+                                      Keep is how long a copy is kept, in hours or days, e.g. 36h or 7d.
+                                      Empty means 7d.
+                                    maxLength: 8
+                                    pattern: ^[0-9]+(h|d)$
+                                    type: string
+                                  schedule:
+                                    description: |-
+                                      Schedule is when a copy is made: five cron fields, in UTC, no more
+                                      often than hourly, e.g. "0 */6 * * *". Empty makes a copy only when
+                                      one is asked for.
+                                    maxLength: 100
+                                    pattern: ^[0-9A-Za-z*/,?-]+( +[0-9A-Za-z*/,?-]+){4}$
+                                    type: string
+                                type: object
                               mountPath:
                                 description: MountPath is where the app sees it, e.g.
                                   /data.
@@ -1853,6 +1875,107 @@ spec:
                 items:
                   type: string
                 type: array
+              volumeCopies:
+                description: |-
+                  VolumeCopies are the copies of each zone volume that asks for them
+                  (spec.delivery.zones[].storage[].backup, ADR 0109): the one running,
+                  the newest complete, why the last attempt failed and when the next is
+                  due. Written by infrared-operator on an install with volume copies on.
+                items:
+                  description: VolumeCopyState is the copies of one volume of one
+                    zone.
+                  properties:
+                    failure:
+                      description: |-
+                        Failure is why the newest attempt made no copy; absent once a copy
+                        completes after it.
+                      properties:
+                        at:
+                          description: At is when it failed.
+                          format: date-time
+                          type: string
+                        copy:
+                          description: Copy is the stamp of the copy that failed;
+                            empty when none started.
+                          type: string
+                        message:
+                          description: Message says what failed, in plain words.
+                          type: string
+                      required:
+                      - at
+                      - message
+                      type: object
+                    last:
+                      description: Last is the newest copy that completed.
+                      properties:
+                        completedAt:
+                          description: CompletedAt is when its Job completed.
+                          format: date-time
+                          type: string
+                        consistency:
+                          description: |-
+                            Consistency is how the volume was read: live, not taken at one
+                            instant.
+                          type: string
+                        copy:
+                          description: Copy is the copy's stamp.
+                          type: string
+                        files:
+                          description: Files is how many files it holds.
+                          format: int64
+                          type: integer
+                        parts:
+                          description: Parts is how many parts it was sent in.
+                          format: int32
+                          type: integer
+                        plainSize:
+                          description: PlainSize is its bytes before compression.
+                          format: int64
+                          type: integer
+                        size:
+                          description: 'Size is the copy''s bytes as stored: compressed
+                            and encrypted.'
+                          format: int64
+                          type: integer
+                      required:
+                      - completedAt
+                      - copy
+                      type: object
+                    next:
+                      description: |-
+                        Next is when the schedule makes the next copy; absent without a
+                        schedule.
+                      format: date-time
+                      type: string
+                    running:
+                      description: Running is the copy being made now.
+                      properties:
+                        copy:
+                          description: Copy is the copy's stamp, UTC, as 20261211T235959Z.
+                          type: string
+                        startedAt:
+                          description: StartedAt is when its Job was made.
+                          format: date-time
+                          type: string
+                      required:
+                      - copy
+                      - startedAt
+                      type: object
+                    volume:
+                      description: Volume is the volume's name in the zone.
+                      type: string
+                    zone:
+                      description: Zone is the delivery zone's name.
+                      type: string
+                  required:
+                  - volume
+                  - zone
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - zone
+                - volume
+                x-kubernetes-list-type: map
               zoneFiles:
                 description: |-
                   ZoneFiles reports whether every delivery zone has its files in the

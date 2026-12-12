@@ -377,6 +377,27 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- with .Values.zoneVolumeBackups }}
+            {{- if .enabled }}
+            # The bucket of the copies of zones' volumes (zoneVolumeBackups, ADR
+            # 0109): only the API reaches it, and a copy's Job sends its parts
+            # here. No key: Google's endpoint, as this pod's ServiceAccount.
+            - name: INFRARED_VOLUME_COPIES
+              value: {{ dict "bucket" .bucket "endpoint" .endpoint "region" .region "prefix" .prefix "orgQuotaBytes" (mul (int64 .orgQuotaGi) 1073741824) | toJson | quote }}
+            {{- with .keySecret }}
+            - name: INFRARED_VOLUME_COPIES_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: INFRARED_VOLUME_COPIES_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: AWS_SECRET_ACCESS_KEY
+            {{- end }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.api.requestFiles }}
             # Files on a request (api.requestFiles, ADR 0103): the org's quota and
             # the days a request's files are kept once its Change ends.

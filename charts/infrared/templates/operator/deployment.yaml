@@ -346,6 +346,24 @@ spec:
             - name: INFRARED_NETWORK_SERVICE_NAMES
               value: "true"
             {{- end }}
+            {{- with .Values.zoneVolumeBackups }}
+            {{- if .enabled }}
+            {{- if or (not .bucket) (not .endpoint) }}
+            {{- fail "zoneVolumeBackups.enabled needs zoneVolumeBackups.bucket and zoneVolumeBackups.endpoint: the copies have nowhere to go" }}
+            {{- end }}
+            # Copies of a zone's volume (zoneVolumeBackups, ADR 0109).
+            - name: INFRARED_ZONE_VOLUME_BACKUPS
+              value: "true"
+            {{- with .apiURL }}
+            - name: INFRARED_ZONE_VOLUME_BACKUPS_API_URL
+              value: {{ trimSuffix "/" . | quote }}
+            {{- end }}
+            {{- with .image }}
+            - name: INFRARED_ZONE_VOLUME_BACKUPS_IMAGE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
             {{- if eq .Values.tenancy.controlPlane "closed" }}
             {{- if not .Values.tenancy.defaultCluster }}
             {{- fail "tenancy.controlPlane: closed needs tenancy.defaultCluster, the shared workload Cluster tenants' zones move to" }}

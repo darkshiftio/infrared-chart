@@ -29,6 +29,14 @@ rules:
 - apiGroups:
   - ""
   resources:
+  - events
+  verbs:
+  - create
+  - list
+  - patch
+- apiGroups:
+  - ""
+  resources:
   - nodes
   - persistentvolumeclaims
   verbs:
@@ -71,14 +79,6 @@ rules:
   - serviceaccounts/token
   verbs:
   - create
-- apiGroups:
-  - ""
-  - events.k8s.io
-  resources:
-  - events
-  verbs:
-  - create
-  - patch
 - apiGroups:
   - '*'
   resources:
@@ -206,6 +206,13 @@ rules:
   - get
   - list
   - watch
+- apiGroups:
+  - events.k8s.io
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
 - apiGroups:
   - external-secrets.io
   resources:

@@ -518,6 +518,50 @@ networkService:
   # its address alone.
   names: false
 
+# Copies of a zone's volume (infrared-docs-internal ADR 0109): a volume whose
+# Product gives it a `backup` is copied on its schedule, or when an org admin
+# asks, to a bucket outside the cluster. The copy's Job runs in the zone's
+# namespace on the zone's own cluster with no Kubernetes token and no cloud
+# credential: it encrypts the volume to the org's key and sends it to the
+# API, and only the API reaches the bucket. Off: no copy is made, and a
+# volume's `backup` waits.
+zoneVolumeBackups:
+  # -- Make copies (INFRARED_ZONE_VOLUME_BACKUPS, operator; infrared-operator
+  # api/v0.177.0), and give the API their bucket (INFRARED_VOLUME_COPIES).
+  # Needs bucket and endpoint. What people see of it is the rollout flag
+  # `volumeBackups` (api.flags).
+  enabled: false
+  # -- The bucket, private and for these copies alone: not the install's
+  # backup bucket, whose backups are encrypted to the install's own key.
+  # Turn on its versions and a lifecycle rule, so a copy that is replaced or
+  # deleted can be got back for a time.
+  bucket: ""
+  # -- The bucket's endpoint, e.g. https://storage.googleapis.com or an S3
+  # endpoint. With Google's and no keySecret the API reaches the bucket as
+  # its own ServiceAccount (workload identity), which needs to create, read,
+  # list and delete objects there.
+  endpoint: ""
+  # -- The bucket's region. Empty: us-east-1.
+  region: ""
+  # -- A prefix every key begins with. Empty: none.
+  prefix: ""
+  # -- The most one org's copies may take in all, in GiB. A copy past it is
+  # refused, and says what is used and what is allowed.
+  orgQuotaGi: 50
+  # -- A Secret in the release's namespace with the bucket's S3 key, in keys
+  # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. Empty: no key, which only
+  # Google's endpoint takes.
+  keySecret: ""
+  # -- The API's address as a pod in a zone reaches it
+  # (INFRARED_ZONE_VOLUME_BACKUPS_API_URL, operator), https. Empty: the
+  # install's public address (installation.previews.signInURL) with /api.
+  apiURL: ""
+  # -- The image a copy's Job runs (INFRARED_ZONE_VOLUME_BACKUPS_IMAGE,
+  # operator): the operator's image, where a zone's nodes can pull it with
+  # no credential. No pull Secret ever goes to a zone's namespace, where an
+  # org's own workload could mount it. Empty: the operator's own image.
+  image: ""
+
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by
 # default, so an install that sets none behaves as before.

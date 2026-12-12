@@ -1791,6 +1791,59 @@
         }
       }
     },
+    "zoneVolumeBackups": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Copies of a zone's volume (infrared-docs-internal ADR 0109), sent encrypted through the API to a bucket outside the cluster.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Make copies (INFRARED_ZONE_VOLUME_BACKUPS, operator) and give the API their bucket (INFRARED_VOLUME_COPIES). Needs bucket and endpoint."
+        },
+        "bucket": {
+          "type": "string",
+          "maxLength": 222,
+          "description": "The bucket, private and for these copies alone."
+        },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^(https?://[^/\\s]+)?$",
+          "description": "The bucket's endpoint, a scheme and a host. Google's with no keySecret is reached as the API's ServiceAccount."
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 63,
+          "description": "The bucket's region. Empty: us-east-1."
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A prefix every key begins with."
+        },
+        "orgQuotaGi": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576,
+          "description": "The most one org's copies may take in all, in GiB."
+        },
+        "keySecret": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$",
+          "maxLength": 253,
+          "description": "A Secret in the release's namespace with the bucket's S3 key (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY). Empty: no key."
+        },
+        "apiURL": {
+          "type": "string",
+          "pattern": "^(https://[^\\s]+)?$",
+          "description": "The API's address as a pod in a zone reaches it (INFRARED_ZONE_VOLUME_BACKUPS_API_URL, operator). Empty: the install's public address with /api."
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^\\S*$",
+          "description": "The image a copy's Job runs (INFRARED_ZONE_VOLUME_BACKUPS_IMAGE, operator), one a zone's nodes pull with no credential. Empty: the operator's own."
+        }
+      }
+    },
     "networkService": {
       "type": "object",
       "additionalProperties": false,

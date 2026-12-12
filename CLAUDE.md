@@ -44,6 +44,17 @@ The Helm chart for Infrared (`charts/infrared`), published to
   location reads both of the check's headers (`$ext_github`, `$ext_user`) and sends both
   (`X-Infrared-Github`, `X-Infrared-User`): an empty value sends no header and replaces
   the browser's own, and infrared-ui's `test/nginx/fixtures` are this ConfigMap's render.
+- ADR 0020 (its update of 2026-12-11), an extension's roles from Workspace groups: an
+  entry of `ui.extensions` may list `roles`, each a role word and the groups that hold it.
+  They render as the env `INFRARED_EXTENSION_ROLES` on the API alone, one JSON object of
+  extension id to role word to group addresses (`infrared.uiExtensionRoles`), only when an
+  extension lists one, and never into `/extensions.json`. An extension with roles gets a
+  location `= /_ext_auth/<id>` that rewrites to `/_ext_auth?extension=<id>`, and its
+  locations ask that one; an extension without asks `/_ext_auth`, as before. Every
+  extension location reads `$ext_roles` from the check and sends `X-Infrared-Roles`,
+  empty or not, so a browser's own never passes. The rollout flag `extensionRoles` is
+  infrared-api's, set in `api.flags` and never here. infrared-ui's `test/nginx/fixtures`
+  are this ConfigMap's render: run its `test/nginx/update-fixtures.sh` after a change here.
 - ADR 0076, item 1, and ADR 0020 (its update of 2026-11-30), an extension in the simple
   view's rail: an entry of `ui.extensions` may set `simple: true`, which
   `/extensions.json` carries only when it is true, so infrared-ui's simple rail lists the

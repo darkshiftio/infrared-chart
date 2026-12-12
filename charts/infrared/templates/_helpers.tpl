@@ -355,6 +355,42 @@ observability.metricsURL before.
 {{- end }}
 
 {{/*
+The extensions' roles (ui.extensions[].roles), as JSON: each extension that
+lists any, by its id, to its role words, each to the addresses of the Workspace
+groups whose active people hold it. "{}" when none lists a role. It is the
+API's INFRARED_EXTENSION_ROLES, and an id here is an extension whose locations
+name it to the API's check (infrared-docs-internal ADR 0020, its update of
+2026-12-11; the API's rollout flag extensionRoles). The schema keeps an
+extension to eight roles and a role to five groups; the render fails for more
+than twenty groups in all, since the directory reads each at every interval.
+It fails for a role named true or false too: that is what YAML makes of an
+unquoted on, off, yes, no, y or n, so the word the values file shows would not
+be the word the extension is sent.
+*/}}
+{{- define "infrared.uiExtensionRoles" -}}
+{{- $roles := dict }}
+{{- $groups := dict }}
+{{- range .Values.ui.extensions }}
+{{- $id := .id }}
+{{- with .roles }}
+{{- $_ := set $roles $id . }}
+{{- range $word, $addresses := . }}
+{{- if or (eq $word "true") (eq $word "false") }}
+{{- fail (printf "ui.extensions: %s has a role named %s, which is what YAML makes of an unquoted on, off, yes, no, y, n, true or false: choose another word" $id $word) }}
+{{- end }}
+{{- range $addresses }}
+{{- $_ := set $groups . true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if gt (len $groups) 20 }}
+{{- fail (printf "ui.extensions: their roles name %d Workspace groups in all: at most 20, since the directory reads each at every interval" (len $groups)) }}
+{{- end }}
+{{- toJson $roles }}
+{{- end }}
+
+{{/*
 The proxy secret the UI sends each extension as X-Infrared-Proxy-Secret, as
 JSON: "placeholders" maps an extension's id to the placeholder its locations
 carry, which the UI's start-nginx fills in, and "env" lists the UI's variables

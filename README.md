@@ -853,6 +853,8 @@ ui:
       paths: [v1, ui]         # the default
       proxySecret:
         existingSecret: infrared-ext-proxy-back-office   # key `secret`, its own
+      roles:                  # optional: the extension's roles, held by Workspace groups
+        admin: [leadership@example.com]
 ```
 
 With extensions set, the chart renders ConfigMap `<fullname>-ui-extensions`
@@ -880,6 +882,46 @@ changes. The UI's nginx then:
   `Set-Cookie` never reaches the browser;
 - answers 404 for anything else under `/ext/<id>/`, and 502 while an upstream
   is down or does not resolve.
+
+**Roles from Workspace groups** (infrared-docs-internal ADR 0020, its update of
+2026-12-11). An extension's `roles` map each role word of its own to the
+Workspace groups whose active people hold it: at most eight roles for an
+extension, five groups for a role and twenty groups in all, each address in
+lower case. A word is never `true` or `false`: YAML makes those of an unquoted
+`on`, `off`, `yes`, `no`, `y` or `n`, so the render refuses both. The words go
+to the API alone, as `INFRARED_EXTENSION_ROLES`, and never into
+`/extensions.json`. Two things follow in nginx:
+
+- The extension's locations ask the check through a location of their own,
+  `/_ext_auth/<id>`, which names the extension to the API as the query
+  parameter `extension`. Only the chart sets it: an auth subrequest carries no
+  query of the browser's. An extension with no roles asks as before.
+- Every extension location, with roles or without, sends `X-Infrared-Roles` as
+  the check answered it, beside the header that names the person. An empty
+  value sends no header and replaces the browser's own, so from this chart on
+  a browser can never set it.
+
+While the API's rollout flag `extensionRoles` is on
+(`api.flags.extensionRoles: true`; the chart has no value for it), the check
+answers a person signed in with Google with the role words whose groups they
+are in, sorted and comma-joined, such as `admin` or `admin,viewer`, and passes
+such a person who linked no GitHub login by `X-Infrared-User`, in a group
+`api.slotGoogleGroups` lists or not. The directory (`api.directory`) reads each
+group, mapped by a team or not, only while the flag is on: listing roles
+changes nothing the API does until it is, and roles count from the
+directory's next read after it goes on. A person taken out of a group loses
+its role within about the directory's interval, a suspended person holds
+none, and a read older than its max age gives nobody a role. From then a
+role's group is read like a team's: one that was read and can no longer be
+holds back every person's checked time, and with it team sync, until it is
+read again or taken out of these values, so take a group out here before
+deleting it. With the flag off the check sends no roles. What a word lets a
+person do is the extension's to decide: it takes `X-Infrared-Roles` only
+beside its proxy secret. Set `roles` only once the
+release that carries this chart is Synced: an older chart's schema refuses the
+key, and an older chart's nginx would pass a browser's own `X-Infrared-Roles`
+to the extension, so an extension reads the header only on an install at this
+chart or newer.
 
 `upstream` is a fully qualified name, because nginx's resolver ignores search
 domains. Each proxy secret's value is 32 or more of `A-Z a-z 0-9 _ -` (one
@@ -1154,7 +1196,7 @@ only after the pin to a chart with `api.flags` is Synced.
 | `<c>.serviceAccount.annotations` | `{}` | ServiceAccount annotations |
 | `<c>.service.port` | operator 8081, api/mcp 8080, ui 80 | Service port |
 | `ui.service.type` | `ClusterIP` | Type of the primary Service |
-| `ui.extensions` | `[]` | Extensions in the UI's rail, proxied at `/ext/<id>/<path>/` after sign-in: `id`, `title`, `icon`, `upstream` (FQDN:port), `paths` (default `[v1, ui]`), `entry` (default `/ext/<id>/ui/entry.js`), `proxySecret` (`existingSecret` and `key`, default `secret`: the extension's own proxy secret, which the UI sends it alone as `X-Infrared-Proxy-Secret`, `INFRARED_EXT_PROXY_SECRET_<ID>`), `badge` (optional: `path`, `field`, `label`, a count on the rail item while the rollout flag `extensionBadges` is on; and `alert`, optional: `field`, `label`, `labelOne`, a banner from the same answer while `extensionBanners` is on too), `simple` (optional boolean, default `false`: the extension is in the simple view's rail too while the rollout flag `simpleViewExtensions` is on, sent in `/extensions.json` only when `true`). See "Extensions" |
+| `ui.extensions` | `[]` | Extensions in the UI's rail, proxied at `/ext/<id>/<path>/` after sign-in: `id`, `title`, `icon`, `upstream` (FQDN:port), `paths` (default `[v1, ui]`), `entry` (default `/ext/<id>/ui/entry.js`), `proxySecret` (`existingSecret` and `key`, default `secret`: the extension's own proxy secret, which the UI sends it alone as `X-Infrared-Proxy-Secret`, `INFRARED_EXT_PROXY_SECRET_<ID>`), `badge` (optional: `path`, `field`, `label`, a count on the rail item while the rollout flag `extensionBadges` is on; and `alert`, optional: `field`, `label`, `labelOne`, a banner from the same answer while `extensionBanners` is on too), `simple` (optional boolean, default `false`: the extension is in the simple view's rail too while the rollout flag `simpleViewExtensions` is on, sent in `/extensions.json` only when `true`), `roles` (optional: the extension's role words, each to the lower-case addresses of the Workspace groups whose active people hold it; `INFRARED_EXTENSION_ROLES` on the API, and `X-Infrared-Roles` to the extension while the rollout flag `extensionRoles` is on). See "Extensions" |
 | `ui.extensionsProxySecret.existingSecret` / `.key` | `""` / `secret` | Deprecated: the Secret whose value the UI sends as `X-Infrared-Proxy-Secret` to every extension without a `proxySecret` of its own (`INFRARED_EXT_PROXY_SECRET`); required while one has none. See "Extensions" |
 | `<c>.podAnnotations`, `nodeSelector`, `tolerations`, `affinity`, `topologySpreadConstraints` | empty | Scheduling |
 | `<c>.podSecurityContext` / `<c>.containerSecurityContext` | unset | Per-component override of the shared security contexts |

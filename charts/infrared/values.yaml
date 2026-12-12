@@ -1699,7 +1699,11 @@ ui:
   # present a login to another (the incident response's Fix plan, C30). The full view's rail
   # lists every extension a person may open; the simple view's lists none, unless the API's
   # rollout flag simpleViewExtensions is on (`api.flags.simpleViewExtensions: true`) and the
-  # entry sets `simple: true`.
+  # entry sets `simple: true`. An entry's `roles` are the extension's own role words, each
+  # held by the active people of Workspace groups: while the API's rollout flag extensionRoles
+  # is on (`api.flags.extensionRoles: true`), the check tells the extension which the person
+  # holds, as X-Infrared-Roles, and a browser's own X-Infrared-Roles never reaches any
+  # extension. Set `roles` only after the release that carries this value is Synced.
   extensions: []
   # - id: back-office
   #   title: Back Office
@@ -1710,6 +1714,15 @@ ui:
   #   proxySecret:          # the extension's own proxy secret (INFRARED_EXT_PROXY_SECRET_<ID>): a Secret in
   #     existingSecret: infrared-ext-proxy-back-office   # this namespace no other extension names; without
   #     key: secret         # one, the shared extensionsProxySecret below. key is optional, default secret
+  #   roles:                # optional: the extension's roles, each a word of its own and the lower-case
+  #     admin: [leadership@example.com]   # addresses of the Workspace groups whose active people hold it; at
+  #                         # most 8 roles, 5 groups a role and 20 groups in all. The API alone gets them
+  #                         # (INFRARED_EXTENSION_ROLES); the extension gets the words a person holds,
+  #                         # sorted and comma-joined, as X-Infrared-Roles, while the rollout flag
+  #                         # extensionRoles is on, and only then does the directory (api.directory)
+  #                         # read each group; take a group out here before deleting it. A word
+  #                         # is never true or false, which is what YAML makes of an unquoted on, off,
+  #                         # yes or no: the render refuses both
   #   simple: true          # optional, default false: list it in the simple view's rail too, after Products and
   #                         # Changes and with no count, for the people who may open it, while the rollout flag
   #                         # simpleViewExtensions is on. Sent in /extensions.json only when true

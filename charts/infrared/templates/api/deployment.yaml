@@ -221,6 +221,17 @@ spec:
             - name: INFRARED_SLOT_GOOGLE_GROUPS
               value: {{ join "," . | quote }}
             {{- end }}
+            {{- $extensionRoles := include "infrared.uiExtensionRoles" $ }}
+            {{- if ne $extensionRoles "{}" }}
+            # Each extension's roles (ui.extensions[].roles): its id to its role
+            # words, each to the Workspace groups whose active people hold it. While
+            # the API's rollout flag extensionRoles is on (set in api.flags), its
+            # check answers a person signed in with Google with X-Infrared-Roles,
+            # the words they hold in the extension the UI's nginx names. The
+            # directory reads each group. Only when an extension lists a role.
+            - name: INFRARED_EXTENSION_ROLES
+              value: {{ $extensionRoles | quote }}
+            {{- end }}
             {{- if .Values.oidc.enabled }}
             # Infrared as the OpenID Connect provider of the install's own tools
             # (oidc.enabled, ADR 0053), at the Installation's sign-in URL's

@@ -550,6 +550,14 @@ zoneVolumeBackups:
   region: ""
   # -- Where a bucket is made at Google, e.g. us-central1. Needed there.
   location: ""
+  # -- Which orgs keep copies (INFRARED_ZONE_VOLUME_BACKUPS_ORGS, operator;
+  # `orgs` in INFRARED_VOLUME_COPIES, API). `allowed`, or empty: every org,
+  # and one with no spec.limits.volumeCopies keeps them with no cap. `named`:
+  # only an org whose spec.limits.volumeCopies a platform admin set, even to
+  # an empty object; every other org keeps none and is told who allows it.
+  # A hosted plane sets `named`, so an org that does not pay keeps only what
+  # the platform team allows it.
+  orgs: ""
   # -- A Secret in the release's namespace with the bucket's S3 key, in keys
   # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. Empty: no key, which only
   # Google's endpoint takes.

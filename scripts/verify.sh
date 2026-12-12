@@ -2735,7 +2735,7 @@ apienv() {
   yq -N -r "select(.kind == \"Deployment\" and .metadata.name == \"infrared-api\") | .spec.template.spec.containers[]
     | select(.name == \"api\") | .env[] | select(.name == \"$2\") | .value" "$out/$1.yaml"
 }
-want_copies='{"bucketPrefix":"copies","endpoint":"https://storage.googleapis.com","location":"us-central1","region":""}'
+want_copies='{"bucketPrefix":"copies","endpoint":"https://storage.googleapis.com","location":"us-central1","orgs":"","region":""}'
 if [[ "$(apienv volume-copies INFRARED_VOLUME_COPIES)" == "$want_copies" ]]; then ok "on: the API is handed the buckets' prefix and place as the JSON it reads"
 else bad "INFRARED_VOLUME_COPIES is '$(apienv volume-copies INFRARED_VOLUME_COPIES)'"; fi
 check volume-copies.yaml "no key with Google's endpoint: the API reaches the bucket as its ServiceAccount" 'INFRARED_VOLUME_COPIES_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)' 0
@@ -2754,6 +2754,11 @@ if [[ "$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_API_URL)" == https:/
    && "$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_IMAGE)" == registry.example.com/infrared-operator:v1 ]]; then
   ok "the API's address for a zone and the Job's image handed to the operator"
 else bad "the address is '$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_API_URL)', the image '$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_IMAGE)'"; fi
+helm template infrared "$chart" -n infrared "${vc[@]}" --set zoneVolumeBackups.orgs=named >"$out/volume-copies-named.yaml"
+if [[ "$(envv volume-copies-named INFRARED_ZONE_VOLUME_BACKUPS_ORGS)" == named && "$(apienv volume-copies-named INFRARED_VOLUME_COPIES | jq -r .orgs)" == named ]]; then
+  ok "orgs: named reaches the operator and the API alike"
+else bad "orgs: named reaches the operator as '$(envv volume-copies-named INFRARED_ZONE_VOLUME_BACKUPS_ORGS)' and the API as '$(apienv volume-copies-named INFRARED_VOLUME_COPIES)'"; fi
+check volume-copies.yaml "no orgs setting for the operator unless the install names one" 'INFRARED_ZONE_VOLUME_BACKUPS_ORGS' 0
 if helm template infrared "$chart" -n infrared --set zoneVolumeBackups.enabled=true >/dev/null 2>&1; then bad "on with no bucket prefix is accepted"
 else ok "on with no bucket prefix or endpoint is refused"; fi
 if helm template infrared "$chart" -n infrared --set zoneVolumeBackups.enabled=true --set zoneVolumeBackups.bucketPrefix=copies --set zoneVolumeBackups.endpoint=https://storage.googleapis.com >/dev/null 2>&1; then
@@ -2762,7 +2767,7 @@ else ok "Google's endpoint with no location is refused"; fi
 if helm template infrared "$chart" -n infrared "${vc[@]}" --set zoneVolumeBackups.apiURL=http://infrared-api.infrared.svc:8080 >/dev/null 2>&1; then
   ok "an http address of a Service in the cluster is accepted for the API"
 else bad "zoneVolumeBackups.apiURL=http://infrared-api.infrared.svc:8080 is refused"; fi
-for bad_set in apiURL=http://infrared.example.com/api apiURL=http://evil.svc.example.com apiURL=http://infrared-api.infrared.svc@evil.com endpoint=https://storage.googleapis.com/path bucketPrefix=Copies bucketPrefix=ab bucket=copies orgQuotaGi=5 keySecret=Not_A_Name nope=1; do
+for bad_set in apiURL=http://infrared.example.com/api apiURL=http://evil.svc.example.com apiURL=http://infrared-api.infrared.svc@evil.com endpoint=https://storage.googleapis.com/path bucketPrefix=Copies bucketPrefix=ab bucket=copies orgQuotaGi=5 keySecret=Not_A_Name orgs=some nope=1; do
   if helm template infrared "$chart" -n infrared "${vc[@]}" --set "zoneVolumeBackups.$bad_set" >/dev/null 2>&1; then bad "zoneVolumeBackups.$bad_set is accepted"
   else ok "zoneVolumeBackups.$bad_set is refused"; fi
 done

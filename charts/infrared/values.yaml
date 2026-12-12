@@ -553,8 +553,11 @@ zoneVolumeBackups:
   # Google's endpoint takes.
   keySecret: ""
   # -- The API's address as a pod in a zone reaches it
-  # (INFRARED_ZONE_VOLUME_BACKUPS_API_URL, operator), https. Empty: the
-  # install's public address (installation.previews.signInURL) with /api.
+  # (INFRARED_ZONE_VOLUME_BACKUPS_API_URL, operator): https, or http only to
+  # a Service in the cluster (http://infrared-api.infrared.svc:8080), for an
+  # install on one cluster whose pods do not trust its public certificate.
+  # Empty: the install's public address (installation.previews.signInURL)
+  # with /api.
   apiURL: ""
   # -- The image a copy's Job runs (INFRARED_ZONE_VOLUME_BACKUPS_IMAGE,
   # operator): the operator's image, where a zone's nodes can pull it with

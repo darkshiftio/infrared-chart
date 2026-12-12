@@ -2756,7 +2756,10 @@ if [[ "$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_API_URL)" == https:/
 else bad "the address is '$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_API_URL)', the image '$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_IMAGE)'"; fi
 if helm template infrared "$chart" -n infrared --set zoneVolumeBackups.enabled=true >/dev/null 2>&1; then bad "on with no bucket is accepted"
 else ok "on with no bucket or endpoint is refused"; fi
-for bad_set in apiURL=http://infrared.example.com/api endpoint=https://storage.googleapis.com/path orgQuotaGi=0 keySecret=Not_A_Name nope=1; do
+if helm template infrared "$chart" -n infrared "${vc[@]}" --set zoneVolumeBackups.apiURL=http://infrared-api.infrared.svc:8080 >/dev/null 2>&1; then
+  ok "an http address of a Service in the cluster is accepted for the API"
+else bad "zoneVolumeBackups.apiURL=http://infrared-api.infrared.svc:8080 is refused"; fi
+for bad_set in apiURL=http://infrared.example.com/api apiURL=http://evil.svc.example.com apiURL=http://infrared-api.infrared.svc@evil.com endpoint=https://storage.googleapis.com/path orgQuotaGi=0 keySecret=Not_A_Name nope=1; do
   if helm template infrared "$chart" -n infrared "${vc[@]}" --set "zoneVolumeBackups.$bad_set" >/dev/null 2>&1; then bad "zoneVolumeBackups.$bad_set is accepted"
   else ok "zoneVolumeBackups.$bad_set is refused"; fi
 done

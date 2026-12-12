@@ -1961,6 +1961,14 @@ spec:
                       - copy
                       - startedAt
                       type: object
+                    user:
+                      description: |-
+                        User is the user the volume's files belong to, learnt from a copy
+                        that could not read one; the next copies read as it. Never 0: a copy
+                        does not run as root.
+                      format: int64
+                      minimum: 1
+                      type: integer
                     volume:
                       description: Volume is the volume's name in the zone.
                       type: string

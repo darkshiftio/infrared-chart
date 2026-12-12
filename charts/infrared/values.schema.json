@@ -1834,8 +1834,8 @@
         },
         "apiURL": {
           "type": "string",
-          "pattern": "^(https://[^\\s]+)?$",
-          "description": "The API's address as a pod in a zone reaches it (INFRARED_ZONE_VOLUME_BACKUPS_API_URL, operator). Empty: the install's public address with /api."
+          "pattern": "^(https://[^\\s]+|http://[a-z0-9]([-a-z0-9.]*[a-z0-9])?\\.svc(\\.cluster\\.local)?(:[0-9]+)?(/[^\\s]*)?)?$",
+          "description": "The API's address as a pod in a zone reaches it (INFRARED_ZONE_VOLUME_BACKUPS_API_URL, operator): https, or http to a Service in the cluster (a host that ends in .svc or .svc.cluster.local). Empty: the install's public address with /api."
         },
         "image": {
           "type": "string",

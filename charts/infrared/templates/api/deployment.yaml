@@ -379,11 +379,12 @@ spec:
             {{- end }}
             {{- with .Values.zoneVolumeBackups }}
             {{- if .enabled }}
-            # The bucket of the copies of zones' volumes (zoneVolumeBackups, ADR
-            # 0109): only the API reaches it, and a copy's Job sends its parts
-            # here. No key: Google's endpoint, as this pod's ServiceAccount.
+            # The buckets of the copies of zones' volumes, one for each org
+            # (zoneVolumeBackups, ADR 0109): only the API reaches them, and a
+            # copy's Job sends its parts here. No key: Google's endpoint, as
+            # this pod's ServiceAccount.
             - name: INFRARED_VOLUME_COPIES
-              value: {{ dict "bucket" .bucket "endpoint" .endpoint "region" .region "prefix" .prefix "orgQuotaBytes" (mul (int64 .orgQuotaGi) 1073741824) | toJson | quote }}
+              value: {{ dict "bucketPrefix" .bucketPrefix "endpoint" .endpoint "region" .region "location" .location | toJson | quote }}
             {{- with .keySecret }}
             - name: INFRARED_VOLUME_COPIES_ACCESS_KEY_ID
               valueFrom:

@@ -2727,7 +2727,7 @@ else bad "the chart's name leaks into what it renders"; fi
 
 step "copies of a zone's volume (zoneVolumeBackups, ADR 0109)"
 check defaults.yaml "off by default: the operator and the API hear nothing of volume copies" 'INFRARED_ZONE_VOLUME_BACKUPS|INFRARED_VOLUME_COPIES' 0
-vc=(--set zoneVolumeBackups.enabled=true --set zoneVolumeBackups.bucket=copies --set zoneVolumeBackups.endpoint=https://storage.googleapis.com)
+vc=(--set zoneVolumeBackups.enabled=true --set zoneVolumeBackups.bucketPrefix=copies --set zoneVolumeBackups.endpoint=https://storage.googleapis.com --set zoneVolumeBackups.location=us-central1)
 helm template infrared "$chart" -n infrared "${vc[@]}" >"$out/volume-copies.yaml"
 if [[ "$(envv volume-copies INFRARED_ZONE_VOLUME_BACKUPS)" == true ]]; then ok "on: the operator makes copies (INFRARED_ZONE_VOLUME_BACKUPS)"
 else bad "INFRARED_ZONE_VOLUME_BACKUPS is '$(envv volume-copies INFRARED_ZONE_VOLUME_BACKUPS)', want true"; fi
@@ -2735,36 +2735,40 @@ apienv() {
   yq -N -r "select(.kind == \"Deployment\" and .metadata.name == \"infrared-api\") | .spec.template.spec.containers[]
     | select(.name == \"api\") | .env[] | select(.name == \"$2\") | .value" "$out/$1.yaml"
 }
-want_copies='{"bucket":"copies","endpoint":"https://storage.googleapis.com","orgQuotaBytes":53687091200,"prefix":"","region":""}'
-if [[ "$(apienv volume-copies INFRARED_VOLUME_COPIES)" == "$want_copies" ]]; then ok "on: the API is handed the bucket as the JSON it reads, 50 GiB an org"
+want_copies='{"bucketPrefix":"copies","endpoint":"https://storage.googleapis.com","location":"us-central1","region":""}'
+if [[ "$(apienv volume-copies INFRARED_VOLUME_COPIES)" == "$want_copies" ]]; then ok "on: the API is handed the buckets' prefix and place as the JSON it reads"
 else bad "INFRARED_VOLUME_COPIES is '$(apienv volume-copies INFRARED_VOLUME_COPIES)'"; fi
 check volume-copies.yaml "no key with Google's endpoint: the API reaches the bucket as its ServiceAccount" 'INFRARED_VOLUME_COPIES_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)' 0
 check volume-copies.yaml "no address and no image of its own unless the install names them" 'INFRARED_ZONE_VOLUME_BACKUPS_(API_URL|IMAGE)' 0
 helm template infrared "$chart" -n infrared "${vc[@]}" --set zoneVolumeBackups.endpoint=http://seaweedfs-s3.stores.svc:8333 \
-  --set zoneVolumeBackups.keySecret=volume-copies-s3 --set zoneVolumeBackups.orgQuotaGi=5 --set zoneVolumeBackups.prefix=copies/ \
+  --set zoneVolumeBackups.keySecret=volume-copies-s3 --set zoneVolumeBackups.region=local --set zoneVolumeBackups.location= \
   --set zoneVolumeBackups.apiURL=https://infrared.example.com/api/ --set zoneVolumeBackups.image=registry.example.com/infrared-operator:v1 >"$out/volume-copies-s3.yaml"
 got="$(yq -N -o json -I0 'select(.kind == "Deployment" and .metadata.name == "infrared-api") | .spec.template.spec.containers[]
   | select(.name == "api") | .env[] | select(.name | test("^INFRARED_VOLUME_COPIES_")) | .valueFrom.secretKeyRef' "$out/volume-copies-s3.yaml" | jq -S -s -c .)"
 if [[ "$got" == '[{"key":"AWS_ACCESS_KEY_ID","name":"volume-copies-s3"},{"key":"AWS_SECRET_ACCESS_KEY","name":"volume-copies-s3"}]' ]]; then
   ok "an S3 key comes from the named Secret, never from a value"
 else bad "the API's key for the copies' bucket is $got"; fi
-if [[ "$(apienv volume-copies-s3 INFRARED_VOLUME_COPIES | jq -c '[.orgQuotaBytes, .prefix]')" == '[5368709120,"copies/"]' ]]; then ok "the quota in bytes and the prefix reach the API"
+if [[ "$(apienv volume-copies-s3 INFRARED_VOLUME_COPIES | jq -c '[.bucketPrefix, .region, .location]')" == '["copies","local",""]' ]]; then ok "an S3 endpoint's region reaches the API, and no place is asked of it"
 else bad "INFRARED_VOLUME_COPIES is '$(apienv volume-copies-s3 INFRARED_VOLUME_COPIES)'"; fi
 if [[ "$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_API_URL)" == https://infrared.example.com/api \
    && "$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_IMAGE)" == registry.example.com/infrared-operator:v1 ]]; then
   ok "the API's address for a zone and the Job's image handed to the operator"
 else bad "the address is '$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_API_URL)', the image '$(envv volume-copies-s3 INFRARED_ZONE_VOLUME_BACKUPS_IMAGE)'"; fi
-if helm template infrared "$chart" -n infrared --set zoneVolumeBackups.enabled=true >/dev/null 2>&1; then bad "on with no bucket is accepted"
-else ok "on with no bucket or endpoint is refused"; fi
+if helm template infrared "$chart" -n infrared --set zoneVolumeBackups.enabled=true >/dev/null 2>&1; then bad "on with no bucket prefix is accepted"
+else ok "on with no bucket prefix or endpoint is refused"; fi
+if helm template infrared "$chart" -n infrared --set zoneVolumeBackups.enabled=true --set zoneVolumeBackups.bucketPrefix=copies --set zoneVolumeBackups.endpoint=https://storage.googleapis.com >/dev/null 2>&1; then
+  bad "Google's endpoint with no location is accepted"
+else ok "Google's endpoint with no location is refused"; fi
 if helm template infrared "$chart" -n infrared "${vc[@]}" --set zoneVolumeBackups.apiURL=http://infrared-api.infrared.svc:8080 >/dev/null 2>&1; then
   ok "an http address of a Service in the cluster is accepted for the API"
 else bad "zoneVolumeBackups.apiURL=http://infrared-api.infrared.svc:8080 is refused"; fi
-for bad_set in apiURL=http://infrared.example.com/api apiURL=http://evil.svc.example.com apiURL=http://infrared-api.infrared.svc@evil.com endpoint=https://storage.googleapis.com/path orgQuotaGi=0 keySecret=Not_A_Name nope=1; do
+for bad_set in apiURL=http://infrared.example.com/api apiURL=http://evil.svc.example.com apiURL=http://infrared-api.infrared.svc@evil.com endpoint=https://storage.googleapis.com/path bucketPrefix=Copies bucketPrefix=ab bucket=copies orgQuotaGi=5 keySecret=Not_A_Name nope=1; do
   if helm template infrared "$chart" -n infrared "${vc[@]}" --set "zoneVolumeBackups.$bad_set" >/dev/null 2>&1; then bad "zoneVolumeBackups.$bad_set is accepted"
   else ok "zoneVolumeBackups.$bad_set is refused"; fi
 done
-if grep -q 'volumeCopies' "$chart/crds/infrared.darkshift.io_products.yaml" && grep -q 'backup:' "$chart/crds/infrared.darkshift.io_products.yaml"; then
-  ok "the Product CRD carries a volume's backup and its copies' status"
+if grep -q 'volumeCopies' "$chart/crds/infrared.darkshift.io_products.yaml" && grep -q 'backup:' "$chart/crds/infrared.darkshift.io_products.yaml" \
+   && grep -q 'keepDays' "$chart/crds/infrared.darkshift.io_organizations.yaml"; then
+  ok "the CRDs carry a volume's backup, its copies' status and the org's limits on them"
 else bad "the Product CRD has no volume backup or volumeCopies status: run make sync-operator"; fi
 
 step "the network service (networkService.mode, ADR 0099)"

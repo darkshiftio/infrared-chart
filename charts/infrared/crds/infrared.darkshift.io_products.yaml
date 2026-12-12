@@ -1905,6 +1905,12 @@ spec:
                       - at
                       - message
                       type: object
+                    keep:
+                      description: |-
+                        Keep is how long the volume's copies are kept, as applied: the
+                        shorter of the backup's keep (seven days when it names none) and the
+                        longest the org may keep a copy, e.g. 7d or 36h.
+                      type: string
                     last:
                       description: Last is the newest copy that completed.
                       properties:

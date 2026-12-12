@@ -1798,33 +1798,27 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Make copies (INFRARED_ZONE_VOLUME_BACKUPS, operator) and give the API their bucket (INFRARED_VOLUME_COPIES). Needs bucket and endpoint."
+          "description": "Make copies (INFRARED_ZONE_VOLUME_BACKUPS, operator) and give the API their buckets (INFRARED_VOLUME_COPIES). Needs bucketPrefix and endpoint."
         },
-        "bucket": {
+        "bucketPrefix": {
           "type": "string",
-          "maxLength": 222,
-          "description": "The bucket, private and for these copies alone."
+          "pattern": "^([a-z0-9][-a-z0-9]{1,38}[a-z0-9])?$",
+          "description": "Every org's bucket is <bucketPrefix>-<20 hex characters from the org's UID>, made by the API with the org's first copy."
         },
         "endpoint": {
           "type": "string",
           "pattern": "^(https?://[^/\\s]+)?$",
-          "description": "The bucket's endpoint, a scheme and a host. Google's with no keySecret is reached as the API's ServiceAccount."
+          "description": "The buckets' endpoint, a scheme and a host. Google's with no keySecret is reached as the API's ServiceAccount."
         },
         "region": {
           "type": "string",
           "maxLength": 63,
-          "description": "The bucket's region. Empty: us-east-1."
+          "description": "The buckets' region for an S3 endpoint. Empty: us-east-1."
         },
-        "prefix": {
+        "location": {
           "type": "string",
-          "maxLength": 200,
-          "description": "A prefix every key begins with."
-        },
-        "orgQuotaGi": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1048576,
-          "description": "The most one org's copies may take in all, in GiB."
+          "pattern": "^[a-z0-9-]{0,63}$",
+          "description": "Where a bucket is made at Google, e.g. us-central1."
         },
         "keySecret": {
           "type": "string",

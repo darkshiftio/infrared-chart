@@ -397,6 +397,34 @@ spec:
                       domain. A zone public already stays public. The API refuses making
                       one public, saying what to do; a platform admin may.
                     type: boolean
+                  volumeCopies:
+                    description: |-
+                      VolumeCopies bounds the copies of the org's zones' volumes
+                      (infrared-docs-internal ADR 0109). Unset: no cap on what they take, and
+                      a copy is kept seven days at most.
+                    properties:
+                      keepDays:
+                        description: |-
+                          KeepDays is the longest a volume of the org may keep a copy, in days;
+                          0 means the default, seven. A volume's longer keep is cut to it.
+                        format: int32
+                        maximum: 3650
+                        minimum: 0
+                        type: integer
+                      maxGi:
+                        description: |-
+                          MaxGi is the most the org's copies may take in all, in GiB; 0 means no
+                          cap. A copy past it is refused, saying what is used and allowed.
+                        format: int32
+                        maximum: 1048576
+                        minimum: 0
+                        type: integer
+                      "off":
+                        description: |-
+                          Off keeps copies off for the org: none is made, and its volumes'
+                          backups wait.
+                        type: boolean
+                    type: object
                 type: object
               modelProvider:
                 description: |-

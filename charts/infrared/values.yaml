@@ -527,27 +527,29 @@ networkService:
 # volume's `backup` waits.
 zoneVolumeBackups:
   # -- Make copies (INFRARED_ZONE_VOLUME_BACKUPS, operator; infrared-operator
-  # api/v0.177.0), and give the API their bucket (INFRARED_VOLUME_COPIES).
-  # Needs bucket and endpoint. What people see of it is the rollout flag
-  # `volumeBackups` (api.flags).
+  # api/v0.177.0), and give the API their buckets (INFRARED_VOLUME_COPIES).
+  # Needs bucketPrefix and endpoint. What people see of it is the rollout
+  # flag `volumeBackups` (api.flags). What an org may keep, and for how long,
+  # is its own limit (the Organization's spec.limits.volumeCopies): unset, no
+  # cap and seven days.
   enabled: false
-  # -- The bucket, private and for these copies alone: not the install's
-  # backup bucket, whose backups are encrypted to the install's own key.
-  # Turn on its versions and a lifecycle rule, so a copy that is replaced or
-  # deleted can be got back for a time.
-  bucket: ""
-  # -- The bucket's endpoint, e.g. https://storage.googleapis.com or an S3
-  # endpoint. With Google's and no keySecret the API reaches the bucket as
-  # its own ServiceAccount (workload identity), which needs to create, read,
-  # list and delete objects there.
+  # -- Every org has a bucket of its own, made by the API with the org's
+  # first copy: <bucketPrefix>-<20 hex characters from the org's UID>, so the
+  # name says nothing of whose it is. Private, with versions on; at Google
+  # also uniform access, public access refused, a rule that removes replaced
+  # versions after 7 days, and the org's name in the bucket's labels. 3 to 40
+  # lowercase letters, digits and hyphens.
+  bucketPrefix: ""
+  # -- The buckets' endpoint, e.g. https://storage.googleapis.com or an S3
+  # endpoint. With Google's and no keySecret the API reaches them as its own
+  # ServiceAccount (workload identity), which must be able to make, read and
+  # update buckets of that prefix in the cluster's project and to create,
+  # read, list and delete their objects.
   endpoint: ""
-  # -- The bucket's region. Empty: us-east-1.
+  # -- The buckets' region for an S3 endpoint. Empty: us-east-1.
   region: ""
-  # -- A prefix every key begins with. Empty: none.
-  prefix: ""
-  # -- The most one org's copies may take in all, in GiB. A copy past it is
-  # refused, and says what is used and what is allowed.
-  orgQuotaGi: 50
+  # -- Where a bucket is made at Google, e.g. us-central1. Needed there.
+  location: ""
   # -- A Secret in the release's namespace with the bucket's S3 key, in keys
   # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. Empty: no key, which only
   # Google's endpoint takes.

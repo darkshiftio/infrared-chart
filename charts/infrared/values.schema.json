@@ -39,6 +39,24 @@
       "type": "string",
       "pattern": "^(https?://.+)?$"
     },
+    "signInGate": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The install's own tools that a router on its private network (darkshiftio/private-access, a route with signIn) puts behind Infrared's sign-in: each belongs to the platform org, whose people pass.",
+      "properties": {
+        "hosts": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 253,
+            "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
+          },
+          "description": "INFRARED_SIGN_IN_GATE_HOSTS (api, comma-joined): the tools' host names, lower case, with no scheme, port, path or wildcard, each once, at most 100. The API's preview check passes a person with a role in the platform org at each, and the API stops at start when one is Infrared's own sign-in host. Empty, as by default: none, and nothing renders."
+        }
+      }
+    },
     "signIn": {
       "type": "object",
       "additionalProperties": false,

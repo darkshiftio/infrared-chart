@@ -21,6 +21,22 @@ managementCluster:
 # (INFRARED_EXTERNAL_URL). Optional: Infrared works it out from each request.
 externalURL: ""
 
+# The install's own tools that a router on its private network puts behind
+# Infrared's sign-in: darkshiftio/private-access, whose route with signIn asks
+# the API's preview check (/v1/auth/preview/envoy) before each request. The
+# router is not part of this chart. Each listed name belongs to the platform org,
+# as the platform org's preview zones do: a person with a role there gets a pass
+# and a cookie for that name alone, and passes while they hold the role. After
+# Argo CD adopts the release, set these in the gitops repo's
+# registry/clusters/<cluster>/values/infrared.yaml, which Infrared never writes.
+signInGate:
+  # -- The tools' host names, lower case, with no scheme, port, path or wildcard,
+  # such as docs-internal.infrared-cp-google.private.darkshift.io
+  # (INFRARED_SIGN_IN_GATE_HOSTS, api, comma-joined). Never Infrared's own
+  # sign-in host, which stops the API at start. Empty, as by default: no tool
+  # is behind it, and nothing renders.
+  hosts: []
+
 # How people sign in to Infrared. Sign in with Google's OAuth client is
 # platformTokens.googleClientId and googleClientSecret; which Google Workspace
 # domains may sign in is a setting in Infrared (Settings, Sign-in). Sign in with

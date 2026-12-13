@@ -2309,6 +2309,44 @@ refuse "a slot group with a comma in it fails, since the list is comma-joined" "
   --set 'api.slotGoogleGroups={a@example.com\,b@example.com}'
 refuse "six slot groups fail" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,b@b.io,c@b.io,d@b.io,e@b.io,f@b.io}'
 refuse "a slot group listed twice fails" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,a@b.io}'
+# The router's sign-in (signInGate.hosts; darkshiftio/private-access, a route with signIn): the install's own tools'
+# names reach the API alone, comma-joined, only when listed, each a lower-case host name, once. No rollout flag: the
+# list is the switch, and empty, as by default, renders nothing.
+gate_hosts='signInGate.hosts={docs-internal.infrared-cp-google.private.darkshift.io,chatwoot.infrared-cp-google.private.darkshift.io}'
+helm template infrared "$chart" -n infrared --set "$gate_hosts" >"$out/sign-in-gate.yaml"
+helm template infrared "$chart" -n infrared --set-json 'signInGate.hosts=[]' >"$out/sign-in-gate-empty.yaml"
+if helm lint --strict "$chart" --set "$gate_hosts" >"$out/lint.log" 2>&1; then ok "lint with tools behind the router's sign-in"
+else cat "$out/lint.log"; bad "lint with tools behind the router's sign-in"; fi
+envs sign-in-gate; envs sign-in-gate-empty
+check defaults.env "no tool is behind the router's sign-in by default" '^INFRARED_SIGN_IN_GATE_HOSTS=' 0
+check sign-in-gate-empty.env "emptied, none is" '^INFRARED_SIGN_IN_GATE_HOSTS=' 0
+has sign-in-gate.env "the listed names reach the API, comma-joined, in order" \
+  'INFRARED_SIGN_IN_GATE_HOSTS="docs-internal.infrared-cp-google.private.darkshift.io,chatwoot.infrared-cp-google.private.darkshift.io"'
+gate_env='^            - name: INFRARED_SIGN_IN_GATE_HOSTS$'
+if [[ "$(objn sign-in-gate Deployment infrared-api "$gate_env")" == 1 && "$(grep -cE -- "$gate_env" "$out/sign-in-gate.yaml")" == 1 ]]; then
+  ok "the names reach the API alone"
+else bad "the router's sign-in names reach another container, or not the API"; fi
+# The generated Secrets are given fixed values, so the renders can be compared.
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" >"$out/sign-in-gate-plain.yaml"
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" --set-json 'signInGate.hosts=[]' >"$out/sign-in-gate-plain-empty.yaml"
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" --set "$gate_hosts" >"$out/sign-in-gate-fixed.yaml"
+if cmp -s "$out/sign-in-gate-plain.yaml" "$out/sign-in-gate-plain-empty.yaml"; then ok "an empty list renders what no list does"
+else bad "an empty signInGate.hosts changed the render"; fi
+gate_diff="$(diff "$out/sign-in-gate-plain.yaml" "$out/sign-in-gate-fixed.yaml" || true)"
+if [[ "$(grep -c '^<' <<<"$gate_diff" || true)" == 0 && "$(grep -E '^>' <<<"$gate_diff" | grep -vcE '^> +#' || true)" == 2 ]]; then
+  ok "listing tools adds the API's one variable, with its comment, and changes nothing else"
+else bad "listing tools behind the router's sign-in changed more than the API's environment"; fi
+refuse "a tool's name with a scheme fails" "at '/signInGate/hosts/0'" --set 'signInGate.hosts={https://docs.example.com}'
+refuse "a tool's name with a port fails" "at '/signInGate/hosts/0'" --set 'signInGate.hosts={docs.example.com:443}'
+refuse "a tool's name with a path fails" "at '/signInGate/hosts/0'" --set 'signInGate.hosts={docs.example.com/guide}'
+refuse "a wildcard fails" "at '/signInGate/hosts/0'" --set 'signInGate.hosts={*.example.com}'
+refuse "a tool's name in capitals fails" "at '/signInGate/hosts/0'" --set 'signInGate.hosts={Docs.Example.com}'
+refuse "an address, not a name, fails" "at '/signInGate/hosts/0'" --set 'signInGate.hosts={10.0.0.1}'
+refuse "one label alone fails" "at '/signInGate/hosts/0'" --set 'signInGate.hosts={docs}'
+refuse "a tool's name with a comma in it fails, since the list is comma-joined" "at '/signInGate/hosts/0'" \
+  --set 'signInGate.hosts={a.example.com\,b.example.com}'
+refuse "a tool's name listed twice fails" "at '/signInGate/hosts'" --set 'signInGate.hosts={a.example.com,a.example.com}'
+refuse "a key of signInGate the API does not read fails" "at '/signInGate'" --set signInGate.enabled=true
 # An extension's roles (ui.extensions[].roles; infrared-docs-internal ADR 0020, its update of 2026-12-11): the
 # API's rollout flag extensionRoles is infrared-api's, set in api.flags like any flag, so it needs no value here.
 # The role words and the groups that hold them reach the API alone, as one JSON object, only when an entry lists

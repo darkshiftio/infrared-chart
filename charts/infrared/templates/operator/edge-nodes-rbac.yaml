@@ -1,0 +1,75 @@
+{{- /*
+Edge nodes (edgeNodes.enabled, infrared-docs-internal ADR 0111): the operator's
+rights on EdgeNodes, in every org's namespace, and on Config Connector's
+ComputeInstances and the nodes' tailnet Secrets in edgeNodes.namespace alone,
+rendered only while it is on. The namespace is Config Connector's, made with
+its ConfigConnectorContext by its own setup: the chart never makes it. The
+operator's ClusterRole lets it get, list, watch, create, update and patch any
+resource (the bootstrap rule), and never delete: this Role is what lets it
+delete a node's ComputeInstance, there alone.
+*/}}
+{{- if .Values.edgeNodes.enabled }}
+{{- $operator := include "infrared.componentName" (dict "root" . "component" "operator") }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $operator }}-edge-nodes
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+rules:
+  - apiGroups: [infrared.darkshift.io]
+    resources: [edgenodes]
+    verbs: [get, list, watch, update, patch]
+  - apiGroups: [infrared.darkshift.io]
+    resources: [edgenodes/status]
+    verbs: [get, update, patch]
+  - apiGroups: [infrared.darkshift.io]
+    resources: [edgenodes/finalizers]
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $operator }}-edge-nodes
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $operator }}-edge-nodes
+subjects:
+  - kind: ServiceAccount
+    name: {{ $operator }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $operator }}-edge-nodes
+  namespace: {{ .Values.edgeNodes.namespace }}
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+rules:
+  - apiGroups: [compute.cnrm.cloud.google.com]
+    resources: [computeinstances]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $operator }}-edge-nodes
+  namespace: {{ .Values.edgeNodes.namespace }}
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $operator }}-edge-nodes
+subjects:
+  - kind: ServiceAccount
+    name: {{ $operator }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

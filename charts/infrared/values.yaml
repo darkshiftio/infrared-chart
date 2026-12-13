@@ -582,6 +582,59 @@ zoneVolumeBackups:
   # org's own workload could mount it. Empty: the operator's own image.
   image: ""
 
+# Edge nodes (infrared-docs-internal ADR 0111): one hardened RKE2 VM for an org,
+# which the operator builds as one Config Connector ComputeInstance in
+# Config Connector's namespace for edge nodes, from a base image it names
+# exactly. Config Connector's own identity builds the VM: the operator holds
+# no cloud credential. The MVP runs at the home, in one existing project, on
+# the home's tailnet (docs/edge-nodes/mvp.md). Off: the operator never reads
+# an EdgeNode.
+edgeNodes:
+  # -- Build edge nodes (INFRARED_EDGE_NODES, operator; an operator image with
+  # the EdgeNode reconciler, which an older one ignores): the operator watches
+  # EdgeNodes and the ComputeInstances of `namespace`, with the rights of
+  # templates/operator/edge-nodes-rbac.yaml, rendered only now. Needs Config
+  # Connector serving ComputeInstances in `namespace` (installed by hand, in
+  # namespaced mode), and project, subnetwork and serviceAccount: the render
+  # fails without them. Off: the reconciler is not registered, no right is
+  # rendered, and nothing of it runs; an EdgeNode that built a node keeps its
+  # finalizer, so destroy nodes before turning it off. Until the operator
+  # reads rollout flags (ADR 0061 decision 9). What people see of edge nodes
+  # is infrared-api's rollout flag `edgeNodes` (api.flags), which an EdgeNode
+  # a platform admin applies does not need.
+  enabled: false
+  # -- Config Connector's namespace for edge nodes
+  # (INFRARED_EDGE_NODES_NAMESPACE): the operator writes each node's
+  # ComputeInstance, edge-node-<name>, there, and reads each node's tailnet
+  # Secret, edge-node-<name>-tailnet, key authkey. Config Connector's setup
+  # makes it, with its ConfigConnectorContext and project: the chart does not.
+  namespace: edge-nodes
+  # -- The base image a node boots from when its EdgeNode names none
+  # (INFRARED_EDGE_NODES_IMAGE), by its exact name in project, never its
+  # family, e.g. edge-node-rke2-v1-37-3-rke2r1-20261214-1. Empty: each
+  # EdgeNode names its own in spec.image.
+  image: ""
+  # -- The Google Cloud project nodes are built in and their images are read
+  # from (INFRARED_EDGE_NODES_PROJECT), where Config Connector's identity for
+  # edge nodes acts, e.g. darkshift-preprod. An EdgeNode's project.id must be
+  # this one.
+  project: ""
+  # -- The subnetwork a node's interface is on, with an ephemeral address
+  # (INFRARED_EDGE_NODES_SUBNETWORK): a name, taken in project and the node's
+  # region, e.g. edge-nodes-us-central1, or
+  # projects/<project>/regions/<region>/subnetworks/<name>, whose region a
+  # node's zone must be in.
+  subnetwork: ""
+  # -- The Google service account a node runs as, which holds no role
+  # (INFRARED_EDGE_NODES_SERVICE_ACCOUNT), e.g.
+  # edge-node@darkshift-preprod.iam.gserviceaccount.com.
+  serviceAccount: ""
+  # -- The tailnet's login server, Headscale's address
+  # (INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER), http or https and a host, a
+  # trailing slash trimmed: a node is given it with its tailnet key. Empty: no
+  # node is given a key.
+  tailnetLoginServer: ""
+
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by
 # default, so an install that sets none behaves as before.

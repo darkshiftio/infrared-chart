@@ -258,6 +258,22 @@ The Helm chart for Infrared (`charts/infrared`), published to
   neither is rendered off. The chart renders nothing else for them: the
   operator makes each install run's drill Job, ConfigMap and Secrets in the
   release namespace, and its ClusterRole's rules already cover them.
+- infrared-docs-internal ADR 0111, edge nodes: env `INFRARED_EDGE_NODES`
+  (`edgeNodes.enabled`), `INFRARED_EDGE_NODES_NAMESPACE`,
+  `INFRARED_EDGE_NODES_PROJECT`, `INFRARED_EDGE_NODES_SUBNETWORK` and
+  `INFRARED_EDGE_NODES_SERVICE_ACCOUNT` on the operator, only when enabled, and
+  `INFRARED_EDGE_NODES_IMAGE` and `INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER` (a
+  trailing slash trimmed) only when set too; enabled without the project, the
+  subnetwork or the service account fails the render.
+  `templates/operator/edge-nodes-rbac.yaml`, rendered only when enabled: a
+  ClusterRole on `edgenodes`, their status and finalizers, and a Role in
+  `edgeNodes.namespace` on `computeinstances.compute.cnrm.cloud.google.com`
+  (with `delete`, which the operator's bootstrap rule never grants) and `get` on
+  Secrets, each bound to the operator's ServiceAccount. These rights are no
+  generated rule: the reconciler carries no kubebuilder marker for them. The
+  chart never makes that namespace, which Config Connector's setup owns, nor a
+  node's tailnet Secret. The CRD comes with `make sync-operator`. The rollout
+  flag `edgeNodes` is infrared-api's, set in `api.flags` and never here.
 - Every new value goes in `values.yaml`, `values.schema.json` and the README
   table. Every behaviour worth keeping gets an assertion in `scripts/verify.sh`.
 - Flags (infrared-docs-internal ADR 0058 and 0061) are declared in infrared-api,

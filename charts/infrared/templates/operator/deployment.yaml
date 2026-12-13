@@ -371,6 +371,34 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- with .Values.edgeNodes }}
+            {{- if .enabled }}
+            {{- if or (not .project) (not .subnetwork) (not .serviceAccount) }}
+            {{- fail "edgeNodes.enabled needs edgeNodes.project, edgeNodes.subnetwork and edgeNodes.serviceAccount: where nodes are built, on what network, and as whom" }}
+            {{- end }}
+            # Edge nodes (edgeNodes, ADR 0111): each EdgeNode one Config
+            # Connector ComputeInstance in edgeNodes.namespace, with the rights
+            # of edge-nodes-rbac.yaml.
+            - name: INFRARED_EDGE_NODES
+              value: "true"
+            - name: INFRARED_EDGE_NODES_NAMESPACE
+              value: {{ .namespace | quote }}
+            {{- with .image }}
+            - name: INFRARED_EDGE_NODES_IMAGE
+              value: {{ . | quote }}
+            {{- end }}
+            - name: INFRARED_EDGE_NODES_PROJECT
+              value: {{ .project | quote }}
+            - name: INFRARED_EDGE_NODES_SUBNETWORK
+              value: {{ .subnetwork | quote }}
+            - name: INFRARED_EDGE_NODES_SERVICE_ACCOUNT
+              value: {{ .serviceAccount | quote }}
+            {{- with .tailnetLoginServer }}
+            - name: INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER
+              value: {{ trimSuffix "/" . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
             {{- if eq .Values.tenancy.controlPlane "closed" }}
             {{- if not .Values.tenancy.defaultCluster }}
             {{- fail "tenancy.controlPlane: closed needs tenancy.defaultCluster, the shared workload Cluster tenants' zones move to" }}

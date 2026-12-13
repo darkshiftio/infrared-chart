@@ -44,6 +44,11 @@ The Helm chart for Infrared (`charts/infrared`), published to
   location reads both of the check's headers (`$ext_github`, `$ext_user`) and sends both
   (`X-Infrared-Github`, `X-Infrared-User`): an empty value sends no header and replaces
   the browser's own, and infrared-ui's `test/nginx/fixtures` are this ConfigMap's render.
+- The router's sign-in (the owner, 2026-12-13: Google sign-in in front of every tool on
+  the home's tailnet router): env `INFRARED_SIGN_IN_GATE_HOSTS` (`signInGate.hosts`, the
+  install's own tools' host names, comma-joined, lower case) on the API alone, rendered
+  only when listed. The router is darkshiftio/private-access, a route with `signIn`, never
+  this chart. No rollout flag: the list is the switch, empty by default.
 - ADR 0020 (its update of 2026-12-11), an extension's roles from Workspace groups: an
   entry of `ui.extensions` may list `roles`, each a role word and the groups that hold it.
   They render as the env `INFRARED_EXTENSION_ROLES` on the API alone, one JSON object of

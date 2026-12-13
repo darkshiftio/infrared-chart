@@ -156,6 +156,14 @@ spec:
             # false turns it off once Sign in with Google has worked here.
             - name: INFRARED_SIGN_IN_PASSWORD
               value: {{ ternary "true" "false" (ne .Values.signIn.password.enabled false) | quote }}
+            {{- with .Values.signInGate.hosts }}
+            # The install's own tools a router on its private network puts behind
+            # Infrared's sign-in (signInGate.hosts; darkshiftio/private-access): the
+            # preview check passes a person with a role in the platform org at each.
+            # Only when listed.
+            - name: INFRARED_SIGN_IN_GATE_HOSTS
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- with $c.clientAddressHeader }}
             # The header that carries a caller's address, which the password
             # sign-in's limits count failures by (api.clientAddressHeader).

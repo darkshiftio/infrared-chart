@@ -60,7 +60,7 @@
     "oidc": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Infrared as the OpenID Connect provider of the install's own tools, Grafana and Gitea (infrared-docs-internal ADR 0053). Off by default; each tool's client exists only while its address is set.",
+      "description": "Infrared as the OpenID Connect provider of the install's own tools, Grafana, Argo CD and Gitea (infrared-docs-internal ADR 0053). Off by default; each tool's client exists only while its address is set.",
       "properties": {
         "enabled": {
           "type": "boolean",
@@ -70,6 +70,11 @@
           "type": "string",
           "pattern": "^$|^(https://[^\\s/?#@]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]{1,5})?)(/[^\\s?#]*)?$",
           "description": "INFRARED_OIDC_GRAFANA_URL (api and operator): Grafana's address in a browser, such as https://grafana.example.com, a trailing slash trimmed; its redirect URI is <grafanaURL>/login/generic_oauth. Empty: no Grafana client."
+        },
+        "argocdURL": {
+          "type": "string",
+          "pattern": "^$|^(https://[^\\s/?#@]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]{1,5})?)(/[^\\s?#]*)?$",
+          "description": "INFRARED_OIDC_ARGOCD_URL (api and operator): Argo CD's address in a browser, such as https://argocd.example.com, a trailing slash trimmed; it is argocd-cm's url, and Argo CD's redirect URI is <argocdURL>/auth/callback. Empty: no Argo CD client."
         },
         "mcpURL": {
           "type": "string",

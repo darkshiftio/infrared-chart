@@ -39,20 +39,22 @@ signIn:
     enabled: true
 
 # Infrared as the OpenID Connect provider of this install's own tools
-# (infrared-docs-internal ADR 0053): Grafana and Gitea sign people in through
-# Infrared, which signs them in as it does itself, and their roles there come
-# from Infrared's access groups. Off by default, and each tool's client exists
-# only while its address is set. The issuer is the Installation's
+# (infrared-docs-internal ADR 0053): Grafana, Argo CD and Gitea sign people in
+# through Infrared, which signs them in as it does itself, and their roles there
+# come from Infrared's access groups. Off by default, and each tool's client
+# exists only while its address is set. The issuer is the Installation's
 # spec.previews.signInURL with /api/v1/oidc. infrared-api makes and keeps the
 # signing key and each client's secret itself (the Secrets infrared-oidc-signing,
-# infrared-oidc-gitea and monitoring/infrared-oidc-grafana); the chart never
-# renders them. After Argo CD adopts the release, set these in the gitops repo's
+# infrared-oidc-gitea, monitoring/infrared-oidc-grafana and
+# argocd/infrared-oidc-argocd); the chart never renders them. After Argo CD
+# adopts the release, set these in the gitops repo's
 # registry/clusters/<cluster>/values/infrared.yaml, which Infrared never writes.
 oidc:
   # -- Turn the provider on (INFRARED_OIDC, api and operator). With grafanaURL,
-  # the gitops template signs people in to Grafana through Infrared; with
-  # gitea.browserURL and installation.previews.signInURL, this chart signs them
-  # in to Gitea (the ConfigMap infrared-gitea-sign-in, under gitea below).
+  # the gitops template signs people in to Grafana through Infrared, and with
+  # argocdURL to Argo CD; with gitea.browserURL and
+  # installation.previews.signInURL, this chart signs them in to Gitea (the
+  # ConfigMap infrared-gitea-sign-in, under gitea below).
   enabled: false
   # -- Grafana's address in a browser, such as
   # https://grafana.infrared-cp-google.private.darkshift.io
@@ -60,6 +62,13 @@ oidc:
   # Grafana's redirect URI is <grafanaURL>/login/generic_oauth. Empty: no
   # Grafana client.
   grafanaURL: ""
+  # -- Argo CD's address in a browser, such as
+  # https://argocd.infrared-cp-google.private.darkshift.io
+  # (INFRARED_OIDC_ARGOCD_URL, api and operator; a trailing slash is trimmed).
+  # It is argocd-cm's url, and Argo CD's redirect URI is
+  # <argocdURL>/auth/callback (workspace TODO 364). Empty: no Argo CD client,
+  # and Argo CD keeps its local admin alone.
+  argocdURL: ""
   # -- The address people's MCP clients (Claude Code, ir for localred) reach the
   # code index's tools at, signed in through Infrared: the UI's address followed
   # by /mcp/code, such as https://infrared.darkshift.io/mcp/code (a trailing

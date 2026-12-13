@@ -245,6 +245,13 @@ spec:
             - name: INFRARED_OIDC_GRAFANA_URL
               value: {{ trimSuffix "/" . | quote }}
             {{- end }}
+            {{- with .Values.oidc.argocdURL }}
+            # Argo CD's address in a browser (oidc.argocdURL): set, the provider
+            # has the client argocd, whose redirect URI is <argocdURL>/auth/callback,
+            # and writes its secret to the Secret argocd/infrared-oidc-argocd.
+            - name: INFRARED_OIDC_ARGOCD_URL
+              value: {{ trimSuffix "/" . | quote }}
+            {{- end }}
             {{- with .Values.oidc.mcpURL }}
             # Where MCP clients reach the code tools, signed in through Infrared
             # (oidc.mcpURL): set, the provider has the public client mcp, whose

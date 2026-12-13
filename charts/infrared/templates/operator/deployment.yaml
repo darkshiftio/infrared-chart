@@ -590,8 +590,8 @@ spec:
             {{- end }}
             {{- if .Values.oidc.enabled }}
             # Infrared as the OpenID Connect provider of the install's own tools
-            # (oidc.enabled, ADR 0053): with Grafana's address, the gitops
-            # template signs people in to Grafana through Infrared.
+            # (oidc.enabled, ADR 0053): with Grafana's or Argo CD's address, the
+            # gitops template signs people in to that tool through Infrared.
             - name: INFRARED_OIDC
               value: "true"
             {{- end }}
@@ -599,6 +599,12 @@ spec:
             # Grafana's address in a browser (oidc.grafanaURL), the template's
             # GrafanaURL.
             - name: INFRARED_OIDC_GRAFANA_URL
+              value: {{ trimSuffix "/" . | quote }}
+            {{- end }}
+            {{- with .Values.oidc.argocdURL }}
+            # Argo CD's address in a browser (oidc.argocdURL), the template's
+            # ArgoCDURL.
+            - name: INFRARED_OIDC_ARGOCD_URL
               value: {{ trimSuffix "/" . | quote }}
             {{- end }}
             {{- if .Values.summaryvideo.enabled }}

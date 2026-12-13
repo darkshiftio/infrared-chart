@@ -775,13 +775,16 @@ they do today, Google first, and a tool's role for them comes from Infrared's
 access groups. It is off by default, and then the chart renders what it rendered
 before, but for the inert pieces of Gitea's below. The API makes and keeps the
 signing key and each client's secret itself: the Secrets `infrared-oidc-signing`
-and `infrared-oidc-gitea` in the release namespace, and `infrared-oidc-grafana`
-in `monitoring`. The chart never renders them, and they are not in the backup.
+and `infrared-oidc-gitea` in the release namespace, `infrared-oidc-grafana`
+in `monitoring`, and `infrared-oidc-argocd` in `argocd` (labelled
+`app.kubernetes.io/part-of: argocd`, so that Argo CD reads it). The chart never
+renders them, and they are not in the backup.
 
 | Value | The API | The operator |
 |---|---|---|
 | `oidc.enabled` | `INFRARED_OIDC=true` | `INFRARED_OIDC=true` |
 | `oidc.grafanaURL` | `INFRARED_OIDC_GRAFANA_URL`: the client `grafana` | `INFRARED_OIDC_GRAFANA_URL`, which the gitops template signs people in to Grafana with |
+| `oidc.argocdURL` | `INFRARED_OIDC_ARGOCD_URL`: the client `argocd` | `INFRARED_OIDC_ARGOCD_URL`, which the gitops template signs people in to Argo CD with |
 | `oidc.mcpURL` | `INFRARED_OIDC_MCP_URL`: the public client `mcp`, and the audience of its access tokens | nothing; infrared-mcp gets `INFRARED_MCP_CODE_URL` with `oidc.enabled` |
 | `gitea.browserURL` | `INFRARED_GITEA_BROWSER_URL`: the client `gitea` | nothing: Gitea's sign-in is this chart's |
 
@@ -789,6 +792,13 @@ in `monitoring`. The chart never renders them, and they are not in the backup.
 Application: with `oidc.enabled`, `oidc.grafanaURL` and the Installation's
 sign-in URL, Grafana signs people in through Infrared, and its local `admin`
 keeps its password as break glass.
+
+**Argo CD** is the gitops template's too, in its `argocd` Application: with
+`oidc.enabled`, `oidc.argocdURL` and the Installation's sign-in URL, Argo CD
+signs people in through Infrared as the client `argocd`, whose redirect URI is
+`<argocdURL>/auth/callback`; the group `platform-admin` is its admin, no one
+else holds a role, and its local `admin` stays as break glass (workspace TODO
+364).
 
 **Gitea** signs people in through Infrared when `oidc.enabled`,
 `gitea.browserURL` and `installation.previews.signInURL` are all set. Gitea
@@ -1074,8 +1084,9 @@ only after the pin to a chart with `api.flags` is Synced.
 | `api.requestFiles.keepDays` | `30` | Days a request's files are kept once its Change ends (`INFRARED_REQUEST_FILES_KEEP_DAYS`, on the API alone; ADR 0103) |
 | `api.strategy` | `{type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}` | How a new API rolls out, the Deployment's strategy. The default starts the new pod beside the old one and stops the old one once the new one is ready, so it needs a node with room for a second API. On a shape without that room, such as a hosted control plane's three `e2-highmem-2`, set `{type: Recreate}`: the old pod stops first (a short outage at each upgrade), and no `rollingUpdate` block is rendered beside it (since 0.1.0-alpha.213) |
 | `api.flags` | `{}` | Flags (infrared-docs-internal ADR 0058): install-class behaviour declared in infrared-api, with its default in code, read through `GET /v1/flags`. Each key is a flag's camelCase name with no dots, such as `signInNotice`, and each value a string, a bool or an int; the schema refuses a dotted key, a map, a list and a fraction. They render the ConfigMap `infrared-flags` in the release namespace, always (no data when none is set), each value written as a string; the API reads it by name every 15 seconds, and it is mounted nowhere, so a change rolls nothing. A key no flag declares is reported by the API, never fatal. A self-hosted install may set any flag; a flag never opens anything the licence withholds. See "Upgrading" |
-| `oidc.enabled` | `false` | Infrared as the OpenID Connect provider of the install's own tools, Grafana and Gitea (`INFRARED_OIDC`, api and operator; infrared-docs-internal ADR 0053), at the Installation's sign-in URL with `/api/v1/oidc`. With `oidc.grafanaURL` the gitops template signs people in to Grafana through it; with `gitea.browserURL` and `installation.previews.signInURL` this chart signs them in to Gitea. See "Signing in to the install's tools through Infrared" |
+| `oidc.enabled` | `false` | Infrared as the OpenID Connect provider of the install's own tools, Grafana, Argo CD and Gitea (`INFRARED_OIDC`, api and operator; infrared-docs-internal ADR 0053), at the Installation's sign-in URL with `/api/v1/oidc`. With `oidc.grafanaURL` the gitops template signs people in to Grafana through it, and with `oidc.argocdURL` to Argo CD; with `gitea.browserURL` and `installation.previews.signInURL` this chart signs them in to Gitea. See "Signing in to the install's tools through Infrared" |
 | `oidc.grafanaURL` | `""` | Grafana's address in a browser, `https://` (plain `http://` only for localhost), such as `https://grafana.example.com` (`INFRARED_OIDC_GRAFANA_URL`, api and operator, a trailing slash trimmed). Grafana's redirect URI is `<grafanaURL>/login/generic_oauth`; empty: no Grafana client |
+| `oidc.argocdURL` | `""` | Argo CD's address in a browser, `https://` (plain `http://` only for localhost), such as `https://argocd.example.com` (`INFRARED_OIDC_ARGOCD_URL`, api and operator, a trailing slash trimmed). It is `argocd-cm`'s `url`, and Argo CD's redirect URI is `<argocdURL>/auth/callback`; empty: no Argo CD client |
 | `oidc.mcpURL` | `""` | Where MCP clients on people's machines (Claude Code, `ir` for localred) reach the code index's tools, signed in through Infrared: the UI's address followed by `/mcp/code`, such as `https://infrared.example.com/mcp/code`, `https://` (plain `http://` only for localhost), a trailing slash trimmed. Set, the API has the public client `mcp` (`INFRARED_OIDC_MCP_URL`); with `oidc.enabled`, infrared-mcp serves the code tools and `knowledge_sources` there, for the platform org alone, to the provider's access tokens for this address (`INFRARED_MCP_CODE_URL`). Empty: the code tools stay inside the cluster |
 | `installation.edge` | `""` | `traefik` or `gateway`; empty means traefik. The operator writes it to the Installation's `spec.edge` while that is empty (`INFRARED_EDGE`). See "The Installation's edge and previews" |
 | `installation.previews` | `{}` | `domain` and `signInURL` (both required when set), optional `ingressHost`, `ingressIP`, `managedRoots`, `cloudflareTokenSecret` and `cloudflareTokenKey` (the managed roots' token; empty key is `api-token`), `customHostnames` and `acmeEmail` (a Gateway edge serves addresses under orgs' own domains as Cloudflare for SaaS custom hostnames, with Let's Encrypt's contact), and `domainTokenKey`: the key of `infrared-platform-tokens` with a Cloudflare token for `domain`'s zone alone, `cloudflare-domain-api-token`, and `signInPrivate` (off by default): Infrared's own name kept off a Gateway edge, served by the install's own private ingress (infrared-docs-internal ADR 0090; see "The Installation's edge and previews"). The operator writes it to the Installation's `spec.previews` while that is empty (`INFRARED_PREVIEWS`, JSON) |

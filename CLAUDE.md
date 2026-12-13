@@ -67,15 +67,17 @@ The Helm chart for Infrared (`charts/infrared`), published to
   `/var/run/infrared/mail/password` from `api.mail.passwordSecret`, rendered only
   when `addr` is set; `addr` without `from` fails the render.
 - ADR 0053, Infrared as the OpenID Connect provider of the install's tools: env
-  `INFRARED_OIDC` (`oidc.enabled`) and `INFRARED_OIDC_GRAFANA_URL`
-  (`oidc.grafanaURL`, a trailing slash trimmed) for the API and the operator,
-  each rendered only when set; the operator never gets
+  `INFRARED_OIDC` (`oidc.enabled`), `INFRARED_OIDC_GRAFANA_URL`
+  (`oidc.grafanaURL`, a trailing slash trimmed) and `INFRARED_OIDC_ARGOCD_URL`
+  (`oidc.argocdURL`, a trailing slash trimmed; workspace TODO 364) for the API
+  and the operator, each rendered only when set; the operator never gets
   `INFRARED_GITEA_BROWSER_URL`. `oidc.mcpURL` (trailing slash trimmed) is
   `INFRARED_OIDC_MCP_URL` for the API alone, rendered when set, and
   `INFRARED_MCP_CODE_URL` for infrared-mcp, rendered only with `oidc.enabled`
   too. The API writes the Secrets `infrared-oidc-signing`,
-  `infrared-oidc-gitea` (keys `key`, `secret`) and `monitoring/infrared-oidc-grafana`
-  itself; no template renders them. Gitea's sign-in is the ConfigMap
+  `infrared-oidc-gitea` (keys `key`, `secret`), `monitoring/infrared-oidc-grafana`
+  and `argocd/infrared-oidc-argocd` (key `client-secret`, labelled
+  `app.kubernetes.io/part-of: argocd`) itself; no template renders them. Gitea's sign-in is the ConfigMap
   `infrared-gitea-sign-in`, `gitea.gitea.additionalConfigFromEnvs` and the
   post-init step `configure-infrared-sign-in`, which never fails Gitea's start.
 - Workspace TODO 668, the support chat (the API's rollout flag `supportChat`):

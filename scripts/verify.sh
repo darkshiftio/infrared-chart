@@ -2491,7 +2491,7 @@ step "Infrared as the OpenID Connect provider of the install's own tools (ADR 00
 # no key, so Gitea keeps its presets and the step ends at once. Gitea's
 # ROOT_URL follows gitea.browserURL alone; empty, it is the Service address.
 oidc=(--set oidc.enabled=true --set oidc.grafanaURL=https://grafana.example.com/ --set gitea.browserURL=https://gitea.example.com
-  --set oidc.mcpURL=https://infrared.example.com/mcp/code/)
+  --set oidc.mcpURL=https://infrared.example.com/mcp/code/ --set oidc.argocdURL=https://argocd.example.com/)
 helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" "${oidc[@]}" >"$out/gitea-oidc.yaml"
 # The code tools' address without the provider: the API is told of it, infrared-mcp is not.
 helm template infrared "$chart" -n infrared "${install[@]}" --set oidc.mcpURL=https://infrared.example.com/mcp/code \
@@ -2506,18 +2506,21 @@ localred_envs='[{"name":"GITEA__SERVER__ROOT_URL","valueFrom":{"configMapKeyRef"
 helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" --set-json "gitea.gitea.additionalConfigFromEnvs=$localred_envs" \
   >"$out/gitea-localred.yaml"
 if helm lint --strict "$chart" "${install[@]}" "${gitea[@]}" "${oidc[@]}" >"$out/lint.log" 2>&1; then
-  ok "lint install with the provider, Grafana's address and Gitea's"
-else cat "$out/lint.log"; bad "lint install with the provider, Grafana's address and Gitea's"; fi
+  ok "lint install with the provider, Grafana's, Argo CD's and Gitea's addresses"
+else cat "$out/lint.log"; bad "lint install with the provider, Grafana's, Argo CD's and Gitea's addresses"; fi
 envs gitea-oidc
-check defaults.env "no provider and no Grafana address by default" '^INFRARED_OIDC' 0
+check defaults.env "no provider and no Grafana or Argo CD address by default" '^INFRARED_OIDC' 0
 check gitea.env "...nor with Gitea alone" '^INFRARED_OIDC' 0
 check identity.env "...nor with Gitea's browser address alone" '^INFRARED_OIDC' 0
 has gitea-oidc.env "the provider on, for the API and the operator" 'INFRARED_OIDC="true"' 2
 has gitea-oidc.env "Grafana's address for both, its trailing slash trimmed" 'INFRARED_OIDC_GRAFANA_URL="https://grafana.example.com"' 2
+# Argo CD's address (workspace TODO 364): the API's client argocd, and the
+# operator's ArgoCDURL, which the gitops template signs people in to Argo CD with.
+has gitea-oidc.env "Argo CD's address for both, its trailing slash trimmed" 'INFRARED_OIDC_ARGOCD_URL="https://argocd.example.com"' 2
 for d in infrared-api infrared-operator; do
-  if [[ "$(objn gitea-oidc Deployment "$d" '^            - name: INFRARED_OIDC(_GRAFANA_URL)?$')" == 2 ]]; then
-    ok "$d gets INFRARED_OIDC and INFRARED_OIDC_GRAFANA_URL"
-  else bad "$d lacks INFRARED_OIDC or INFRARED_OIDC_GRAFANA_URL"; fi
+  if [[ "$(objn gitea-oidc Deployment "$d" '^            - name: INFRARED_OIDC(_GRAFANA_URL|_ARGOCD_URL)?$')" == 3 ]]; then
+    ok "$d gets INFRARED_OIDC, INFRARED_OIDC_GRAFANA_URL and INFRARED_OIDC_ARGOCD_URL"
+  else bad "$d lacks INFRARED_OIDC, INFRARED_OIDC_GRAFANA_URL or INFRARED_OIDC_ARGOCD_URL"; fi
 done
 if [[ "$(objn gitea-oidc Deployment infrared-operator 'INFRARED_GITEA_BROWSER_URL')" == 0 ]]; then
   ok "the operator gets no Gitea browser address: Gitea's sign-in is this chart's alone"
@@ -2691,6 +2694,10 @@ else bad "sign-in step: its script no longer has the lines this test shortens"; 
 refuse "a Grafana address over plain http, other than localhost, fails" "at '/oidc/grafanaURL'" \
   --set oidc.grafanaURL=http://grafana.example.com
 refuse "a Grafana address with a user fails" "at '/oidc/grafanaURL'" --set oidc.grafanaURL=https://someone@grafana.example.com
+refuse "an Argo CD address over plain http, other than localhost, fails" "at '/oidc/argocdURL'" \
+  --set oidc.argocdURL=http://argocd.example.com
+refuse "an Argo CD address with a user fails" "at '/oidc/argocdURL'" --set oidc.argocdURL=https://someone@argocd.example.com
+refuse "an Argo CD address with a query fails" "at '/oidc/argocdURL'" --set 'oidc.argocdURL=https://argocd.example.com/?sso=1'
 refuse "a key under oidc the chart does not know fails" "at '/oidc'" --set oidc.issuer=https://infrared.example.com
 refuse "a code tools' address over plain http, other than localhost, fails" "at '/oidc/mcpURL'" \
   --set oidc.mcpURL=http://infrared.example.com/mcp/code

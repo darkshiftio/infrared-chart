@@ -1,5 +1,5 @@
 {{- /*
-Edge nodes (edgeNodes.enabled, infrared-docs-internal ADR 0111): the operator's
+Edge nodes (edgeNodes.enabled, infrared-docs-internal ADR 0112): the operator's
 rights on EdgeNodes, in every org's namespace, and on Config Connector's
 ComputeInstances and the nodes' tailnet Secrets in edgeNodes.namespace alone,
 rendered only while it is on. The namespace is Config Connector's, made with

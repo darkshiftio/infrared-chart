@@ -48,7 +48,7 @@ spec:
           EdgeNode is one edge node: one VM for an org, in its namespace
           (ir-org-<org>), which the operator builds as one Config Connector
           ComputeInstance in Config Connector's namespace for edge nodes, and deletes
-          with it (infrared-docs-internal ADR 0111). Its reconciler runs only while
+          with it (infrared-docs-internal ADR 0112). Its reconciler runs only while
           the install turns edge nodes on (the chart's edgeNodes.enabled).
         properties:
           apiVersion:

@@ -1846,7 +1846,7 @@
     "edgeNodes": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Edge nodes (infrared-docs-internal ADR 0111): one RKE2 VM for an org, which the operator builds as one Config Connector ComputeInstance in Config Connector's namespace for edge nodes.",
+      "description": "Edge nodes (infrared-docs-internal ADR 0112): one RKE2 VM for an org, which the operator builds as one Config Connector ComputeInstance in Config Connector's namespace for edge nodes.",
       "properties": {
         "enabled": {
           "type": "boolean",

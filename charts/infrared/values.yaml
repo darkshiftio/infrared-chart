@@ -582,7 +582,7 @@ zoneVolumeBackups:
   # org's own workload could mount it. Empty: the operator's own image.
   image: ""
 
-# Edge nodes (infrared-docs-internal ADR 0111): one hardened RKE2 VM for an org,
+# Edge nodes (infrared-docs-internal ADR 0112): one hardened RKE2 VM for an org,
 # which the operator builds as one Config Connector ComputeInstance in
 # Config Connector's namespace for edge nodes, from a base image it names
 # exactly. Config Connector's own identity builds the VM: the operator holds

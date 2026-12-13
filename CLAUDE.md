@@ -258,7 +258,7 @@ The Helm chart for Infrared (`charts/infrared`), published to
   neither is rendered off. The chart renders nothing else for them: the
   operator makes each install run's drill Job, ConfigMap and Secrets in the
   release namespace, and its ClusterRole's rules already cover them.
-- infrared-docs-internal ADR 0111, edge nodes: env `INFRARED_EDGE_NODES`
+- infrared-docs-internal ADR 0112, edge nodes: env `INFRARED_EDGE_NODES`
   (`edgeNodes.enabled`), `INFRARED_EDGE_NODES_NAMESPACE`,
   `INFRARED_EDGE_NODES_PROJECT`, `INFRARED_EDGE_NODES_SUBNETWORK` and
   `INFRARED_EDGE_NODES_SERVICE_ACCOUNT` on the operator, only when enabled, and

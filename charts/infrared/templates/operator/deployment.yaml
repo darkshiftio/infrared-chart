@@ -376,7 +376,7 @@ spec:
             {{- if or (not .project) (not .subnetwork) (not .serviceAccount) }}
             {{- fail "edgeNodes.enabled needs edgeNodes.project, edgeNodes.subnetwork and edgeNodes.serviceAccount: where nodes are built, on what network, and as whom" }}
             {{- end }}
-            # Edge nodes (edgeNodes, ADR 0111): each EdgeNode one Config
+            # Edge nodes (edgeNodes, ADR 0112): each EdgeNode one Config
             # Connector ComputeInstance in edgeNodes.namespace, with the rights
             # of edge-nodes-rbac.yaml.
             - name: INFRARED_EDGE_NODES

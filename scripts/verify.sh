@@ -3433,7 +3433,7 @@ if [ -s "$out/private-edge-refusals.log" ] &&
   ok "a refused Cloudflare credential is never printed"
 else bad "a refused Cloudflare credential is printed, or nothing was refused"; fi
 
-# Edge nodes (edgeNodes, infrared-docs-internal ADR 0111): off by default, no
+# Edge nodes (edgeNodes, infrared-docs-internal ADR 0112): off by default, no
 # variable and no right. On, the operator's switch, the namespace, the
 # project, the subnetwork and the service account, the image and the login
 # server only when set; a ClusterRole on EdgeNodes; and a Role in the edge

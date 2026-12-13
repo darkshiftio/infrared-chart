@@ -1843,6 +1843,47 @@
         }
       }
     },
+    "edgeNodes": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Edge nodes (infrared-docs-internal ADR 0112): one RKE2 VM for an org, which the operator builds as one Config Connector ComputeInstance in Config Connector's namespace for edge nodes.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Build edge nodes (INFRARED_EDGE_NODES, operator), with the operator's rights on EdgeNodes, and on ComputeInstances and Secrets in namespace alone. Needs project, subnetwork and serviceAccount."
+        },
+        "namespace": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "description": "Config Connector's namespace for edge nodes (INFRARED_EDGE_NODES_NAMESPACE), where the ComputeInstances and the tailnet Secrets are. Config Connector's setup makes it."
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^([a-z]([-a-z0-9]{0,61}[a-z0-9])?)?$",
+          "description": "The base image a node boots from when its EdgeNode names none (INFRARED_EDGE_NODES_IMAGE), by its exact name in project, never its family. Empty: each EdgeNode names its own."
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9])?$",
+          "description": "The Google Cloud project nodes are built in and their images are read from (INFRARED_EDGE_NODES_PROJECT)."
+        },
+        "subnetwork": {
+          "type": "string",
+          "pattern": "^([a-z]([-a-z0-9]{0,61}[a-z0-9])?|projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/regions/[a-z]+-[a-z]+[0-9]+/subnetworks/[a-z]([-a-z0-9]{0,61}[a-z0-9])?)?$",
+          "description": "The subnetwork a node's interface is on (INFRARED_EDGE_NODES_SUBNETWORK): a name, taken in project and the node's region, or projects/<project>/regions/<region>/subnetworks/<name>."
+        },
+        "serviceAccount": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\\.iam\\.gserviceaccount\\.com)?$",
+          "description": "The Google service account a node runs as, which holds no role (INFRARED_EDGE_NODES_SERVICE_ACCOUNT)."
+        },
+        "tailnetLoginServer": {
+          "type": "string",
+          "pattern": "^(https?://[^/\\s?#@]+(/[^\\s?#]*)?)?$",
+          "description": "The tailnet's login server, Headscale's address (INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER), http or https and a host. Empty: no node is given a tailnet key."
+        }
+      }
+    },
     "networkService": {
       "type": "object",
       "additionalProperties": false,

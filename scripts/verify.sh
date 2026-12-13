@@ -3433,8 +3433,75 @@ if [ -s "$out/private-edge-refusals.log" ] &&
   ok "a refused Cloudflare credential is never printed"
 else bad "a refused Cloudflare credential is printed, or nothing was refused"; fi
 
+# Edge nodes (edgeNodes, infrared-docs-internal ADR 0112): off by default, no
+# variable and no right. On, the operator's switch, the namespace, the
+# project, the subnetwork and the service account, the image and the login
+# server only when set; a ClusterRole on EdgeNodes; and a Role in the edge
+# nodes' namespace alone on ComputeInstances, with delete, and to read
+# Secrets. On without where and as whom nodes are built fails.
+step "edge nodes"
+edge_on=(--set edgeNodes.enabled=true --set edgeNodes.project=darkshift-preprod
+  --set edgeNodes.subnetwork=edge-nodes-us-central1 --set edgeNodes.serviceAccount=edge-node@darkshift-preprod.iam.gserviceaccount.com)
+helm template infrared "$chart" -n infrared "${edge_on[@]}" >"$out/edge-nodes.yaml"
+helm template infrared "$chart" -n infrared "${edge_on[@]}" --set edgeNodes.namespace=edge-factory \
+  --set edgeNodes.image=edge-node-rke2-v1-37-3-rke2r1-20261214-1 --set edgeNodes.tailnetLoginServer=https://headscale.example.com/ \
+  >"$out/edge-nodes-full.yaml"
+envs edge-nodes
+envs edge-nodes-full
+if helm lint --strict "$chart" "${edge_on[@]}" >"$out/lint.log" 2>&1; then ok "lint with edge nodes on"
+else cat "$out/lint.log"; bad "lint with edge nodes on"; fi
+check defaults.env "no edge nodes by default: no variable" '^INFRARED_EDGE_NODES' 0
+check defaults.yaml "no edge nodes by default: no right" '^  name: infrared-operator-edge-nodes$' 0
+if [[ "$(grep -E '^INFRARED_EDGE_NODES' "$out/edge-nodes.env")" == 'INFRARED_EDGE_NODES="true"
+INFRARED_EDGE_NODES_NAMESPACE="edge-nodes"
+INFRARED_EDGE_NODES_PROJECT="darkshift-preprod"
+INFRARED_EDGE_NODES_SUBNETWORK="edge-nodes-us-central1"
+INFRARED_EDGE_NODES_SERVICE_ACCOUNT="edge-node@darkshift-preprod.iam.gserviceaccount.com"' ]]; then
+  ok "edgeNodes.enabled hands on the switch, the namespace, the project, the subnetwork and the service account, and no image or login server unless set"
+else bad "edgeNodes.enabled hands on: $(grep -E '^INFRARED_EDGE_NODES' "$out/edge-nodes.env" | tr '\n' ' ')"; fi
+has edge-nodes-full.env "edgeNodes.namespace is handed on" 'INFRARED_EDGE_NODES_NAMESPACE="edge-factory"'
+has edge-nodes-full.env "edgeNodes.image is handed on" 'INFRARED_EDGE_NODES_IMAGE="edge-node-rke2-v1-37-3-rke2r1-20261214-1"'
+has edge-nodes-full.env "edgeNodes.tailnetLoginServer is handed on, its trailing slash trimmed" \
+  'INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER="https://headscale.example.com"'
+check edge-nodes.yaml "edgeNodes.enabled: on the operator alone" '^ +- name: INFRARED_EDGE_NODES$' 1
+edge_rules() { # edge_rules <render> <kind>: the rules of infrared-operator-edge-nodes of that kind, one per line
+  yq -N -r "select(.kind == \"$2\" and .metadata.name == \"infrared-operator-edge-nodes\") | .rules[] |
+    (.apiGroups[0] + \"/\" + .resources[0] + \": \" + (.verbs | join(\",\")))" "$out/$1.yaml"; }
+if [[ "$(edge_rules edge-nodes ClusterRole)" == "infrared.darkshift.io/edgenodes: get,list,watch,update,patch
+infrared.darkshift.io/edgenodes/status: get,update,patch
+infrared.darkshift.io/edgenodes/finalizers: update" ]]; then ok "edge nodes: the operator's rights on EdgeNodes, across the cluster"
+else bad "edge nodes: the ClusterRole's rules are $(edge_rules edge-nodes ClusterRole | tr '\n' ' ')"; fi
+if [[ "$(edge_rules edge-nodes Role)" == "compute.cnrm.cloud.google.com/computeinstances: get,list,watch,create,update,patch,delete
+/secrets: get" ]]; then ok "edge nodes: ComputeInstances, with delete, and Secrets to read, in the edge nodes' namespace"
+else bad "edge nodes: the Role's rules are $(edge_rules edge-nodes Role | tr '\n' ' ')"; fi
+for pair in edge-nodes:edge-nodes edge-nodes-full:edge-factory; do
+  render="${pair%%:*}" ns="${pair##*:}"
+  got="$(yq -N -r 'select((.kind == "Role" or .kind == "RoleBinding") and .metadata.name == "infrared-operator-edge-nodes") | .metadata.namespace' \
+    "$out/$render.yaml" | sort -u)"
+  if [[ "$got" == "$ns" ]]; then ok "$render: the Role and its binding are in $ns alone"
+  else bad "$render: the Role and its binding are in '$got', not $ns"; fi
+done
+edge_subjects="$(yq -N -r 'select((.kind == "ClusterRoleBinding" or .kind == "RoleBinding") and .metadata.name == "infrared-operator-edge-nodes") |
+  .subjects[0] | .kind + " " + .namespace + "/" + .name' "$out/edge-nodes.yaml" | sort -u)"
+if [[ "$edge_subjects" == "ServiceAccount infrared/infrared-operator" ]]; then ok "edge nodes: both bindings bind the operator's ServiceAccount"
+else bad "edge nodes: the bindings bind '$edge_subjects'"; fi
+check edge-nodes.yaml "edge nodes: the chart makes no namespace for them, which Config Connector's setup owns" '^kind: Namespace$' \
+  "$(grep -cE '^kind: Namespace$' "$out/defaults.yaml" || true)"
+if [[ "$(crd_at edgenodes '.properties.spec.properties.zone.pattern')" == '"^[a-z]+-[a-z]+[0-9]+-[a-z]$"' ]]; then
+  ok "the EdgeNode CRD, from the operator that reads it"
+else bad "the EdgeNode CRD lacks spec.zone (run hack/sync-operator.sh)"; fi
+refuse "edgeNodes.enabled without the project, the subnetwork and the service account fails" \
+  "edgeNodes.enabled needs edgeNodes.project, edgeNodes.subnetwork and edgeNodes.serviceAccount" --set edgeNodes.enabled=true
+refuse "edgeNodes.enabled without the service account fails" "edgeNodes.enabled needs" "${edge_on[@]}" --set edgeNodes.serviceAccount=
+refuse "an edge nodes' namespace that is no DNS label fails" "at '/edgeNodes/namespace'" --set edgeNodes.namespace=Edge_Nodes
+refuse "an image by its path, not its exact name, fails" "at '/edgeNodes/image'" \
+  --set edgeNodes.image=projects/darkshift-preprod/global/images/family/edge-node-rke2
+refuse "a service account that is not Google's fails" "at '/edgeNodes/serviceAccount'" --set edgeNodes.serviceAccount=someone@example.com
+refuse "a login server with no scheme fails" "at '/edgeNodes/tailnetLoginServer'" --set edgeNodes.tailnetLoginServer=headscale.example.com
+refuse "a key of edgeNodes the operator does not read fails" "at '/edgeNodes'" --set edgeNodes.region=us-central1
+
 step "kubeconform"
-for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups; do
+for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

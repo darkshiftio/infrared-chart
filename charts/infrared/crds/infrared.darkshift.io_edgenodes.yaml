@@ -1,0 +1,328 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: edgenodes.infrared.darkshift.io
+spec:
+  group: infrared.darkshift.io
+  names:
+    kind: EdgeNode
+    listKind: EdgeNodeList
+    plural: edgenodes
+    singular: edgenode
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.zone
+      name: Zone
+      type: string
+    - jsonPath: .spec.size
+      name: Size
+      type: string
+    - jsonPath: .spec.action
+      name: Action
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.conditions[?(@.type=='Ready')].status
+      name: Ready
+      type: string
+    - jsonPath: .status.monthlyCost
+      name: Monthly
+      priority: 1
+      type: string
+    - jsonPath: .status.instance.image
+      name: Image
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          EdgeNode is one edge node: one VM for an org, in its namespace
+          (ir-org-<org>), which the operator builds as one Config Connector
+          ComputeInstance in Config Connector's namespace for edge nodes, and deletes
+          with it (infrared-docs-internal ADR 0112). Its reconciler runs only while
+          the install turns edge nodes on (the chart's edgeNodes.enabled).
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              EdgeNodeSpec asks for one edge node: where it runs, its size, its project,
+              how it is reached, and whether to plan it, build it or take it down.
+            properties:
+              action:
+                default: plan
+                description: |-
+                  Action works as a Cluster's provision.action does: plan (the default)
+                  shows the objects apply would write and what they cost, and spends
+                  nothing; apply builds the node, which spends from the moment its VM
+                  exists; destroy deletes it, its VM and its boot disk. Deleting the
+                  EdgeNode destroys the node too.
+                enum:
+                - plan
+                - apply
+                - destroy
+                type: string
+              exposure:
+                default: tailnet
+                description: |-
+                  Exposure is how the node and its sites are reached: tailnet, on the
+                  install's tailnet alone, the only one so far.
+                enum:
+                - tailnet
+                type: string
+              image:
+                description: |-
+                  Image is the base image the node boots from, by its exact name in the
+                  project, never by its family, such as
+                  edge-node-rke2-v1-37-3-rke2r1-20261214-1. Empty: the install's (the
+                  chart's edgeNodes.image). A node takes a new image only by being
+                  replaced: destroy, then apply.
+                pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
+                type: string
+              project:
+                description: Project is the Google Cloud project the VM is built in.
+                properties:
+                  id:
+                    description: ID is the project's ID, such as darkshift-preprod.
+                    pattern: ^[a-z][a-z0-9-]{4,28}[a-z0-9]$
+                    type: string
+                  mode:
+                    description: |-
+                      Mode is existing: a project that is already there, named by id, in
+                      which the install's Config Connector may build. A project the platform
+                      makes for the node, create, comes later (docs/edge-nodes/kind.md).
+                    enum:
+                    - existing
+                    type: string
+                required:
+                - mode
+                type: object
+                x-kubernetes-validations:
+                - message: project.id names the existing project
+                  rule: self.mode != 'existing' || has(self.id)
+              provider:
+                default: gcp
+                description: |-
+                  Provider is the cloud the node runs in: gcp, the only one so far.
+                  Nothing else in the spec names a Google service.
+                enum:
+                - gcp
+                type: string
+              size:
+                default: small
+                description: |-
+                  Size is small (the default, e2-medium with a 30 GB disk, $31.11 a
+                  month), medium (e2-standard-2, 50 GB, $57.57) or large (e2-standard-4,
+                  100 GB, $111.49), each a balanced disk and an address, before traffic.
+                enum:
+                - small
+                - medium
+                - large
+                type: string
+              zone:
+                description: |-
+                  Zone is the Compute Engine zone the VM runs in, such as us-central1-a.
+                  It is in the region of the install's subnetwork for edge nodes.
+                maxLength: 63
+                pattern: ^[a-z]+-[a-z]+[0-9]+-[a-z]$
+                type: string
+            required:
+            - project
+            - zone
+            type: object
+          status:
+            description: EdgeNodeStatus is what the operator last found and did.
+            properties:
+              conditions:
+                description: |-
+                  Conditions: Ready mirrors the ComputeInstance's own Ready, which Config
+                  Connector writes, and says why there is none; UpToDate says whether
+                  the ComputeInstance is as asked, or what waits for a new VM.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              image:
+                description: |-
+                  Image is the image the node boots from as the EdgeNode and the
+                  install's settings name it: projects/<project>/global/images/<name>.
+                  The image of a node already built is status.instance.image.
+                type: string
+              instance:
+                description: Instance is the ComputeInstance written for the node,
+                  while it exists.
+                properties:
+                  image:
+                    description: Image is the image the VM boots from, as written.
+                    type: string
+                  name:
+                    description: |-
+                      Name is the ComputeInstance's, which is also the VM's and its boot
+                      disk's in Compute Engine: edge-node-<the EdgeNode's name>.
+                    type: string
+                  namespace:
+                    description: Namespace is Config Connector's namespace for edge
+                      nodes.
+                    type: string
+                  zone:
+                    description: Zone is the zone the VM is in.
+                    type: string
+                required:
+                - name
+                - namespace
+                type: object
+              machineType:
+                description: |-
+                  MachineType is the machine type the node's size makes it, such as
+                  e2-medium.
+                type: string
+              monthlyCost:
+                description: |-
+                  MonthlyCost is what the node costs a month while it exists, in US
+                  dollars, by its size: the VM, its disk and its address, before traffic
+                  (infrared-docs-internal docs/edge-nodes/cost.md), such as 31.11.
+                type: string
+              observedGeneration:
+                description: ObservedGeneration is the spec generation the status
+                  was written for.
+                format: int64
+                type: integer
+              phase:
+                description: Phase is Planned, Building, Ready, Degraded, Deleting
+                  or Destroyed.
+                enum:
+                - Planned
+                - Building
+                - Ready
+                - Degraded
+                - Deleting
+                - Destroyed
+                type: string
+              plan:
+                description: Plan is what apply would write, while action is plan.
+                properties:
+                  objects:
+                    description: |-
+                      Objects are the objects apply would write, in order. Config Connector
+                      has no preview, so a plan is the objects and their cost, not a reading
+                      of the cloud.
+                    items:
+                      description: EdgeNodePlannedObject is one object apply would
+                        write.
+                      properties:
+                        apiVersion:
+                          type: string
+                        kind:
+                          type: string
+                        manifest:
+                          description: |-
+                            Manifest is the object as apply would write it, in YAML. A tailnet
+                            key is never shown: its value names the Secret it would come from.
+                          type: string
+                        name:
+                          type: string
+                        namespace:
+                          type: string
+                      required:
+                      - apiVersion
+                      - kind
+                      - name
+                      - namespace
+                      type: object
+                    type: array
+                type: object
+              project:
+                description: Project is the Google Cloud project the node is built
+                  in, or would be.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: an EdgeNode's name is a lower-case letter, then lower-case letters,
+            digits and hyphens, at most 53 characters, so edge-node-<name> is a Compute
+            Engine name
+          rule: size(self.metadata.name) <= 53 && self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$')
+    served: true
+    storage: true
+    subresources:
+      status: {}

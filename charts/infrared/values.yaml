@@ -224,8 +224,10 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.55: Argo CD's bundled Dex
-  # runs no pod (workspace TODO 263); v0.1.54 before it: Argo CD signs in through
+  # to install from a branch of the template. Here v0.1.56: Argo CD's bundled Dex
+  # is not built at all (workspace TODO 263; an install that ran it deletes its six
+  # objects once, as components/argocd/argocd-dex-server.yaml says); v0.1.55 before
+  # it: Dex at zero replicas; v0.1.54 before that: Argo CD signs in through
   # Infrared with oidc.enabled, oidc.argocdURL and the sign-in URL's host (#105;
   # workspace TODO 364); v0.1.53 before it: the infrared AppProject
   # admits edge-nodes, edgeNodes.namespace (#104; infrared-docs-internal ADR 0112);
@@ -294,7 +296,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.55
+  templateVersion: v0.1.56
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the

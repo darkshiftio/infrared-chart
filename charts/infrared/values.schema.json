@@ -2630,6 +2630,11 @@
                 }
               }
             },
+            "enrollFrom": {
+              "type": "string",
+              "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$",
+              "description": "INFRARED_BILLING_ENROLL_FROM (api): when the plan began on this install, RFC 3339. Required when enabled: a self-service org made before it is never put on the plan by itself."
+            },
             "trial": {
               "type": "string",
               "pattern": "^([0-9]+h)?([0-9]+m)?$",

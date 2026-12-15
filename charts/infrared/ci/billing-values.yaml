@@ -3,6 +3,7 @@
 billing:
   stripe:
     enabled: true
+    enrollFrom: "2027-01-15T00:00:00Z"
     exemptOrgs:
       - darkshift
       - save-the-world-org

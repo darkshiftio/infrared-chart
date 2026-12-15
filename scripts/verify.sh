@@ -899,6 +899,10 @@ check billing.yaml "the Secret infrared-billing-stripe is mounted" 'secretName: 
 if helm template infrared "$chart" -n infrared -f "$chart/ci/billing-values.yaml" --set billing.stripe.prices.seat= >"$out/billing-noseat.log" 2>&1; then
   bad "billing.stripe.enabled with no seat price renders"
 else ok "billing.stripe.enabled with no seat price fails the render"; fi
+if helm template infrared "$chart" -n infrared -f "$chart/ci/billing-values.yaml" --set billing.stripe.enrollFrom= >"$out/billing-nofrom.log" 2>&1; then
+  bad "billing.stripe.enabled with no enrollFrom renders"
+else ok "billing.stripe.enabled with no enrollFrom fails the render: orgs an install already has are never put on the plan by accident"; fi
+check billing.yaml "billing.stripe.enrollFrom reaches the API" 'value: "2027-01-15T00:00:00Z"' 1
 # Mounted nowhere and no checksum on the API's Deployment: setting a flag leaves
 # that Deployment as it was, so a changed flag rolls nothing.
 check flags.yaml "infrared-flags is named by its ConfigMap alone: no pod mounts it" 'infrared-flags' 1

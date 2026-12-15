@@ -229,6 +229,8 @@ spec:
             - name: INFRARED_BILLING_PRICE_DOMAIN
               value: {{ . | quote }}
             {{- end }}
+            - name: INFRARED_BILLING_ENROLL_FROM
+              value: {{ required "billing.stripe.enrollFrom is required when billing.stripe.enabled is true: when the plan began on this install (RFC 3339, such as 2027-01-15T00:00:00Z); orgs made before it are never put on the plan by themselves" .enrollFrom | quote }}
             - name: INFRARED_BILLING_TRIAL
               value: {{ .trial | quote }}
             - name: INFRARED_BILLING_FREE_SEATS

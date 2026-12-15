@@ -2584,6 +2584,83 @@
         }
       }
     },
+    "billing": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Billing through a payment provider (infrared-docs-internal ADR 0118), for an install that sells seats. Off by default: nothing is rendered or mounted. On, the API still charges nobody until its rollout flag billing is set in api.flags.",
+      "properties": {
+        "stripe": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Stripe: the keys' Secret and what the install sells.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Mount the provider's keys and tell the API what the install sells."
+            },
+            "secretName": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$",
+              "description": "An existing Secret in the release namespace with the keys api-key and webhook-secret. Required when enabled."
+            },
+            "prices": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The lookup keys of the provider's prices. No amount is a value of this chart.",
+              "properties": {
+                "seat": {
+                  "type": "string",
+                  "pattern": "^$|^[A-Za-z0-9._-]{1,200}$",
+                  "description": "INFRARED_BILLING_PRICE_SEAT (api): a seat, monthly. Required when enabled."
+                },
+                "modelUsage": {
+                  "type": "string",
+                  "pattern": "^$|^[A-Za-z0-9._-]{1,200}$",
+                  "description": "INFRARED_BILLING_PRICE_MODEL_USAGE (api): model usage past the included runs, a metered price. Empty meters nothing."
+                },
+                "product": {
+                  "type": "string",
+                  "pattern": "^$|^[A-Za-z0-9._-]{1,200}$",
+                  "description": "INFRARED_BILLING_PRICE_PRODUCT (api): one more Product. Empty sells none."
+                },
+                "customDomain": {
+                  "type": "string",
+                  "pattern": "^$|^[A-Za-z0-9._-]{1,200}$",
+                  "description": "INFRARED_BILLING_PRICE_DOMAIN (api): one custom domain. Empty sells none."
+                }
+              }
+            },
+            "trialDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "description": "INFRARED_BILLING_TRIAL_DAYS (api): days of trial a new org gets with no card."
+            },
+            "freeSeats": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "INFRARED_BILLING_FREE_SEATS (api): seats past the first that cost nothing."
+            },
+            "seatCap": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "INFRARED_BILLING_SEAT_CAP (api): the most people an org on the plan may have."
+            },
+            "exemptOrgs": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([-a-z0-9]{0,54}[a-z0-9])?$"
+              },
+              "description": "INFRARED_BILLING_EXEMPT_ORGS (api): orgs never put on the plan, by name."
+            }
+          }
+        }
+      }
+    },
     "supportChat": {
       "type": "object",
       "additionalProperties": false,

@@ -22,6 +22,14 @@ The Helm chart for Infrared (`charts/infrared`), published to
   `data: {}` when none is set; the API only reads it, by name, every 15
   seconds, so it is mounted nowhere and no Deployment carries its checksum. The UI Service is `{{ include "infrared.fullname" . }}`
   (`svc/infrared`), port 80 -> 8080.
+- Billing (infrared-docs-internal ADR 0118): `billing.stripe.enabled` mounts the
+  Secret `infrared-billing-stripe` (keys `api-key`, `webhook-secret`; made by a
+  person or an ExternalSecret, never by a template) into the API, required, and
+  renders `INFRARED_BILLING_*`: the two key files, the prices' lookup keys
+  (`billing.stripe.prices.*`; the seat's is required and the render fails
+  without it) and the plan's shape. No amount of money is ever a value here:
+  the provider holds the prices. The API's rollout flag `billing` is set in
+  `api.flags`, never here. Off, as by default, nothing is rendered.
 - ADR 0042, the API's side: env `INFRARED_DIRECTORY_SERVICE_ACCOUNT`,
   `INFRARED_DIRECTORY_API`, `INFRARED_DIRECTORY_INTERVAL`,
   `INFRARED_DIRECTORY_MAX_AGE` (`api.directory.*`), `INFRARED_CLIENT_ADDRESS_HEADER`

@@ -51,6 +51,13 @@ the kubelet does not update. */}}
 {{- $volumes = append $volumes (dict "name" "support-chat" "secret" (dict "secretName" . "items" (list (dict "key" $.Values.supportChat.hmacKeySecret.key "path" "hmac-key")) "optional" true)) }}
 {{- $mounts = append $mounts (dict "name" "support-chat" "mountPath" "/var/run/infrared/support-chat" "readOnly" true) }}
 {{- end }}
+{{- if .Values.billing.stripe.enabled }}
+{{- /* The install's payment provider's keys (billing.stripe, infrared-docs-internal
+ADR 0118): the Secret is required, so an install told to sell does not start as
+one that does not. Read once at start: a rotated key needs a restart. */}}
+{{- $volumes = append $volumes (dict "name" "billing-stripe" "secret" (dict "secretName" .Values.billing.stripe.secretName)) }}
+{{- $mounts = append $mounts (dict "name" "billing-stripe" "mountPath" "/var/run/infrared/billing-stripe" "readOnly" true) }}
+{{- end }}
 {{- with .Values.api.mail.passwordSecret.name }}
 {{- /* The mail sender's password (api.mail.passwordSecret), read once at start. */}}
 {{- $volumes = append $volumes (dict "name" "mail" "secret" (dict "secretName" . "items" (list (dict "key" $.Values.api.mail.passwordSecret.key "path" "password")))) }}
@@ -196,6 +203,42 @@ spec:
             {{- with .maxAge }}
             - name: INFRARED_DIRECTORY_MAX_AGE
               value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.billing.stripe }}
+            {{- if .enabled }}
+            # The install's payment provider and what it sells (billing.stripe,
+            # infrared-docs-internal ADR 0118). Nothing is charged while the
+            # API's rollout flag billing is off. The lookup keys name prices
+            # the provider holds: no price is a value of this chart.
+            - name: INFRARED_BILLING_STRIPE_KEY_FILE
+              value: "/var/run/infrared/billing-stripe/api-key"
+            - name: INFRARED_BILLING_STRIPE_WEBHOOK_SECRET_FILE
+              value: "/var/run/infrared/billing-stripe/webhook-secret"
+            - name: INFRARED_BILLING_PRICE_SEAT
+              value: {{ required "billing.stripe.prices.seat is required when billing.stripe.enabled is true: the lookup key of the seat's price" .prices.seat | quote }}
+            {{- with .prices.modelUsage }}
+            - name: INFRARED_BILLING_PRICE_MODEL_USAGE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .prices.product }}
+            - name: INFRARED_BILLING_PRICE_PRODUCT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .prices.customDomain }}
+            - name: INFRARED_BILLING_PRICE_DOMAIN
+              value: {{ . | quote }}
+            {{- end }}
+            - name: INFRARED_BILLING_TRIAL_DAYS
+              value: {{ .trialDays | quote }}
+            - name: INFRARED_BILLING_FREE_SEATS
+              value: {{ .freeSeats | quote }}
+            - name: INFRARED_BILLING_SEAT_CAP
+              value: {{ .seatCap | quote }}
+            {{- with .exemptOrgs }}
+            - name: INFRARED_BILLING_EXEMPT_ORGS
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- with $c.defaultMonthlyBudgetUSD }}

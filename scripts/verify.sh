@@ -58,7 +58,7 @@ install_gcs=(-f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/install-values.yaml"
   --set backup.postgres.archive=false)
 
 step "helm lint"
-for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml; do
+for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml ci/billing-values.yaml; do
   if helm lint --strict "$chart" ${v:+-f "$chart/$v"} >"$out/lint.log" 2>&1; then
     ok "lint ${v:-defaults}"
   else
@@ -94,6 +94,8 @@ helm template infrared "$chart" -n infrared --set mcp.existingSecret=ci-mcp-toke
 helm template infrared "$chart" -n infrared -f "$chart/ci/mcp-shared-public-values.yaml" >"$out/mcp-shared-public.yaml"
 # The API restarting in place, for a shape with no room for a second API pod.
 helm template infrared "$chart" -n infrared --set api.strategy.type=Recreate >"$out/api-recreate.yaml"
+# Billing through Stripe (infrared-docs-internal ADR 0118).
+helm template infrared "$chart" -n infrared -f "$chart/ci/billing-values.yaml" >"$out/billing.yaml"
 # Flags (ADR 0058) as a plane's values file sets them, and its int again from
 # --set, which Helm reads as an int64 where a values file gives a float64.
 helm template infrared "$chart" -n infrared -f "$chart/ci/flags-values.yaml" >"$out/flags.yaml"
@@ -887,6 +889,16 @@ else bad "infrared-flags' int is not \"1000000\" or its bool not \"true\": $(obj
 if [[ -n "$(obj flags-set ConfigMap infrared-flags)" && "$(obj flags-set ConfigMap infrared-flags)" == "$(obj flags ConfigMap infrared-flags)" ]]; then
   ok "the same int from --set, an int64, renders the same infrared-flags"
 else bad "the int from --set renders infrared-flags otherwise than from a values file"; fi
+# Billing (ADR 0118): nothing by default; on, the keys' Secret is mounted,
+# required, and the API is told the prices' lookup keys, never an amount.
+check defaults.yaml "no billing by default: no INFRARED_BILLING_* and no billing-stripe volume" 'INFRARED_BILLING_|billing-stripe' 0
+check billing.yaml "billing.stripe: the key file, the webhook secret file and the seat price's lookup key reach the API" \
+  'INFRARED_BILLING_STRIPE_KEY_FILE|INFRARED_BILLING_STRIPE_WEBHOOK_SECRET_FILE|INFRARED_BILLING_PRICE_SEAT' 3
+check billing.yaml "billing.stripe.exemptOrgs reach the API comma-joined" 'value: "darkshift,save-the-world-org"' 1
+check billing.yaml "the Secret infrared-billing-stripe is mounted" 'secretName: infrared-billing-stripe' 1
+if helm template infrared "$chart" -n infrared -f "$chart/ci/billing-values.yaml" --set billing.stripe.prices.seat= >"$out/billing-noseat.log" 2>&1; then
+  bad "billing.stripe.enabled with no seat price renders"
+else ok "billing.stripe.enabled with no seat price fails the render"; fi
 # Mounted nowhere and no checksum on the API's Deployment: setting a flag leaves
 # that Deployment as it was, so a changed flag rolls nothing.
 check flags.yaml "infrared-flags is named by its ConfigMap alone: no pod mounts it" 'infrared-flags' 1

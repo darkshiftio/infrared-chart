@@ -1908,6 +1908,11 @@
           "type": "string",
           "pattern": "^(https?://[^/\\s?#@]+(/[^\\s?#]*)?)?$",
           "description": "The tailnet's login server, Headscale's address (INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER), http or https and a host. Empty: no node is given a tailnet key."
+        },
+        "registry": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?)?$",
+          "description": "The install's registry as nodes reach it (INFRARED_EDGE_NODES_REGISTRY), a host with or without a port and no scheme or path: each EdgeNode with action apply gets a read-only login to it. Needs registry.address and tenancy.registryPulls.enabled. Empty: no node is given one."
         }
       }
     },

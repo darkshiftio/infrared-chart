@@ -288,6 +288,13 @@ spec:
             - name: INFRARED_AGENT_ISSUES_SKIP_TRIAGE
               value: "true"
             {{- end }}
+            {{- if .Values.operator.agentGate }}
+            # A human step that names an approve step passes on its APPROVED
+            # where the Product's gate is off, under the strict rule (ADR 0115).
+            # The operator stops at start on any value but true or empty.
+            - name: INFRARED_AGENT_GATE
+              value: "true"
+            {{- end }}
             {{- if .Values.operator.declinedOutcomes }}
             # A request the org's policy forbids ends Declined, never
             # dead-lettered, and its issue is closed as not planned (ADR 0076).

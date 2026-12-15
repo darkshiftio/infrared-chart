@@ -1585,6 +1585,18 @@ operator:
   # waits for a person all the same. Off, triage waits for a person as before.
   # Until the operator reads rollout flags (ADR 0061 decision 9).
   agentIssuesSkipTriage: false
+  # -- Let an agent's APPROVED stand in for a person at a human step that names it
+  # (INFRARED_AGENT_GATE, operator; infrared-operator api/v0.183.0, infrared-docs-internal ADR
+  # 0115, workspace TODO 1027): a human step whose `agent` names an earlier approve step passes by
+  # itself, approved by that step's AgentRole, only where the run's Product has the step's gate off
+  # (the work gate, in the catalog's approval workflow), and only when the approve step Succeeded
+  # with APPROVED at the pull request's head as it is now, in a Change of one repo, a ci step passed
+  # at that same commit and none failed, and its AgentRole is enabled. The merge then merges the
+  # commit the agent judged, pinned, so a push in between sends the run back to review. Off, every
+  # human step that names an agent waits for a person, even with its gate off, its message carrying
+  # the agent's latest verdict. It stays off until the owner turns it on, install by install.
+  # Until the operator reads rollout flags (ADR 0061 decision 9).
+  agentGate: false
   # -- End a request the org's policy forbids as Declined (INFRARED_DECLINED_OUTCOMES, operator;
   # infrared-docs-internal ADR 0076, item 8): a step whose agent answers DECLINE (hydration, the
   # policy and security reviewers) ends itself and the run Failed, with a finish time and the

@@ -233,6 +233,8 @@ helm template infrared "$chart" -n infrared --set operator.readOrgRepos=true >"$
 helm template infrared "$chart" -n infrared --set operator.supersedeWaitingRuns=true >"$out/supersede-waiting-runs.yaml"
 # A small issue Infrared's own agent filed passes triage by itself (operator.agentIssuesSkipTriage, TODO 798).
 helm template infrared "$chart" -n infrared --set operator.agentIssuesSkipTriage=true >"$out/agent-issues-skip-triage.yaml"
+# An agent's APPROVED stands in for a person at a human step that names it, its gate off (operator.agentGate, ADR 0115).
+helm template infrared "$chart" -n infrared --set operator.agentGate=true >"$out/agent-gate.yaml"
 # A summary's closing scene follows its deployment (summaryvideo.liveScene, ADR 0084 D7).
 helm template infrared "$chart" -n infrared --set summaryvideo.liveScene=true >"$out/live-scene.yaml"
 helm template infrared "$chart" -n infrared --set summaryvideo.liveScene=true,summaryvideo.enabled=false >"$out/live-scene-no-videos.yaml"
@@ -283,7 +285,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -292,7 +294,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -665,6 +667,12 @@ check defaults.env "every triage waits for a person by default" '^INFRARED_AGENT
 check install.env "every triage waits for a person unless agentIssuesSkipTriage is set" '^INFRARED_AGENT_ISSUES_SKIP_TRIAGE=' 0
 check supersede-waiting-runs.env "cancelling waiting runs does not skip triage" '^INFRARED_AGENT_ISSUES_SKIP_TRIAGE=' 0
 has agent-issues-skip-triage.env "a small issue the agent filed passes triage by itself" 'INFRARED_AGENT_ISSUES_SKIP_TRIAGE="true"'
+# The operator stops at start on any value but "true" or empty, so the agent gate is never rendered off.
+check defaults.env "every human step that names an agent waits for a person by default" '^INFRARED_AGENT_GATE=' 0
+check install.env "every human step that names an agent waits for a person unless agentGate is set" '^INFRARED_AGENT_GATE=' 0
+check agent-issues-skip-triage.env "skipping triage does not let an agent stand in for a person" '^INFRARED_AGENT_GATE=' 0
+check agent-gate.env "the agent gate does not skip triage" '^INFRARED_AGENT_ISSUES_SKIP_TRIAGE=' 0
+has agent-gate.env "an agent's APPROVED may stand in for a person where the step's gate is off" 'INFRARED_AGENT_GATE="true"'
 check defaults.env "a summary keeps the closing scene it was made with by default" '^INFRARED_SUMMARY_VIDEO_LIVE_SCENE=' 0
 has live-scene.env "a summary's closing scene follows its deployment" 'INFRARED_SUMMARY_VIDEO_LIVE_SCENE="true"'
 check live-scene-no-videos.env "no closing scene without summary videos" '^INFRARED_SUMMARY_VIDEO_LIVE_SCENE=' 0
@@ -1794,6 +1802,7 @@ refuse "operator.followUps as a string fails" "at '/operator/followUps'" --set-s
 refuse "operator.readOrgRepos as a string fails" "at '/operator/readOrgRepos'" --set-string operator.readOrgRepos=true
 refuse "operator.supersedeWaitingRuns as a string fails" "at '/operator/supersedeWaitingRuns'" --set-string operator.supersedeWaitingRuns=true
 refuse "operator.agentIssuesSkipTriage as a string fails" "at '/operator/agentIssuesSkipTriage'" --set-string operator.agentIssuesSkipTriage=true
+refuse "operator.agentGate as a string fails" "at '/operator/agentGate'" --set-string operator.agentGate=true
 refuse "stores.orgLayout.enabled as a string fails" "at '/stores/orgLayout/enabled'" --set-string stores.orgLayout.enabled=true
 refuse "a window that is not a time in RFC 3339 fails" "at '/stores/orgLayout/window'" --set stores.orgLayout.window=tonight
 refuse "a window without its offset fails" "at '/stores/orgLayout/window'" --set stores.orgLayout.window=2026-11-20T03:00:00
@@ -3544,6 +3553,29 @@ refuse "an image by its path, not its exact name, fails" "at '/edgeNodes/image'"
 refuse "a service account that is not Google's fails" "at '/edgeNodes/serviceAccount'" --set edgeNodes.serviceAccount=someone@example.com
 refuse "a login server with no scheme fails" "at '/edgeNodes/tailnetLoginServer'" --set edgeNodes.tailnetLoginServer=headscale.example.com
 refuse "a key of edgeNodes the operator does not read fails" "at '/edgeNodes'" --set edgeNodes.region=us-central1
+
+step "the approvals role (operator.agentGate; infrared-docs-internal ADR 0115, workspace TODO 1027)"
+# The CRDs, from the operator that reads them (infrared-operator api/v0.183.0): without these
+# fields the API server would drop what the catalog, the API and the operator write. The agent
+# gate's variable is asserted beside the operator's other switches, under "assertions".
+if [[ "$(crd_at agentworkflows '.properties.spec.properties.optIn.type')" == '"boolean"' ]]; then
+  ok "the AgentWorkflow CRD has spec.optIn, a bool"
+else bad "the AgentWorkflow CRD lacks spec.optIn (run hack/sync-operator.sh)"; fi
+if [[ "$(crd_at products '.properties.spec.properties.optInWorkflows.type')" == '"array"' ]] &&
+   [[ "$(crd_at products '.properties.spec.properties.optInWorkflows["x-kubernetes-list-type"]')" == '"set"' ]]; then
+  ok "the Product CRD has spec.optInWorkflows, a set"
+else bad "the Product CRD lacks spec.optInWorkflows as a set (run hack/sync-operator.sh)"; fi
+if [[ "$(crd_at agentworkflows '.properties.spec.properties.steps.items.properties.agent.type')" == '"string"' ]] &&
+   [[ "$(crd_at agentworkflows '.properties.spec.properties.steps.items.properties.mode.enum | any_c(. == "approve")')" == true ]]; then
+  ok "the AgentWorkflow CRD has a step's agent and mode approve"
+else bad "the AgentWorkflow CRD lacks a step's agent or mode approve (run hack/sync-operator.sh)"; fi
+if [[ "$(crd_at agentworkflowruns '.properties.status.properties.steps.items.properties.commit.type')" == '"string"' ]] &&
+   [[ "$(crd_at agentworkflowruns '.properties.status.properties.steps.items.properties.rounds.items.properties.commit.type')" == '"string"' ]]; then
+  ok "the AgentWorkflowRun CRD has the commit a step judged, and each of its rounds'"
+else bad "the AgentWorkflowRun CRD lacks status.steps[].commit or its rounds' (run hack/sync-operator.sh)"; fi
+if [[ "$(crd_at agentworkflowruns '.properties.status.properties.pushRounds.type')" == '"integer"' ]]; then
+  ok "the AgentWorkflowRun CRD has status.pushRounds"
+else bad "the AgentWorkflowRun CRD lacks status.pushRounds (run hack/sync-operator.sh)"; fi
 
 step "kubeconform"
 for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full; do

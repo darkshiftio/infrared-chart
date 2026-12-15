@@ -135,6 +135,14 @@ spec:
                 format: int32
                 minimum: 1
                 type: integer
+              optIn:
+                description: |-
+                  OptIn says the workflow's automatic triggers (onChange, event and cron)
+                  start runs only on a Product that names it in spec.optInWorkflows
+                  (Product.OptsInto), such as an approvals workflow an org enables for
+                  the Products that ask for it. A run a person starts (adhoc) goes on any
+                  Product. False, the default, starts runs on every Product as before.
+                type: boolean
               origin:
                 description: AgentOrigin records where an AgentRole's definition came
                   from.
@@ -159,6 +167,27 @@ spec:
                     when it is independent. It is Skipped when its when condition is false or its
                     AgentRole is disabled.
                   properties:
+                    agent:
+                      description: |-
+                        Agent names an earlier agentRole step of mode approve whose verdict may
+                        stand in for a person at this human step (the approvals role,
+                        infrared-docs-internal ADR 0115). Human steps only, and only on one that
+                        names a gate. The step passes by itself, approved by the named step's
+                        AgentRole, only when all six hold:
+                        1. this step's gate is off for the run's Product;
+                        2. the operator's agent gate is on (INFRARED_AGENT_GATE, the chart's
+                        operator.agentGate, off by default);
+                        3. the named step Succeeded with the verdict APPROVED;
+                        4. the commit it judged (its status.commit) is the pull request's head
+                        now, in a Change of one repo;
+                        5. a ci step before this one passed at that same commit (its
+                        status.commit), and none failed;
+                        6. the named step's AgentRole exists and is enabled.
+                        Then the merge merges the commit the named step judged, pinned.
+                        Otherwise the step waits for a person, even with its gate off, and its
+                        message carries the named step's latest verdict.
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
                     agentRole:
                       description: AgentRole to run, for type agentRole.
                       type: string
@@ -185,8 +214,9 @@ spec:
                     gate:
                       description: |-
                         Gate is the Product gate a human step is (ADR 0084, D3): plan or work.
-                        With that gate off for the Product, the step approves itself. Empty
-                        means the step stops for a person unless every gate is off.
+                        With that gate off for the Product, the step approves itself, unless it
+                        names an agent, whose rule is stricter (agent). Empty means the step
+                        stops for a person unless every gate is off.
                       enum:
                       - plan
                       - work
@@ -239,12 +269,18 @@ spec:
                         and review after it.
                         report is for runs without a Change (scheduled audits, newsletters):
                         read the repo and report, opening an issue for findings.
+                        approve judges the run's one pull request at its head and posts one
+                        review there, never a commit (the approvals role, infrared-docs-internal
+                        ADR 0115): its verdict is APPROVED, CHANGES REQUESTED, REFUSED or NOT
+                        APPLICABLE, and the head it judged is the step's status.commit. agentRole
+                        steps only.
                       enum:
                       - build
                       - review
                       - issue
                       - resolve
                       - report
+                      - approve
                       type: string
                     model:
                       description: |-

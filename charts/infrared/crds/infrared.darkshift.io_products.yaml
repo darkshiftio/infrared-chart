@@ -1028,6 +1028,20 @@ spec:
                       the first entry of spec.repos.
                     type: string
                 type: object
+              optInWorkflows:
+                description: |-
+                  OptInWorkflows names the AgentWorkflows with spec.optIn that the
+                  Product takes (OptsInto): their automatic triggers start runs on it,
+                  and on no Product that does not name them. A workflow without optIn
+                  runs on every Product whatever this says, and a person may start any
+                  workflow on any Product by hand. Empty takes none.
+                items:
+                  maxLength: 63
+                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                  type: string
+                maxItems: 32
+                type: array
+                x-kubernetes-list-type: set
               owner:
                 description: |-
                   Owner is the Product's product owner: a Human's name in the org

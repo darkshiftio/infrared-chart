@@ -404,6 +404,19 @@ spec:
             - name: INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER
               value: {{ trimSuffix "/" . | quote }}
             {{- end }}
+            {{- with .registry }}
+            {{- if not $.Values.registry.address }}
+            {{- fail "edgeNodes.registry needs registry.address: a node signs in to the install's own registry" }}
+            {{- end }}
+            {{- if not $.Values.tenancy.registryPulls.enabled }}
+            {{- fail "edgeNodes.registry needs tenancy.registryPulls.enabled: without it the registry reads for anyone, and a node reads every org's images through its door" }}
+            {{- end }}
+            # Each node's read-only registry login (edgeNodes.registry,
+            # workspace TODO 1044): the operator writes it beside the EdgeNode
+            # and gives it to the VM.
+            - name: INFRARED_EDGE_NODES_REGISTRY
+              value: {{ . | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if eq .Values.tenancy.controlPlane "closed" }}

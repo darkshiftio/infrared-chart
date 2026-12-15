@@ -3489,21 +3489,28 @@ else bad "a refused Cloudflare credential is printed, or nothing was refused"; f
 
 # Edge nodes (edgeNodes, infrared-docs-internal ADR 0112): off by default, no
 # variable and no right. On, the operator's switch, the namespace, the
-# project, the subnetwork and the service account, the image and the login
-# server only when set; a ClusterRole on EdgeNodes; and a Role in the edge
-# nodes' namespace alone on ComputeInstances, with delete, and to read
-# Secrets. On without where and as whom nodes are built fails.
+# project, the subnetwork and the service account, the image, the login
+# server and the registry for nodes only when set; a ClusterRole on
+# EdgeNodes; and a Role in the edge nodes' namespace alone on
+# ComputeInstances, with delete, and to read Secrets. On without where and as
+# whom nodes are built fails, and so does a registry for nodes without the
+# install's own registry, read by identity alone.
 step "edge nodes"
 edge_on=(--set edgeNodes.enabled=true --set edgeNodes.project=darkshift-preprod
   --set edgeNodes.subnetwork=edge-nodes-us-central1 --set edgeNodes.serviceAccount=edge-node@darkshift-preprod.iam.gserviceaccount.com)
+edge_registry=(--set registry.address=10.43.0.50:5000 --set tenancy.registryPulls.enabled=true --set edgeNodes.registry=registry.example.com)
 helm template infrared "$chart" -n infrared "${edge_on[@]}" >"$out/edge-nodes.yaml"
 helm template infrared "$chart" -n infrared "${edge_on[@]}" --set edgeNodes.namespace=edge-factory \
   --set edgeNodes.image=edge-node-rke2-v1-37-3-rke2r1-20261214-1 --set edgeNodes.tailnetLoginServer=https://headscale.example.com/ \
   >"$out/edge-nodes-full.yaml"
+helm template infrared "$chart" -n infrared "${edge_on[@]}" "${edge_registry[@]}" >"$out/edge-nodes-registry.yaml"
 envs edge-nodes
 envs edge-nodes-full
+envs edge-nodes-registry
 if helm lint --strict "$chart" "${edge_on[@]}" >"$out/lint.log" 2>&1; then ok "lint with edge nodes on"
 else cat "$out/lint.log"; bad "lint with edge nodes on"; fi
+if helm lint --strict "$chart" "${edge_on[@]}" "${edge_registry[@]}" >"$out/lint.log" 2>&1; then ok "lint with a registry for edge nodes"
+else cat "$out/lint.log"; bad "lint with a registry for edge nodes"; fi
 check defaults.env "no edge nodes by default: no variable" '^INFRARED_EDGE_NODES' 0
 check defaults.yaml "no edge nodes by default: no right" '^  name: infrared-operator-edge-nodes$' 0
 if [[ "$(grep -E '^INFRARED_EDGE_NODES' "$out/edge-nodes.env")" == 'INFRARED_EDGE_NODES="true"
@@ -3518,6 +3525,11 @@ has edge-nodes-full.env "edgeNodes.image is handed on" 'INFRARED_EDGE_NODES_IMAG
 has edge-nodes-full.env "edgeNodes.tailnetLoginServer is handed on, its trailing slash trimmed" \
   'INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER="https://headscale.example.com"'
 check edge-nodes.yaml "edgeNodes.enabled: on the operator alone" '^ +- name: INFRARED_EDGE_NODES$' 1
+# Each node's read-only registry login (edgeNodes.registry, workspace TODO
+# 1044): handed on alone; the operator writes the login, so no object is new.
+has edge-nodes-registry.env "edgeNodes.registry is handed on" 'INFRARED_EDGE_NODES_REGISTRY="registry.example.com"'
+check edge-nodes-registry.yaml "edgeNodes.registry: on the operator alone" '^ +- name: INFRARED_EDGE_NODES_REGISTRY$' 1
+check edge-nodes-full.yaml "no registry for edge nodes unless set" '^ +- name: INFRARED_EDGE_NODES_REGISTRY$' 0
 edge_rules() { # edge_rules <render> <kind>: the rules of infrared-operator-edge-nodes of that kind, one per line
   yq -N -r "select(.kind == \"$2\" and .metadata.name == \"infrared-operator-edge-nodes\") | .rules[] |
     (.apiGroups[0] + \"/\" + .resources[0] + \": \" + (.verbs | join(\",\")))" "$out/$1.yaml"; }
@@ -3553,6 +3565,12 @@ refuse "an image by its path, not its exact name, fails" "at '/edgeNodes/image'"
 refuse "a service account that is not Google's fails" "at '/edgeNodes/serviceAccount'" --set edgeNodes.serviceAccount=someone@example.com
 refuse "a login server with no scheme fails" "at '/edgeNodes/tailnetLoginServer'" --set edgeNodes.tailnetLoginServer=headscale.example.com
 refuse "a key of edgeNodes the operator does not read fails" "at '/edgeNodes'" --set edgeNodes.region=us-central1
+refuse "edgeNodes.registry without the install's own registry fails" "edgeNodes.registry needs registry.address" \
+  "${edge_on[@]}" "${edge_registry[@]}" --set registry.address=
+refuse "edgeNodes.registry where the registry reads for anyone fails" "edgeNodes.registry needs tenancy.registryPulls.enabled" \
+  "${edge_on[@]}" "${edge_registry[@]}" --set tenancy.registryPulls.enabled=false
+refuse "a registry for edge nodes with a scheme fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=https://registry.example.com
+refuse "a registry for edge nodes with a path fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=registry.example.com/v2
 
 step "the approvals role (operator.agentGate; infrared-docs-internal ADR 0115, workspace TODO 1027)"
 # The CRDs, from the operator that reads them (infrared-operator api/v0.183.0): without these
@@ -3578,7 +3596,7 @@ if [[ "$(crd_at agentworkflowruns '.properties.status.properties.pushRounds.type
 else bad "the AgentWorkflowRun CRD lacks status.pushRounds (run hack/sync-operator.sh)"; fi
 
 step "kubeconform"
-for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full; do
+for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

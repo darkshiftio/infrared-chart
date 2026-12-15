@@ -282,6 +282,13 @@ The Helm chart for Infrared (`charts/infrared`), published to
   `INFRARED_EDGE_NODES_IMAGE` and `INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER` (a
   trailing slash trimmed) only when set too; enabled without the project, the
   subnetwork or the service account fails the render.
+  `INFRARED_EDGE_NODES_REGISTRY` (`edgeNodes.registry`, workspace TODO 1044;
+  infrared-operator #164), each node's read-only registry login, only when set
+  too, which needs
+  `registry.address` and `tenancy.registryPulls.enabled`: the render fails
+  without them. The operator writes each node's login, the Secret
+  `ir-org-<org>/edge-node-<name>-registry`, itself; no template renders it, and
+  no rule changed.
   `templates/operator/edge-nodes-rbac.yaml`, rendered only when enabled: a
   ClusterRole on `edgenodes`, their status and finalizers, and a Role in
   `edgeNodes.namespace` on `computeinstances.compute.cnrm.cloud.google.com`

@@ -666,6 +666,19 @@ edgeNodes:
   # trailing slash trimmed: a node is given it with its tailnet key. Empty: no
   # node is given a key.
   tailnetLoginServer: ""
+  # -- The install's registry as nodes reach it (INFRARED_EDGE_NODES_REGISTRY,
+  # rendered only when set; workspace TODO 1044): a host with or without a
+  # port and no scheme or path, e.g.
+  # registry.infrared-cp-google.private.darkshift.io. Set, the operator gives
+  # each EdgeNode with action apply a registry user, <org>_edge_<node>, which
+  # reads edge/<org>/<node>/** and <org>/images/** and writes nowhere. Its
+  # login goes to the Secret edge-node-<node>-registry in the EdgeNode's own
+  # namespace and into the VM's metadata (edge-registry, edge-registry-login),
+  # and the VM is made once the registry takes the login. Needs
+  # registry.address and tenancy.registryPulls.enabled: the render fails
+  # without them. Empty: no node is given a login, and any given before are
+  # retired. An operator image without it ignores it.
+  registry: ""
 
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by

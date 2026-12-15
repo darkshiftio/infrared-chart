@@ -152,14 +152,16 @@ spec:
                         minimum: 1
                         type: integer
                       mode:
-                        description: Mode is the step's mode, which a pool's takes
-                          match.
+                        description: |-
+                          Mode is the step's mode, which a pool's takes match: approve among them,
+                          in the reviewer's template (TemplateForMode).
                         enum:
                         - build
                         - review
                         - issue
                         - resolve
                         - report
+                        - approve
                         type: string
                       run:
                         description: Run is the AgentWorkflowRun's name.

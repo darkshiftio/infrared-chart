@@ -84,9 +84,9 @@ spec:
                 type: integer
               takes:
                 description: |-
-                  Takes are the step modes the pool takes: build, review, issue, resolve
-                  and report. Empty means all five. A step that publishes, delivers to
-                  Slack or names an MCP server always runs in the cluster.
+                  Takes are the step modes the pool takes: build, review, issue, resolve,
+                  report and approve. Empty means all six. A step that publishes, delivers
+                  to Slack or names an MCP server always runs in the cluster.
                 items:
                   enum:
                   - build
@@ -94,8 +94,9 @@ spec:
                   - issue
                   - resolve
                   - report
+                  - approve
                   type: string
-                maxItems: 5
+                maxItems: 6
                 type: array
                 x-kubernetes-list-type: set
               templates:

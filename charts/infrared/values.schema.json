@@ -625,6 +625,10 @@
           "type": "boolean",
           "description": "Pass the triage step by itself, as spec.triage agent does, for a Change whose issue the org's forge bot opened with source:<role>, size:S and infrared:arch-reviewed (INFRARED_AGENT_ISSUES_SKIP_TRIAGE). Off by default: triage waits for a person."
         },
+        "agentGate": {
+          "type": "boolean",
+          "description": "Let an approve step's APPROVED stand in for a person at a human step that names it (spec.steps[].agent), only where the run's Product has that step's gate off, at the pull request's head as it is now and with ci passed at it, then merge the commit it judged (INFRARED_AGENT_GATE, infrared-docs-internal ADR 0115). Off by default, until the owner turns it on install by install: every such step waits for a person."
+        },
         "previewFallback": {
           "type": "boolean",
           "description": "Replace a zone snapshot of a sign-in or error page, or one mostly one colour, with a card drawn from the Product's assets (INFRARED_PREVIEW_FALLBACK)."

@@ -244,6 +244,16 @@ The Helm chart for Infrared (`charts/infrared`), published to
   operator, each rendered only when true. The chart renders nothing else for
   them: the operator cancels the superseded run and passes the triage step
   itself, and no ClusterRole rule changed.
+- infrared-docs-internal ADR 0115, the approvals role's agent gate
+  (infrared-operator `api/v0.183.0`, workspace TODO 1027): env
+  `INFRARED_AGENT_GATE` (`operator.agentGate`) on the operator, rendered only
+  when true. The operator stops at start on any value but `true` or empty, so
+  it is never rendered off. The chart renders nothing else for it: the operator
+  decides each human step that names an agent itself, and no ClusterRole rule
+  changed. `spec.optIn`, `spec.optInWorkflows`, mode `approve`,
+  `spec.steps[].agent`, `status.steps[].commit` and `status.pushRounds` come
+  with the CRDs from `make sync-operator`. No rollout flag: it stays off until
+  the owner turns it on, install by install.
 - infrared-docs-internal ADR 0100, install conformance and the private edge:
   env `INFRARED_CONFORMANCE_INSTALLS` (`conformance.installs.enabled`),
   `INFRARED_CONFORMANCE_DRILL_IMAGE` (`cli.image`, the platform's own `ir`

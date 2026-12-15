@@ -251,6 +251,107 @@ spec:
                     maxLength: 254
                     type: string
                 type: object
+              billing:
+                description: |-
+                  Billing is the copy of the org's plan with the install, which
+                  infrared-api writes from the payment provider (infrared-docs-internal
+                  ADR 0118): the operator holds the org's agent steps while the plan is
+                  paused or canceled. Unset, the org is charged nothing and held by
+                  nothing.
+                properties:
+                  addOns:
+                    description: |-
+                      AddOns are what the org added to its plan, each by its key on the
+                      install's price list.
+                    items:
+                      description: OrgBillingAddOn is one add-on on an org's plan.
+                      properties:
+                        key:
+                          description: Key is the add-on's key on the install's price
+                            list.
+                          maxLength: 128
+                          minLength: 1
+                          type: string
+                        quantity:
+                          description: Quantity is how many the org has.
+                          format: int32
+                          minimum: 0
+                          type: integer
+                      required:
+                      - key
+                      - quantity
+                      type: object
+                    maxItems: 32
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - key
+                    x-kubernetes-list-type: map
+                  cardOnFile:
+                    description: CardOnFile is true once the customer has a way to
+                      pay.
+                    type: boolean
+                  customerID:
+                    description: CustomerID is the provider's customer for the org.
+                    maxLength: 128
+                    type: string
+                  meteredModelUsage:
+                    description: |-
+                      MeteredModelUsage is true while the org's agent steps may run on the
+                      install's key once its owner's included runs are spent, each such
+                      attempt stamped keySource metered and charged to the plan:
+                      infrared-api sets it while the plan has a way to pay and a metered
+                      price for model usage. It counts for nothing while the plan is paused
+                      or canceled.
+                    type: boolean
+                  periodEndsAt:
+                    description: |-
+                      PeriodEndsAt is when the period being paid for ends, and the next
+                      invoice is made.
+                    format: date-time
+                    type: string
+                  provider:
+                    description: Provider is the payment provider that holds the plan.
+                    enum:
+                    - stripe
+                    type: string
+                  sandbox:
+                    description: |-
+                      Sandbox is true when the provider's objects below belong to a sandbox,
+                      where nothing is charged. Objects of one mode are never used in the
+                      other: an install whose key changes mode starts the org again.
+                    type: boolean
+                  seats:
+                    description: Seats is how many seats the plan charges for.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  state:
+                    description: State is the plan's state.
+                    enum:
+                    - exempt
+                    - trialing
+                    - active
+                    - pastDue
+                    - paused
+                    - canceled
+                    type: string
+                  subscriptionID:
+                    description: SubscriptionID is the provider's subscription for
+                      the org's plan.
+                    maxLength: 128
+                    type: string
+                  syncedAt:
+                    description: SyncedAt is when infrared-api last wrote this from
+                      the provider.
+                    format: date-time
+                    type: string
+                  trialEndsAt:
+                    description: TrialEndsAt is when the free start ends.
+                    format: date-time
+                    type: string
+                required:
+                - state
+                type: object
               budgets:
                 description: |-
                   Budgets are the org's own weekly limits for its AgentWorkflows' budget

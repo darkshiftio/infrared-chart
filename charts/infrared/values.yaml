@@ -1271,6 +1271,49 @@ supportChat:
     # -- The key in that Secret that holds the inbox's key.
     key: hmac-key
 
+# Billing through a payment provider (infrared-docs-internal ADR 0118), for an
+# install that sells seats: Darkshift's hosted plane. Off by default: nothing is
+# rendered or mounted and the API charges nobody. On, the API still charges
+# nobody until its rollout flag billing is set in api.flags.
+billing:
+  stripe:
+    # -- Mount the provider's keys and tell the API what the install sells.
+    enabled: false
+    # -- An existing Secret in the release namespace with the keys api-key (a
+    # restricted key; one that starts sk_live_ or rk_live_ is live, any other a
+    # sandbox's) and webhook-secret (the signing secret of the endpoint
+    # <the API's address>/v1/webhooks/stripe). Required when enabled.
+    secretName: infrared-billing-stripe
+    # The lookup keys of the provider's prices. The amounts live with the
+    # provider alone; an empty key sells nothing of that kind.
+    prices:
+      # -- A seat, monthly (INFRARED_BILLING_PRICE_SEAT). Required when enabled.
+      seat: starter.seat_monthly_usd
+      # -- Model usage on the install's own model access past the included
+      # runs, a metered price for each cent at list price
+      # (INFRARED_BILLING_PRICE_MODEL_USAGE).
+      modelUsage: usage.model_markup
+      # -- One more Product (INFRARED_BILLING_PRICE_PRODUCT).
+      product: add_ons.product.usd
+      # -- One custom domain (INFRARED_BILLING_PRICE_DOMAIN).
+      customDomain: add_ons.custom_domain.usd
+    # -- When the plan began on this install (INFRARED_BILLING_ENROLL_FROM),
+    # RFC 3339, such as 2027-01-15T00:00:00Z. Required when enabled: a
+    # self-service org made before it is grandfathered, never put on the plan
+    # by itself, so turning billing on changes nothing for the orgs an install
+    # already has. A platform admin may still put one on.
+    enrollFrom: ""
+    # -- How long a new org runs with no card before it needs one
+    # (INFRARED_BILLING_TRIAL), a duration from 5m: the provider keeps the clock.
+    trial: 4h
+    # -- Seats past the first that cost nothing (INFRARED_BILLING_FREE_SEATS).
+    freeSeats: 1
+    # -- The most people an org on the plan may have (INFRARED_BILLING_SEAT_CAP).
+    seatCap: 10
+    # -- Orgs never put on the plan, by name (INFRARED_BILLING_EXEMPT_ORGS):
+    # the install's own, and any Darkshift pays for.
+    exemptOrgs: []
+
 runner:
   # -- How agent steps' tools are checked (INFRARED_RUNNER_PERMISSIONS, operator; the runner's
   # INFRARED_PERMISSIONS). Empty: Claude Code runs a step without permission checks, fenced by the

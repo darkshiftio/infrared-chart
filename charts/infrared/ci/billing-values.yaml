@@ -1,0 +1,9 @@
+# Billing through Stripe (infrared-docs-internal ADR 0118): the keys' Secret
+# mounted into the API and what the install sells, with two orgs exempt.
+billing:
+  stripe:
+    enabled: true
+    enrollFrom: "2027-01-15T00:00:00Z"
+    exemptOrgs:
+      - darkshift
+      - save-the-world-org

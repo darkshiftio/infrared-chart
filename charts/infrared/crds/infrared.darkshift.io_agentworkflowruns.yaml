@@ -569,9 +569,12 @@ spec:
                           keySource:
                             description: |-
                               KeySource is "included" for an attempt that ran on the install's
-                              included key (ADR 0059), and empty for the org's own.
+                              included key (ADR 0059), "metered" for one that ran on it past its
+                              org's owner's included runs, charged to the org's plan (ADR 0118), and
+                              empty for the org's own.
                             enum:
                             - included
+                            - metered
                             type: string
                           modelCalls:
                             description: |-

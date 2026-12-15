@@ -229,8 +229,8 @@ spec:
             - name: INFRARED_BILLING_PRICE_DOMAIN
               value: {{ . | quote }}
             {{- end }}
-            - name: INFRARED_BILLING_TRIAL_DAYS
-              value: {{ .trialDays | quote }}
+            - name: INFRARED_BILLING_TRIAL
+              value: {{ .trial | quote }}
             - name: INFRARED_BILLING_FREE_SEATS
               value: {{ .freeSeats | quote }}
             - name: INFRARED_BILLING_SEAT_CAP

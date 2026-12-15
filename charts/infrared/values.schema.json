@@ -2630,11 +2630,11 @@
                 }
               }
             },
-            "trialDays": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 365,
-              "description": "INFRARED_BILLING_TRIAL_DAYS (api): days of trial a new org gets with no card."
+            "trial": {
+              "type": "string",
+              "pattern": "^([0-9]+h)?([0-9]+m)?$",
+              "minLength": 2,
+              "description": "INFRARED_BILLING_TRIAL (api): how long a new org runs with no card before it needs one, a duration such as 4h, from 5m. The provider keeps the clock."
             },
             "freeSeats": {
               "type": "integer",

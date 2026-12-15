@@ -1297,8 +1297,9 @@ billing:
       product: add_ons.product.usd
       # -- One custom domain (INFRARED_BILLING_PRICE_DOMAIN).
       customDomain: add_ons.custom_domain.usd
-    # -- Days of trial a new org gets with no card (INFRARED_BILLING_TRIAL_DAYS).
-    trialDays: 14
+    # -- How long a new org runs with no card before it needs one
+    # (INFRARED_BILLING_TRIAL), a duration from 5m: the provider keeps the clock.
+    trial: 4h
     # -- Seats past the first that cost nothing (INFRARED_BILLING_FREE_SEATS).
     freeSeats: 1
     # -- The most people an org on the plan may have (INFRARED_BILLING_SEAT_CAP).

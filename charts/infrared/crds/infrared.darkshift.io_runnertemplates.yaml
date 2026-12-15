@@ -70,9 +70,9 @@ spec:
                 type: boolean
               class:
                 description: |-
-                  Class says what the template is for: reviewer (review, issue and report
-                  steps), builder-step (build and resolve steps) or agent (an ad hoc,
-                  interactive Claude Code).
+                  Class says what the template is for: reviewer (review, issue, report
+                  and approve steps), builder-step (build and resolve steps) or agent (an
+                  ad hoc, interactive Claude Code).
                 enum:
                 - reviewer
                 - builder-step

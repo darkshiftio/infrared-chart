@@ -38,11 +38,29 @@ rules:
   - ""
   resources:
   - nodes
-  - persistentvolumeclaims
   verbs:
   - get
   - list
   - watch
+- apiGroups:
+  - ""
+  resources:
+  - persistentvolumeclaims
+  verbs:
+  - delete
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - persistentvolumes
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
 - apiGroups:
   - ""
   resources:
@@ -477,6 +495,14 @@ rules:
   - rolebindings
   verbs:
   - delete
+- apiGroups:
+  - storage.k8s.io
+  resources:
+  - storageclasses
+  - volumeattachments
+  verbs:
+  - get
+  - list
 # END GENERATED RULES
 {{- with .Values.operator.rbac.extraRules }}
 {{ toYaml . }}

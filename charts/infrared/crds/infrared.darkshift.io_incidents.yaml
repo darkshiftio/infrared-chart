@@ -173,8 +173,9 @@ spec:
                     items:
                       description: |-
                         IncidentProposal is one thing a person can do about the Incident: start a
-                        Change (kind change) or run commands themselves (kind commands). Infrared
-                        never runs an operational step itself.
+                        Change (kind change), run commands themselves (kind commands) or set the
+                        variables an environment lacks (kind settings). Infrared never runs an
+                        operational step itself.
                       properties:
                         change:
                           description: 'Change is set by the API once the proposal''s
@@ -210,11 +211,12 @@ spec:
                         issueTitle:
                           type: string
                         kind:
-                          description: Kind is change or commands.
+                          description: Kind is change, commands or settings.
                           type: string
                         product:
-                          description: Product is, for a change, the Product whose
-                            repo gets the issue.
+                          description: |-
+                            Product is, for a change, the Product whose repo gets the issue; for
+                            settings, the Product whose environment lacks them.
                           type: string
                         repo:
                           description: |-
@@ -224,9 +226,35 @@ spec:
                         risk:
                           description: Risk is low, medium or high.
                           type: string
+                        settings:
+                          description: |-
+                            Settings are, for kind settings, the variables the environment lacks,
+                            by name: a person sets them on the zone. Never a value.
+                          items:
+                            description: |-
+                              IncidentSetting is one variable an environment lacks, and what it should
+                              hold. It never carries the value.
+                            properties:
+                              explains:
+                                type: string
+                              name:
+                                type: string
+                              secret:
+                                description: Secret is true for a credential, which
+                                  a person sets as a secret variable.
+                                type: boolean
+                            required:
+                            - name
+                            type: object
+                          maxItems: 20
+                          type: array
                         title:
                           type: string
                         why:
+                          type: string
+                        zone:
+                          description: Zone is, for kind settings, the environment
+                            that lacks them, by name.
                           type: string
                       required:
                       - confidence

@@ -621,6 +621,10 @@
           "type": "boolean",
           "description": "Lend a Product's build the secret variables its spec.delivery.build.secrets names, in the org's own builds namespace, and fail a Release whose image carries a value (INFRARED_BUILD_SECRETS, ADR 0105). Off by default: a build reads none."
         },
+        "tenantStores": {
+          "type": "boolean",
+          "description": "Give a zone that declares database a Postgres database on the tenants' store of its cluster, with DATABASE_URL and the PG variables among its secret variables, and have the gitops template install that store, tenant-stores/postgres (INFRARED_TENANT_STORES, ADR 0120). Off by default: nothing is made."
+        },
         "agentIssuesSkipTriage": {
           "type": "boolean",
           "description": "Pass the triage step by itself, as spec.triage agent does, for a Change whose issue the org's forge bot opened with source:<role>, size:S and infrared:arch-reviewed (INFRARED_AGENT_ISSUES_SKIP_TRIAGE). Off by default: triage waits for a person."

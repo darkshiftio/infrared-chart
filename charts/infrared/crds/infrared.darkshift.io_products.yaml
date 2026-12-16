@@ -534,6 +534,18 @@ spec:
                                 pass before it rolls the upgrade back. Empty means 15m.
                               type: string
                           type: object
+                        database:
+                          description: |-
+                            Database asks for a Postgres database of the zone's own
+                            (infrared-docs-internal ADR 0120): Infrared makes it on the tenants'
+                            store of the cluster the zone runs on and gives the app its settings
+                            (DATABASE_URL and the PG* variables) with the zone's secret variables.
+                            A variable of the same name that a person set wins. It is made only on
+                            an install that runs the store (the chart's operator.tenantStores);
+                            until then the field is kept and the Product's status.databases says
+                            why there is none. Removing the field takes the settings away and keeps
+                            the data seven days.
+                          type: object
                         env:
                           description: |-
                             Env are the zone's plain environment variables, written to its values
@@ -1604,6 +1616,54 @@ spec:
                 type: array
                 x-kubernetes-list-map-keys:
                 - type
+                x-kubernetes-list-type: map
+              databases:
+                description: |-
+                  Databases is each zone's database (spec.delivery.zones[].database,
+                  ADR 0120): whether it is ready, where it is and the variables it sets.
+                items:
+                  description: ZoneDatabaseState is what a zone's database is now
+                    (ADR 0120).
+                  properties:
+                    cluster:
+                      description: Cluster is the cluster the database is on; empty
+                        is the management cluster.
+                      type: string
+                    dropAt:
+                      description: DropAt is when a Kept database is dropped.
+                      format: date-time
+                      type: string
+                    message:
+                      description: Message says why, in a sentence.
+                      maxLength: 500
+                      type: string
+                    phase:
+                      description: |-
+                        Phase is Provisioning, Ready, Unavailable, or Kept for a database whose
+                        zone no longer asks for it.
+                      enum:
+                      - Provisioning
+                      - Ready
+                      - Unavailable
+                      - Kept
+                      type: string
+                    variables:
+                      description: Variables are the names Infrared sets for the app,
+                        never a value.
+                      items:
+                        type: string
+                      maxItems: 12
+                      type: array
+                    zone:
+                      description: Zone is the zone's name.
+                      type: string
+                  required:
+                  - phase
+                  - zone
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - zone
                 x-kubernetes-list-type: map
               logo:
                 description: Logo is the Product's logo; absent when none was found.

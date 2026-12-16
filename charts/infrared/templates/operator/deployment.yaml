@@ -282,6 +282,12 @@ spec:
             - name: INFRARED_BUILD_SECRETS
               value: "true"
             {{- end }}
+            {{- if .Values.operator.tenantStores }}
+            # A zone that asks for a database gets one on the tenants' store
+            # (ADR 0120), which the gitops template installs.
+            - name: INFRARED_TENANT_STORES
+              value: "true"
+            {{- end }}
             {{- if .Values.operator.agentIssuesSkipTriage }}
             # A small issue the org's forge bot filed from a report step
             # passes triage by itself.

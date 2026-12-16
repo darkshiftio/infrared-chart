@@ -457,6 +457,16 @@ spec:
                     maximum: 1000
                     minimum: 0
                     type: integer
+                  databases:
+                    description: |-
+                      Databases is how many of the org's zones may ask for a database
+                      (infrared-docs-internal ADR 0120). The API refuses the one past it,
+                      saying what to do; a database a zone already has stays. Unset caps
+                      nothing.
+                    format: int32
+                    maximum: 1000
+                    minimum: 0
+                    type: integer
                   newTeams:
                     description: |-
                       NewTeams caps the Teams the org may make besides the catalog's

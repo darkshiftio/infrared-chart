@@ -472,6 +472,17 @@ rules:
   verbs:
   - get
 - apiGroups:
+  - postgresql.cnpg.io
+  resources:
+  - databaseroles
+  - databases
+  verbs:
+  - create
+  - delete
+  - get
+  - patch
+  - update
+- apiGroups:
   - rbac.authorization.k8s.io
   resourceNames:
   - infrared-restore

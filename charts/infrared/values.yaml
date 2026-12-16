@@ -1636,6 +1636,17 @@ operator:
   # API's rollout flag buildSecrets, which lets an org name them. Off, a build reads none, as before.
   # Until the operator reads rollout flags (ADR 0061 decision 9).
   buildSecrets: false
+  # -- Give a Product's environment the Postgres database it asks for (INFRARED_TENANT_STORES,
+  # operator; infrared-docs-internal ADR 0120): for a zone that declares database, the operator
+  # makes a role and a database on the tenants' store of the cluster the zone runs on, and adds
+  # DATABASE_URL and the PG variables to the zone's secret variables. It is also the gitops
+  # template's TenantStores (v0.1.61 or later), which installs that store, tenant-stores/postgres,
+  # apart from the platform's own: one Postgres instance and a 20 GiB volume on this cluster where
+  # stores.enabled is set, and on each workload cluster with an edge of its own. Turn on with the
+  # API's rollout flag productStores, which lets an org ask. Off, nothing is made and a zone that
+  # asks is told there is no store, as before.
+  # Until the operator reads rollout flags (ADR 0061 decision 9).
+  tenantStores: false
   # -- Start a small issue Infrared's own agent filed without a person's triage
   # (INFRARED_AGENT_ISSUES_SKIP_TRIAGE, operator; infrared-operator api/v0.159.0, workspace TODO
   # 798): the triage step of a Change whose issue the org's own forge bot opened (the GitHub App's

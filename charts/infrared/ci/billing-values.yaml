@@ -7,3 +7,7 @@ billing:
     exemptOrgs:
       - darkshift
       - save-the-world-org
+# The licence shop's signing key (infrared-docs-internal ADR 0119).
+licenseShop:
+  signingKey:
+    existingSecret: infrared-license-signing

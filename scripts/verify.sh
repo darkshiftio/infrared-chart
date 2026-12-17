@@ -903,6 +903,16 @@ if helm template infrared "$chart" -n infrared -f "$chart/ci/billing-values.yaml
   bad "billing.stripe.enabled with no enrollFrom renders"
 else ok "billing.stripe.enabled with no enrollFrom fails the render: orgs an install already has are never put on the plan by accident"; fi
 check billing.yaml "billing.stripe.enrollFrom reaches the API" 'value: "2027-01-15T00:00:00Z"' 1
+# The licence shop (ADR 0119): the licence's two lookup keys reach the API with
+# billing, and the signing key's Secret is mounted, by its key signing-key
+# alone, only when named.
+check defaults.yaml "the License CRD is included (synced from infrared-operator api/v0.193.0)" '^    kind: License$' 1
+check defaults.yaml "no licence signing key by default" 'INFRARED_LICENSE_SIGNING_KEY_FILE|license-signing' 0
+check billing.yaml "the licence's platform and seat prices' lookup keys reach the API" \
+  'value: "license\.business\.(platform|seat)_yearly_usd"' 2
+check billing.yaml "licenseShop.signingKey: the key file reaches the API" 'value: "/var/run/infrared/license-signing/signing-key"' 1
+check billing.yaml "the Secret named by licenseShop.signingKey.existingSecret is mounted read-only, key signing-key" \
+  'secretName: infrared-license-signing|key: signing-key|mountPath: /var/run/infrared/license-signing' 3
 # Mounted nowhere and no checksum on the API's Deployment: setting a flag leaves
 # that Deployment as it was, so a changed flag rolls nothing.
 check flags.yaml "infrared-flags is named by its ConfigMap alone: no pod mounts it" 'infrared-flags' 1

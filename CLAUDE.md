@@ -30,6 +30,11 @@ The Helm chart for Infrared (`charts/infrared`), published to
   without it) and the plan's shape. No amount of money is ever a value here:
   the provider holds the prices. The API's rollout flag `billing` is set in
   `api.flags`, never here. Off, as by default, nothing is rendered.
+- The licence shop (infrared-docs-internal ADR 0119): `licenseShop.signingKey.existingSecret`
+  mounts that Secret's key `signing-key` read-only into the API, required once named, as
+  `INFRARED_LICENSE_SIGNING_KEY_FILE`; `billing.stripe.prices.licensePlatform` and
+  `licenseSeat` render `INFRARED_BILLING_PRICE_LICENSE_*` beside billing's. The API's rollout
+  flag `licenseShop` is set in `api.flags`, never here. Empty, nothing is mounted.
 - ADR 0042, the API's side: env `INFRARED_DIRECTORY_SERVICE_ACCOUNT`,
   `INFRARED_DIRECTORY_API`, `INFRARED_DIRECTORY_INTERVAL`,
   `INFRARED_DIRECTORY_MAX_AGE` (`api.directory.*`), `INFRARED_CLIENT_ADDRESS_HEADER`

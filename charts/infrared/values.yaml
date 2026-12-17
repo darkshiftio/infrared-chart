@@ -684,10 +684,17 @@ edgeNodes:
   # reads edge/<org>/<node>/** and <org>/images/** and writes nowhere. Its
   # login goes to the Secret edge-node-<node>-registry in the EdgeNode's own
   # namespace and into the VM's metadata (edge-registry, edge-registry-login),
-  # and the VM is made once the registry takes the login. Needs
-  # registry.address and tenancy.registryPulls.enabled: the render fails
-  # without them. Empty: no node is given a login, and any given before are
-  # retired. An operator image without it ignores it.
+  # and the VM is made once the registry takes the login. The metadata also
+  # names registry.address (edge-registry-mirror), which the node mirrors to
+  # this host, so a manifest names an image as the cluster does. Set, the
+  # operator also makes the registry user edge_publisher, which reads, creates
+  # and updates under edge/** alone and deletes nothing: Infrared publishes
+  # what a node runs with it. Its login goes to the Secret
+  # registry-edge-publisher in the release namespace once the registry takes a
+  # push from it. Needs registry.address and tenancy.registryPulls.enabled:
+  # the render fails without them. Empty: no node is given a login, and
+  # edge_publisher and any login given before are retired. An operator image
+  # without it ignores it.
   registry: ""
 
 # How the install fences one org from another and from the platform: a hosted

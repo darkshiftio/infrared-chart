@@ -295,8 +295,12 @@ The Helm chart for Infrared (`charts/infrared`), published to
   too, which needs
   `registry.address` and `tenancy.registryPulls.enabled`: the render fails
   without them. The operator writes each node's login, the Secret
-  `ir-org-<org>/edge-node-<name>-registry`, itself; no template renders it, and
-  no rule changed.
+  `ir-org-<org>/edge-node-<name>-registry`, itself, and gives the node
+  `registry.address` to mirror (`edge-registry-mirror`). With it the operator
+  also makes the registry user `edge_publisher` (infrared-operator #184), which
+  writes under `edge/**` alone, and writes its login, the Secret
+  `registry-edge-publisher` in the release namespace, once the registry takes
+  a push from it. No template renders either Secret, and no rule changed.
   `templates/operator/edge-nodes-rbac.yaml`, rendered only when enabled: a
   ClusterRole on `edgenodes`, their status and finalizers, and a Role in
   `edgeNodes.namespace` on `computeinstances.compute.cnrm.cloud.google.com`

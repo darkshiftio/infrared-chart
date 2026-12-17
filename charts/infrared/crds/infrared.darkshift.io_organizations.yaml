@@ -1780,7 +1780,7 @@ spec:
           rule: '!(self.metadata.name in [''platform'', ''infrared'', ''argocd'',
             ''builds'', ''build-credentials'', ''default'', ''system'', ''admin'',
             ''root'', ''public'', ''public-docs'', ''cert-manager'', ''kpack'', ''monitoring'',
-            ''products'', ''new'', ''ate-golden''])'
+            ''products'', ''new'', ''ate-golden'', ''edge''])'
         - message: 'spec.teams is the deprecated name of spec.accessGroups: set one,
             not both (ADR 0049)'
           rule: '!has(self.spec.teams) || size(self.spec.teams) == 0 || !has(self.spec.accessGroups)

@@ -1916,7 +1916,7 @@
         "registry": {
           "type": "string",
           "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?)?$",
-          "description": "The install's registry as nodes reach it (INFRARED_EDGE_NODES_REGISTRY), a host with or without a port and no scheme or path: each EdgeNode with action apply gets a read-only login to it. Needs registry.address and tenancy.registryPulls.enabled. Empty: no node is given one."
+          "description": "The install's registry as nodes reach it (INFRARED_EDGE_NODES_REGISTRY), a host with or without a port and no scheme or path: each EdgeNode with action apply gets a read-only login to it and a mirror of registry.address to it (edge-registry-mirror), and the registry user edge_publisher, whose login is the Secret registry-edge-publisher, writes under edge/** alone. Needs registry.address and tenancy.registryPulls.enabled. Empty: no node is given one, and edge_publisher is retired."
         }
       }
     },

@@ -53,9 +53,12 @@ rules:
   - apiGroups: [compute.cnrm.cloud.google.com]
     resources: [computeinstances]
     verbs: [get, list, watch, create, update, patch, delete]
+  # A node's tailnet Secret: read for its key, and deleted once the node has
+  # reported since its VM was made, its key used (workspace TODO 1074;
+  # infrared-operator api/v0.195.0). Only in this namespace.
   - apiGroups: [""]
     resources: [secrets]
-    verbs: [get]
+    verbs: [get, delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

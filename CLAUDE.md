@@ -314,8 +314,9 @@ The Helm chart for Infrared (`charts/infrared`), published to
   `templates/operator/edge-nodes-rbac.yaml`, rendered only when enabled: a
   ClusterRole on `edgenodes`, their status and finalizers, and a Role in
   `edgeNodes.namespace` on `computeinstances.compute.cnrm.cloud.google.com`
-  (with `delete`, which the operator's bootstrap rule never grants) and `get` on
-  Secrets, each bound to the operator's ServiceAccount. These rights are no
+  (with `delete`, which the operator's bootstrap rule never grants) and `get` and
+  `delete` on Secrets (a node's used tailnet key, deleted once the node has
+  reported; workspace TODO 1074), each bound to the operator's ServiceAccount. These rights are no
   generated rule: the reconciler carries no kubebuilder marker for them. The
   chart never makes that namespace, which Config Connector's setup owns, nor a
   node's tailnet Secret. The CRD comes with `make sync-operator`. The rollout

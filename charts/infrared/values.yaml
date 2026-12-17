@@ -224,8 +224,11 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.62: the builder's Noble
-  # stack 0.0.175, whose run image's glibc (2.39-0ubuntu8.13) clears
+  # to install from a branch of the template. Here v0.1.63: the builder's Noble
+  # stack 0.0.177, whose run image's shadow (1:4.13+dfsg1-4ubuntu3.4) clears
+  # CVE-2026-150246, high with a fix once Grype takes Ubuntu's notice (#115);
+  # v0.1.62 before it: the builder's Noble stack 0.0.175, whose run image's
+  # glibc (2.39-0ubuntu8.13) clears
   # CVE-2026-136270, high with a fix, from every image kpack builds (#112;
   # workspace TODO 1058); v0.1.61 before it: a Postgres for tenants, off by
   # default (#113; infrared-docs-internal ADR 0120); v0.1.60 before it: the
@@ -306,7 +309,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.62
+  templateVersion: v0.1.63
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the

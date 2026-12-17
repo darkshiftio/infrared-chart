@@ -997,6 +997,103 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              edgeNodes:
+                description: |-
+                  EdgeNodes is what the install offers for edge nodes (infrared-docs-internal
+                  ADR 0112): where a node may be built, from which image, in which sizes at
+                  what cost, and what a node is given. The operator writes it from its
+                  settings while the chart's edgeNodes.enabled is on, and clears it while it
+                  is off. Nil: the install builds no edge nodes.
+                properties:
+                  image:
+                    description: |-
+                      Image is the base image a node boots from when its EdgeNode names none,
+                      by its exact name in the project (the chart's edgeNodes.image), such as
+                      edge-node-rke2-v1-37-3-rke2r1-20261217-1. Empty: every EdgeNode names its
+                      own.
+                    type: string
+                  project:
+                    description: |-
+                      Project is the Google Cloud project nodes are built in (the chart's
+                      edgeNodes.project), such as darkshift-preprod.
+                    type: string
+                  region:
+                    description: |-
+                      Region is the Compute Engine region nodes are built in, such as
+                      us-central1: the region of the install's subnetwork for edge nodes when
+                      the chart's edgeNodes.subnetwork names it by its path, else the one
+                      region of zones. Empty: neither says, and a node's zone alone names it.
+                    type: string
+                  registry:
+                    description: |-
+                      Registry is whether a node is given a read-only login to the install's
+                      registry: a registry is named for nodes (the chart's edgeNodes.registry)
+                      and the install runs one of its own.
+                    type: boolean
+                  sizes:
+                    description: |-
+                      Sizes are the sizes a node may be, small, medium and large in that order,
+                      each with its machine, its disk and what it costs.
+                    items:
+                      description: |-
+                        InstallationEdgeNodeSize is one size an edge node may be, and what it is on
+                        Google Cloud.
+                      properties:
+                        diskGB:
+                          description: DiskGB is the boot disk's size, in GB, a balanced
+                            persistent disk.
+                          format: int64
+                          type: integer
+                        machineType:
+                          description: MachineType is the Compute Engine machine type,
+                            such as e2-medium.
+                          type: string
+                        monthlyCost:
+                          description: |-
+                            MonthlyCost is what a node of this size costs a month while it exists, in
+                            US dollars: the VM, its boot disk and its address, before traffic
+                            (infrared-docs-internal docs/edge-nodes/cost.md), such as 31.11.
+                          type: string
+                        name:
+                          description: |-
+                            Name is the size as an EdgeNode's spec.size names it: small, medium or
+                            large.
+                          enum:
+                          - small
+                          - medium
+                          - large
+                          type: string
+                      required:
+                      - diskGB
+                      - machineType
+                      - monthlyCost
+                      - name
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  tailnet:
+                    description: |-
+                      Tailnet is whether a node is given a key to join the install's tailnet:
+                      the install names the tailnet's login server (the chart's
+                      edgeNodes.tailnetLoginServer).
+                    type: boolean
+                  zones:
+                    description: |-
+                      Zones are the Compute Engine zones a node may be built in, sorted (the
+                      chart's edgeNodes.zones), such as us-central1-a. An EdgeNode in a zone
+                      not among them is refused. Empty: any zone of the region.
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: set
+                required:
+                - project
+                - registry
+                - sizes
+                - tailnet
+                type: object
               observedGeneration:
                 format: int64
                 type: integer

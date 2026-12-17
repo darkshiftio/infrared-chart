@@ -1903,6 +1903,16 @@
           "pattern": "^([a-z]([-a-z0-9]{0,61}[a-z0-9])?|projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/regions/[a-z]+-[a-z]+[0-9]+/subnetworks/[a-z]([-a-z0-9]{0,61}[a-z0-9])?)?$",
           "description": "The subnetwork a node's interface is on (INFRARED_EDGE_NODES_SUBNETWORK): a name, taken in project and the node's region, or projects/<project>/regions/<region>/subnetworks/<name>."
         },
+        "zones": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+-[a-z]+[0-9]+-[a-z]$",
+            "maxLength": 63
+          },
+          "description": "The Compute Engine zones a node may be built in (INFRARED_EDGE_NODES_ZONES, rendered only when set; workspace TODO 1074), all in one region, the subnetwork's: the operator offers them on the Installation's status and refuses an EdgeNode in another. Empty: any zone of the subnetwork's region."
+        },
         "serviceAccount": {
           "type": "string",
           "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\\.iam\\.gserviceaccount\\.com)?$",

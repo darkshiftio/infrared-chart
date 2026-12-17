@@ -404,6 +404,13 @@ spec:
               value: {{ .project | quote }}
             - name: INFRARED_EDGE_NODES_SUBNETWORK
               value: {{ .subnetwork | quote }}
+            {{- with .zones }}
+            # The zones a node may be built in (edgeNodes.zones, workspace
+            # TODO 1074): the operator offers them on the Installation's
+            # status and refuses an EdgeNode in another.
+            - name: INFRARED_EDGE_NODES_ZONES
+              value: {{ join "," . | quote }}
+            {{- end }}
             - name: INFRARED_EDGE_NODES_SERVICE_ACCOUNT
               value: {{ .serviceAccount | quote }}
             {{- with .tailnetLoginServer }}

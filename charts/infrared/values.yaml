@@ -667,6 +667,15 @@ edgeNodes:
   # projects/<project>/regions/<region>/subnetworks/<name>, whose region a
   # node's zone must be in.
   subnetwork: ""
+  # -- The Compute Engine zones a node may be built in
+  # (INFRARED_EDGE_NODES_ZONES, comma-joined, rendered only when set;
+  # workspace TODO 1074), all in one region, the subnetwork's, e.g.
+  # [us-central1-a, us-central1-b]. The operator offers them on the
+  # Installation's status (status.edgeNodes), which infrared-api and the UI
+  # read, and refuses an EdgeNode in another zone. It holds no cloud
+  # credential to list a region's zones, hence this list. Empty: any zone of
+  # the subnetwork's region.
+  zones: []
   # -- The Google service account a node runs as, which holds no role
   # (INFRARED_EDGE_NODES_SERVICE_ACCOUNT), e.g.
   # edge-node@darkshift-preprod.iam.gserviceaccount.com.

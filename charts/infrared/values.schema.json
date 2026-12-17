@@ -1556,6 +1556,34 @@
                   "description": "cosign's image, its -dev variant, by digest (INFRARED_COSIGN_IMAGE)."
                 }
               }
+            },
+            "scanMemory": {
+              "type": "string",
+              "pattern": "^(|[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti)?)$",
+              "description": "Grype's memory limit in every evidence Job, the producers' and the rescans', a quantity of at least 1Gi; empty keeps the operator's 4Gi (INFRARED_SECURITY_EVIDENCE_SCAN_MEMORY). Handed on only with enabled."
+            },
+            "rescan": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Daily rescans of what runs (INFRARED_SECURITY_EVIDENCE_RESCAN, operator and API; infrared-docs-internal ADR 0093 D7, D9). Needs enabled.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Scan again each day the stored SBOM of every image a zone runs, append each signed scan to its evidence, and open an Incident, with no investigation, for an image whose newest scan counts a finding its scan at ship did not."
+                },
+                "hourUTC": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 23,
+                  "description": "The hour, UTC, from which each day's rescans start (INFRARED_SECURITY_EVIDENCE_RESCAN_HOUR)."
+                },
+                "concurrency": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16,
+                  "description": "How many rescan Jobs run at once on the install (INFRARED_SECURITY_EVIDENCE_RESCAN_CONCURRENCY)."
+                }
+              }
             }
           }
         }

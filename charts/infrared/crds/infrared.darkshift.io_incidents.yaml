@@ -103,11 +103,14 @@ spec:
                 - info
                 type: string
               source:
-                description: Source is alert (opened by an alert) or manual (opened
-                  by a person).
+                description: |-
+                  Source is alert (opened by an alert), manual (opened by a person) or
+                  evidence (opened when a daily rescan of an image a zone runs finds what
+                  its security evidence did not count when it shipped, ADR 0093 D7).
                 enum:
                 - alert
                 - manual
+                - evidence
                 type: string
               title:
                 minLength: 1

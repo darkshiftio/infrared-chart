@@ -713,9 +713,10 @@ spec:
               securityEvidence:
                 description: |-
                   SecurityEvidence is the org's setting for the security evidence of its
-                  releases (infrared-operator#119): which builds get it, and how long it
-                  is kept. Unset, customer releases get it and it is kept
-                  DefaultEvidenceRetentionDays, so an org made before the setting needs
+                  releases (infrared-operator#119): which builds get it, how long it is
+                  kept, and how long a finding that counts may stay unfixed. Unset,
+                  customer releases get it, it is kept DefaultEvidenceRetentionDays, and
+                  the fix window is its defaults, so an org made before the setting needs
                   no write.
                 properties:
                   builds:
@@ -727,6 +728,40 @@ spec:
                     - customer-releases
                     - none
                     type: string
+                  fixWindow:
+                    description: |-
+                      FixWindow is how many days the org gives itself to fix a finding that
+                      counts in an image it runs. Unset, or a field of it unset, means that
+                      field's default: 3 days for a critical or known-exploited finding, 7
+                      for a high one with a fix (EvidenceFixWindow).
+                    properties:
+                      criticalDays:
+                        description: |-
+                          CriticalDays is the window of a critical finding, with a fix or
+                          without, from 1 to 90. Unset means DefaultEvidenceCriticalDays, 3.
+                        format: int32
+                        maximum: 90
+                        minimum: 1
+                        type: integer
+                      highWithFixDays:
+                        description: |-
+                          HighWithFixDays is the window of a high finding the scanner knows a
+                          fix for, from 1 to 180. Unset means DefaultEvidenceHighWithFixDays, 7.
+                        format: int32
+                        maximum: 180
+                        minimum: 1
+                        type: integer
+                      knownExploitedDays:
+                        description: |-
+                          KnownExploitedDays is the window of a finding listed as exploited in
+                          the wild (CISA's catalog of known exploited vulnerabilities), whatever
+                          its severity and whether or not it has a fix, from 1 to 90. Unset
+                          means DefaultEvidenceKnownExploitedDays, 3.
+                        format: int32
+                        maximum: 90
+                        minimum: 1
+                        type: integer
+                    type: object
                   retentionDays:
                     description: |-
                       RetentionDays is how long the evidence of each image is kept, in whole

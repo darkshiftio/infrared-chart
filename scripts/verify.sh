@@ -3506,7 +3506,7 @@ else bad "a refused Cloudflare credential is printed, or nothing was refused"; f
 # Edge nodes (edgeNodes, infrared-docs-internal ADR 0112): off by default, no
 # variable and no right. On, the operator's switch, the namespace, the
 # project, the subnetwork and the service account, the image, the login
-# server and the registry for nodes only when set; a ClusterRole on
+# server, the zones and the registry for nodes only when set; a ClusterRole on
 # EdgeNodes; and a Role in the edge nodes' namespace alone on
 # ComputeInstances, with delete, and to read Secrets. On without where and as
 # whom nodes are built fails, and so does a registry for nodes without the
@@ -3518,7 +3518,7 @@ edge_registry=(--set registry.address=10.43.0.50:5000 --set tenancy.registryPull
 helm template infrared "$chart" -n infrared "${edge_on[@]}" >"$out/edge-nodes.yaml"
 helm template infrared "$chart" -n infrared "${edge_on[@]}" --set edgeNodes.namespace=edge-factory \
   --set edgeNodes.image=edge-node-rke2-v1-37-3-rke2r1-20261214-1 --set edgeNodes.tailnetLoginServer=https://headscale.example.com/ \
-  >"$out/edge-nodes-full.yaml"
+  --set 'edgeNodes.zones={us-central1-a,us-central1-f}' >"$out/edge-nodes-full.yaml"
 helm template infrared "$chart" -n infrared "${edge_on[@]}" "${edge_registry[@]}" >"$out/edge-nodes-registry.yaml"
 envs edge-nodes
 envs edge-nodes-full
@@ -3540,6 +3540,9 @@ has edge-nodes-full.env "edgeNodes.namespace is handed on" 'INFRARED_EDGE_NODES_
 has edge-nodes-full.env "edgeNodes.image is handed on" 'INFRARED_EDGE_NODES_IMAGE="edge-node-rke2-v1-37-3-rke2r1-20261214-1"'
 has edge-nodes-full.env "edgeNodes.tailnetLoginServer is handed on, its trailing slash trimmed" \
   'INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER="https://headscale.example.com"'
+# The zones a node may be built in (edgeNodes.zones, workspace TODO 1074),
+# comma-joined, which the operator offers on the Installation's status.
+has edge-nodes-full.env "edgeNodes.zones is handed on, comma-joined" 'INFRARED_EDGE_NODES_ZONES="us-central1-a,us-central1-f"'
 check edge-nodes.yaml "edgeNodes.enabled: on the operator alone" '^ +- name: INFRARED_EDGE_NODES$' 1
 # Each node's read-only registry login (edgeNodes.registry, workspace TODO
 # 1044): handed on alone; the operator writes the login, so no object is new.
@@ -3580,6 +3583,8 @@ refuse "an image by its path, not its exact name, fails" "at '/edgeNodes/image'"
   --set edgeNodes.image=projects/darkshift-preprod/global/images/family/edge-node-rke2
 refuse "a service account that is not Google's fails" "at '/edgeNodes/serviceAccount'" --set edgeNodes.serviceAccount=someone@example.com
 refuse "a login server with no scheme fails" "at '/edgeNodes/tailnetLoginServer'" --set edgeNodes.tailnetLoginServer=headscale.example.com
+refuse "a zone for edge nodes that is a region, not a zone, fails" "at '/edgeNodes/zones/0'" --set 'edgeNodes.zones={us-central1}'
+refuse "a zone for edge nodes named twice fails" "at '/edgeNodes/zones'" --set 'edgeNodes.zones={us-central1-a,us-central1-a}'
 refuse "a key of edgeNodes the operator does not read fails" "at '/edgeNodes'" --set edgeNodes.region=us-central1
 refuse "edgeNodes.registry without the install's own registry fails" "edgeNodes.registry needs registry.address" \
   "${edge_on[@]}" "${edge_registry[@]}" --set registry.address=

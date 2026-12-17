@@ -287,9 +287,12 @@ The Helm chart for Infrared (`charts/infrared`), published to
   (`edgeNodes.enabled`), `INFRARED_EDGE_NODES_NAMESPACE`,
   `INFRARED_EDGE_NODES_PROJECT`, `INFRARED_EDGE_NODES_SUBNETWORK` and
   `INFRARED_EDGE_NODES_SERVICE_ACCOUNT` on the operator, only when enabled, and
-  `INFRARED_EDGE_NODES_IMAGE` and `INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER` (a
-  trailing slash trimmed) only when set too; enabled without the project, the
-  subnetwork or the service account fails the render.
+  `INFRARED_EDGE_NODES_IMAGE`, `INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER` (a
+  trailing slash trimmed) and `INFRARED_EDGE_NODES_ZONES` (`edgeNodes.zones`,
+  comma-joined; workspace TODO 1074) only when set too; enabled without the
+  project, the subnetwork or the service account fails the render. The
+  operator writes what the install offers, the zones among it, on the
+  Installation's status itself.
   `INFRARED_EDGE_NODES_REGISTRY` (`edgeNodes.registry`, workspace TODO 1044;
   infrared-operator #164), each node's read-only registry login, only when set
   too, which needs

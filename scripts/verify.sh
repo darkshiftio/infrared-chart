@@ -3575,6 +3575,11 @@ check edge-nodes.yaml "edge nodes: the chart makes no namespace for them, which 
 if [[ "$(crd_at edgenodes '.properties.spec.properties.zone.pattern')" == '"^[a-z]+-[a-z]+[0-9]+-[a-z]$"' ]]; then
   ok "the EdgeNode CRD, from the operator that reads it"
 else bad "the EdgeNode CRD lacks spec.zone (run hack/sync-operator.sh)"; fi
+# What the install offers for edge nodes (workspace TODO 1074; infrared-operator
+# api/v0.190.0): without it the API server drops the operator's status.edgeNodes.
+if [[ "$(crd_at installations '.properties.status.properties.edgeNodes.properties.zones.type')" == '"array"' ]]; then
+  ok "the Installation CRD carries the install's offer for edge nodes, from the operator that writes it"
+else bad "the Installation CRD lacks status.edgeNodes (run hack/sync-operator.sh)"; fi
 refuse "edgeNodes.enabled without the project, the subnetwork and the service account fails" \
   "edgeNodes.enabled needs edgeNodes.project, edgeNodes.subnetwork and edgeNodes.serviceAccount" --set edgeNodes.enabled=true
 refuse "edgeNodes.enabled without the service account fails" "edgeNodes.enabled needs" "${edge_on[@]}" --set edgeNodes.serviceAccount=

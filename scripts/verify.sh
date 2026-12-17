@@ -3584,6 +3584,9 @@ else bad "the EdgeNode CRD lacks spec.zone (run hack/sync-operator.sh)"; fi
 if [[ "$(crd_at installations '.properties.status.properties.edgeNodes.properties.zones.type')" == '"array"' ]]; then
   ok "the Installation CRD carries the install's offer for edge nodes, from the operator that writes it"
 else bad "the Installation CRD lacks status.edgeNodes (run hack/sync-operator.sh)"; fi
+if [[ "$(crd_at installations '.properties.status.properties.edgeNodes.properties.tailnetKeyCommand.type')" == '"string"' ]]; then
+  ok "the Installation CRD carries the install's command for minting a node's tailnet key (infrared-operator api/v0.191.0)"
+else bad "the Installation CRD lacks status.edgeNodes.tailnetKeyCommand (run hack/sync-operator.sh)"; fi
 refuse "edgeNodes.enabled without the project, the subnetwork and the service account fails" \
   "edgeNodes.enabled needs edgeNodes.project, edgeNodes.subnetwork and edgeNodes.serviceAccount" --set edgeNodes.enabled=true
 refuse "edgeNodes.enabled without the service account fails" "edgeNodes.enabled needs" "${edge_on[@]}" --set edgeNodes.serviceAccount=

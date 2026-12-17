@@ -2403,3 +2403,21 @@ security:
       syft: ""
       grype: ""
       cosign: ""
+    # -- Grype's memory limit in every evidence Job, the producers' and the rescans'
+    # (INFRARED_SECURITY_EVIDENCE_SCAN_MEMORY): a quantity of at least 1Gi, what the scan asks for;
+    # empty keeps the operator's 4Gi. Grype killed at its old 2Gi limit left a release without a scan
+    # (2 of 404 to 2026-12-16). Handed on only with enabled.
+    scanMemory: ""
+    rescan:
+      # -- Daily rescans of what runs (INFRARED_SECURITY_EVIDENCE_RESCAN, operator and API;
+      # infrared-docs-internal ADR 0093 D7, D9): each day from hourUTC the operator scans again the
+      # stored SBOM of every image a zone runs with the day's Grype database, at most concurrency at
+      # once, and appends each signed scan to the image's evidence, whose verdict reads the newest;
+      # the API opens an Incident in the org, with no investigation, for an image whose newest scan
+      # counts a finding its scan at ship did not. Needs enabled. Off, nothing is scanned again.
+      enabled: false
+      # -- The hour, UTC, from which each day's rescans start, 0 to 23: Grype's daily database is
+      # out about 07:20 UTC.
+      hourUTC: 8
+      # -- How many rescan Jobs run at once on the install, 1 to 16.
+      concurrency: 2

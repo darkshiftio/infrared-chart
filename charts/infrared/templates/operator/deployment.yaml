@@ -239,6 +239,23 @@ spec:
             - name: INFRARED_COSIGN_IMAGE
               value: {{ . | quote }}
             {{- end }}
+            {{- with .scanMemory }}
+            # Grype's memory limit in every evidence Job (security.evidence.scanMemory).
+            - name: INFRARED_SECURITY_EVIDENCE_SCAN_MEMORY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .rescan }}
+            {{- if .enabled }}
+            # Daily rescans of what runs (security.evidence.rescan, ADR 0093 D7, D9).
+            # Rendered only as "true": the operator refuses "false" and stops.
+            - name: INFRARED_SECURITY_EVIDENCE_RESCAN
+              value: "true"
+            - name: INFRARED_SECURITY_EVIDENCE_RESCAN_HOUR
+              value: {{ .hourUTC | quote }}
+            - name: INFRARED_SECURITY_EVIDENCE_RESCAN_CONCURRENCY
+              value: {{ .concurrency | quote }}
+            {{- end }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if .Values.operator.externalZones }}

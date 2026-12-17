@@ -6,3 +6,9 @@ security:
       syft: registry.example.org/anchore/syft:v1.56.0-debug@sha256:1111111111111111111111111111111111111111111111111111111111111111
       grype: registry.example.org/anchore/grype:v0.121.1-debug@sha256:2222222222222222222222222222222222222222222222222222222222222222
       cosign: registry.example.org/sigstore/cosign:v3.1.4-dev@sha256:3333333333333333333333333333333333333333333333333333333333333333
+    scanMemory: 4Gi
+    # Daily rescans on, at another hour and concurrency (ADR 0093 D7).
+    rescan:
+      enabled: true
+      hourUTC: 9
+      concurrency: 3

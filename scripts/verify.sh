@@ -3571,7 +3571,7 @@ infrared.darkshift.io/edgenodes/status: get,update,patch
 infrared.darkshift.io/edgenodes/finalizers: update" ]]; then ok "edge nodes: the operator's rights on EdgeNodes, across the cluster"
 else bad "edge nodes: the ClusterRole's rules are $(edge_rules edge-nodes ClusterRole | tr '\n' ' ')"; fi
 if [[ "$(edge_rules edge-nodes Role)" == "compute.cnrm.cloud.google.com/computeinstances: get,list,watch,create,update,patch,delete
-/secrets: get" ]]; then ok "edge nodes: ComputeInstances, with delete, and Secrets to read, in the edge nodes' namespace"
+/secrets: get,delete" ]]; then ok "edge nodes: ComputeInstances, with delete, and Secrets to read and to delete a used tailnet key, in the edge nodes' namespace"
 else bad "edge nodes: the Role's rules are $(edge_rules edge-nodes Role | tr '\n' ' ')"; fi
 for pair in edge-nodes:edge-nodes edge-nodes-full:edge-factory; do
   render="${pair%%:*}" ns="${pair##*:}"
@@ -3597,6 +3597,11 @@ else bad "the Installation CRD lacks status.edgeNodes (run hack/sync-operator.sh
 if [[ "$(crd_at installations '.properties.status.properties.edgeNodes.properties.tailnetKeyCommand.type')" == '"string"' ]]; then
   ok "the Installation CRD carries the install's command for minting a node's tailnet key (infrared-operator api/v0.191.0)"
 else bad "the Installation CRD lacks status.edgeNodes.tailnetKeyCommand (run hack/sync-operator.sh)"; fi
+# The node's report (workspace TODO 1074; infrared-operator api/v0.195.0): without it the API server drops what
+# infrared-api writes, and the operator's copy of the VM's instance ID.
+if [[ "$(crd_at edgenodes '.properties.status.properties.report.properties.at.type')" == '"string"' ]]; then
+  ok "the EdgeNode CRD carries the node's report and its VM's instance ID, from the operator that keeps them"
+else bad "the EdgeNode CRD lacks status.report (run hack/sync-operator.sh)"; fi
 refuse "edgeNodes.enabled without the project, the subnetwork and the service account fails" \
   "edgeNodes.enabled needs edgeNodes.project, edgeNodes.subnetwork and edgeNodes.serviceAccount" --set edgeNodes.enabled=true
 refuse "edgeNodes.enabled without the service account fails" "edgeNodes.enabled needs" "${edge_on[@]}" --set edgeNodes.serviceAccount=

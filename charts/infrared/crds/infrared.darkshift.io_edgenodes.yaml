@@ -38,6 +38,10 @@ spec:
       name: Image
       priority: 1
       type: string
+    - jsonPath: .status.report.at
+      name: Reported
+      priority: 1
+      type: date
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
@@ -230,6 +234,15 @@ spec:
                 description: Instance is the ComputeInstance written for the node,
                   while it exists.
                 properties:
+                  id:
+                    description: |-
+                      ID is the VM's instance ID, the number Compute Engine gave it, which
+                      the operator copies from the ComputeInstance's status.instanceId each
+                      time it reads it, such as 1234567890123456789. A VM made again under the
+                      same name has another. infrared-api takes a node's report only from the
+                      VM of this ID (workspace TODO 1074). Empty until Config Connector
+                      reports it.
+                    type: string
                   image:
                     description: Image is the image the VM boots from, as written.
                     type: string
@@ -313,6 +326,145 @@ spec:
                 description: Project is the Google Cloud project the node is built
                   in, or would be.
                 type: string
+              report:
+                description: |-
+                  Report is the node's last report of itself and its zones, which
+                  infrared-api writes when the node posts one (workspace TODO 1074).
+                  Once the node has reported since its VM was made, the operator deletes
+                  the node's tailnet Secret: the key in it is used.
+                properties:
+                  at:
+                    description: |-
+                      At is when infrared-api took the report. A node that has not reported
+                      for three minutes reads as not reporting.
+                    format: date-time
+                    type: string
+                  node:
+                    description: Node is what the node says of itself.
+                    properties:
+                      agentVersion:
+                        description: |-
+                          AgentVersion is the version of the node's agent that sent the report,
+                          such as 1.
+                        maxLength: 64
+                        type: string
+                      bootedAt:
+                        description: BootedAt is when the node last booted.
+                        format: date-time
+                        type: string
+                      image:
+                        description: |-
+                          Image is the base image the node booted from, by its exact name, such
+                          as edge-node-rke2-v1-37-3-rke2r1-20261218-1.
+                        maxLength: 253
+                        type: string
+                      rke2Version:
+                        description: |-
+                          RKE2Version is the version of RKE2 the node runs, such as
+                          v1.37.3+rke2r1.
+                        maxLength: 64
+                        type: string
+                      tailnetAddress:
+                        description: |-
+                          TailnetAddress is the node's address on the install's tailnet, such as
+                          100.64.0.16, where its zones answer platform admins. infrared-api shows
+                          it to platform admins alone.
+                        maxLength: 64
+                        type: string
+                    type: object
+                  zones:
+                    description: |-
+                      Zones are the node's zones, one for each Argo CD Application of a zone
+                      on the node, as the node's Argo CD has them. Empty while the node holds
+                      no zone.
+                    items:
+                      description: |-
+                        EdgeNodeReportZone is one zone on a node as the node's Argo CD has it: the
+                        fields of its Application that infrared-operator's ZoneObserver reads of a
+                        zone's Application on the management cluster.
+                      properties:
+                        checks:
+                          description: |-
+                            Checks are the zone's checks as the node ran them, its verify and its
+                            guard.checks, each made through the zone's own listener on the node's
+                            edge, as a visitor's request goes. Empty until the node runs them
+                            (workspace TODO 1074, slice 6).
+                          items:
+                            description: |-
+                              EdgeNodeReportCheck is one of a zone's checks as the node ran it: the node's
+                              word, as its report is.
+                            properties:
+                              at:
+                                description: At is when the node made the request.
+                                format: date-time
+                                type: string
+                              message:
+                                description: Message says what the node's request
+                                  found.
+                                maxLength: 1024
+                                type: string
+                              passed:
+                                description: |-
+                                  Passed is true when the answer was what the check wants: its status,
+                                  and the text its body must hold, {version} included.
+                                type: boolean
+                              status:
+                                description: Status is the HTTP status of the node's
+                                  request; 0 when it got none.
+                                format: int32
+                                type: integer
+                              url:
+                                description: URL is the address the check asks, as
+                                  the zone's check names it.
+                                maxLength: 2048
+                                type: string
+                            required:
+                            - url
+                            type: object
+                          maxItems: 32
+                          type: array
+                        health:
+                          description: |-
+                            Health is the Application's health status as Argo CD writes it:
+                            Healthy, Progressing, Degraded, Suspended, Missing or Unknown.
+                          maxLength: 64
+                          type: string
+                        images:
+                          description: |-
+                            Images are the images the zone runs, as the Application's
+                            status.summary.images lists them.
+                          items:
+                            maxLength: 512
+                            type: string
+                          maxItems: 64
+                          type: array
+                        name:
+                          description: Name is the zone, as the node names it, such
+                            as site.
+                          maxLength: 253
+                          minLength: 1
+                          type: string
+                        revision:
+                          description: |-
+                            Revision is the revision the Application last synced, such as the
+                            digest of the zone's artifact, sha256:<hex>.
+                          maxLength: 256
+                          type: string
+                        sync:
+                          description: |-
+                            Sync is the Application's sync status as Argo CD writes it: Synced,
+                            OutOfSync or Unknown.
+                          maxLength: 64
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    maxItems: 64
+                    type: array
+                required:
+                - at
+                - node
+                type: object
             type: object
         required:
         - spec

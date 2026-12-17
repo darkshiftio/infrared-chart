@@ -1333,6 +1333,14 @@ billing:
       product: add_ons.product.usd
       # -- One custom domain (INFRARED_BILLING_PRICE_DOMAIN).
       customDomain: add_ons.custom_domain.usd
+      # -- The self-hosted licence's platform fee, yearly
+      # (INFRARED_BILLING_PRICE_LICENSE_PLATFORM; infrared-docs-internal ADR
+      # 0119). The licence is sold only with licenseShop.signingKey and the
+      # API's rollout flag licenseShop; empty sells none.
+      licensePlatform: license.business.platform_yearly_usd
+      # -- The self-hosted licence's seat, yearly
+      # (INFRARED_BILLING_PRICE_LICENSE_SEAT). Empty sells no licence.
+      licenseSeat: license.business.seat_yearly_usd
     # -- When the plan began on this install (INFRARED_BILLING_ENROLL_FROM),
     # RFC 3339, such as 2027-01-15T00:00:00Z. Required when enabled: a
     # self-service org made before it is grandfathered, never put on the plan
@@ -1349,6 +1357,20 @@ billing:
     # -- Orgs never put on the plan, by name (INFRARED_BILLING_EXEMPT_ORGS):
     # the install's own, and any Darkshift pays for.
     exemptOrgs: []
+
+# The licence shop (infrared-docs-internal ADR 0119, Buying a key): an install
+# with billing.stripe sells self-hosted licences through the provider's
+# Checkout and signs each one's key. The API sells nothing until its rollout
+# flag licenseShop is set in api.flags.
+licenseShop:
+  signingKey:
+    # -- An existing Secret in the release namespace whose key signing-key
+    # holds the base64 of the Ed25519 private key (64 bytes) or seed (32 bytes)
+    # the install signs licences with, mounted read-only into the API
+    # (INFRARED_LICENSE_SIGNING_KEY_FILE). A sandbox provider key must come with
+    # a key of its own, and a live one with the production key: the API refuses
+    # to start otherwise. Empty mounts nothing, and the shop answers 503.
+    existingSecret: ""
 
 runner:
   # -- How agent steps' tools are checked (INFRARED_RUNNER_PERMISSIONS, operator; the runner's

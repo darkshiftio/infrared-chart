@@ -58,6 +58,13 @@ one that does not. Read once at start: a rotated key needs a restart. */}}
 {{- $volumes = append $volumes (dict "name" "billing-stripe" "secret" (dict "secretName" .Values.billing.stripe.secretName)) }}
 {{- $mounts = append $mounts (dict "name" "billing-stripe" "mountPath" "/var/run/infrared/billing-stripe" "readOnly" true) }}
 {{- end }}
+{{- with .Values.licenseShop.signingKey.existingSecret }}
+{{- /* The licence shop's signing key (licenseShop.signingKey, infrared-docs-internal
+ADR 0119): required once named, so an install told to sell does not start as
+one that does not. Read once at start: a rotated key needs a restart. */}}
+{{- $volumes = append $volumes (dict "name" "license-signing" "secret" (dict "secretName" . "items" (list (dict "key" "signing-key" "path" "signing-key")))) }}
+{{- $mounts = append $mounts (dict "name" "license-signing" "mountPath" "/var/run/infrared/license-signing" "readOnly" true) }}
+{{- end }}
 {{- with .Values.api.mail.passwordSecret.name }}
 {{- /* The mail sender's password (api.mail.passwordSecret), read once at start. */}}
 {{- $volumes = append $volumes (dict "name" "mail" "secret" (dict "secretName" . "items" (list (dict "key" $.Values.api.mail.passwordSecret.key "path" "password")))) }}
@@ -229,6 +236,14 @@ spec:
             - name: INFRARED_BILLING_PRICE_DOMAIN
               value: {{ . | quote }}
             {{- end }}
+            {{- with .prices.licensePlatform }}
+            - name: INFRARED_BILLING_PRICE_LICENSE_PLATFORM
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .prices.licenseSeat }}
+            - name: INFRARED_BILLING_PRICE_LICENSE_SEAT
+              value: {{ . | quote }}
+            {{- end }}
             - name: INFRARED_BILLING_ENROLL_FROM
               value: {{ required "billing.stripe.enrollFrom is required when billing.stripe.enabled is true: when the plan began on this install (RFC 3339, such as 2027-01-15T00:00:00Z); orgs made before it are never put on the plan by themselves" .enrollFrom | quote }}
             - name: INFRARED_BILLING_TRIAL
@@ -242,6 +257,13 @@ spec:
               value: {{ join "," . | quote }}
             {{- end }}
             {{- end }}
+            {{- end }}
+            {{- if .Values.licenseShop.signingKey.existingSecret }}
+            # The key the licence shop signs the licences it sells with
+            # (licenseShop.signingKey, infrared-docs-internal ADR 0119).
+            # Nothing is sold while the API's rollout flag licenseShop is off.
+            - name: INFRARED_LICENSE_SIGNING_KEY_FILE
+              value: "/var/run/infrared/license-signing/signing-key"
             {{- end }}
             {{- with $c.defaultMonthlyBudgetUSD }}
             # The monthly agent budget, in US dollars, the API gives an org it

@@ -1,0 +1,250 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: licenses.infrared.darkshift.io
+spec:
+  group: infrared.darkshift.io
+  names:
+    kind: License
+    listKind: LicenseList
+    plural: licenses
+    shortNames:
+    - irlic
+    singular: license
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.org
+      name: Org
+      type: string
+    - jsonPath: .spec.plan
+      name: Plan
+      type: string
+    - jsonPath: .spec.seats
+      name: Seats
+      type: integer
+    - jsonPath: .status.state
+      name: State
+      type: string
+    - jsonPath: .status.expiresAt
+      name: Expires
+      type: date
+    - jsonPath: .spec.sandbox
+      name: Sandbox
+      priority: 1
+      type: boolean
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          License is a self-hosted licence an org bought on the hosted plane, through
+          the payment provider (infrared-docs-internal ADR 0119, Buying a key). The
+          API writes it and mints its token; no controller reconciles it.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              LicenseSpec is a self-hosted licence an org bought on the hosted plane
+              (infrared-docs-internal ADR 0119, Buying a key): what it grants and the
+              payment provider's objects that pay for it.
+            properties:
+              checkoutSessionID:
+                description: CheckoutSessionID is the provider's checkout that buys
+                  it.
+                maxLength: 255
+                type: string
+              clusters:
+                description: |-
+                  Clusters caps the install's workload clusters, the claims' clusters;
+                  0 means no cap.
+                format: int32
+                minimum: 0
+                type: integer
+              customer:
+                description: Customer is the name the licence is for, its claims'
+                  customer.
+                maxLength: 200
+                minLength: 1
+                type: string
+              customerID:
+                description: CustomerID is the provider's customer, the buying org's.
+                maxLength: 255
+                type: string
+              org:
+                description: Org is the org on the hosted plane that bought it.
+                maxLength: 63
+                minLength: 1
+                type: string
+              orgs:
+                description: Orgs caps the install's orgs, the claims' orgs; 0 means
+                  no cap.
+                format: int32
+                minimum: 0
+                type: integer
+              plan:
+                description: Plan names the offering, the claims' plan, e.g. business.
+                maxLength: 63
+                minLength: 1
+                type: string
+              provider:
+                description: 'Provider is the payment provider: stripe.'
+                enum:
+                - stripe
+                type: string
+              sandbox:
+                description: |-
+                  Sandbox is true when the provider's objects are a sandbox's: nothing is
+                  charged, and a sandbox licence is never signed with the production key.
+                type: boolean
+              seats:
+                description: Seats is how many seats were bought.
+                format: int32
+                minimum: 1
+                type: integer
+              subscriptionID:
+                description: |-
+                  SubscriptionID is the provider's subscription that pays for it, set once
+                  the checkout completes.
+                maxLength: 255
+                type: string
+            required:
+            - customer
+            - org
+            - plan
+            - provider
+            - seats
+            type: object
+          status:
+            description: |-
+              LicenseStatus is the licence's state as the API last read it from the
+              payment provider, and its current token.
+            properties:
+              conditions:
+                description: 'Conditions: Ready is True while the licence is active
+                  with a token.'
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              expiresAt:
+                description: |-
+                  ExpiresAt is the current token's expiry: the paid period's end plus the
+                  grace.
+                format: date-time
+                type: string
+              issuedAt:
+                description: IssuedAt is when the current token was minted.
+                format: date-time
+                type: string
+              licenseID:
+                description: LicenseID is the current token's claims' id.
+                maxLength: 255
+                type: string
+              periodEnd:
+                description: |-
+                  PeriodEnd is the end of the paid period the current token was minted
+                  for; a renewal moves it and mints the next token.
+                format: date-time
+                type: string
+              secretName:
+                description: |-
+                  SecretName is the Secret, in Infrared's namespace, whose key license
+                  holds the current token.
+                maxLength: 253
+                type: string
+              state:
+                description: State is pending, active, lapsed or canceled.
+                enum:
+                - pending
+                - active
+                - lapsed
+                - canceled
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: 'a License is named by a DNS label: lower-case letters, digits
+            and hyphens, at most 63 characters'
+          rule: size(self.metadata.name) <= 63 && self.metadata.name.matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+    served: true
+    storage: true
+    subresources:
+      status: {}

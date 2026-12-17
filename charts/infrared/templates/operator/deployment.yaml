@@ -417,6 +417,16 @@ spec:
             - name: INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER
               value: {{ trimSuffix "/" . | quote }}
             {{- end }}
+            {{- with .tailnetKeyCommand }}
+            {{- if not $.Values.edgeNodes.tailnetLoginServer }}
+            {{- fail "edgeNodes.tailnetKeyCommand needs edgeNodes.tailnetLoginServer: a key is minted only for a tailnet nodes join" }}
+            {{- end }}
+            # The command a platform admin runs to mint a node's tailnet key
+            # (edgeNodes.tailnetKeyCommand, workspace TODO 1074): offered on the
+            # Installation's status, never run by the operator.
+            - name: INFRARED_EDGE_NODES_TAILNET_KEY_COMMAND
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .registry }}
             {{- if not $.Values.registry.address }}
             {{- fail "edgeNodes.registry needs registry.address: a node signs in to the install's own registry" }}

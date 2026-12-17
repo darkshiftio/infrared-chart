@@ -685,6 +685,16 @@ edgeNodes:
   # trailing slash trimmed: a node is given it with its tailnet key. Empty: no
   # node is given a key.
   tailnetLoginServer: ""
+  # -- The command a platform admin runs on their own machine to mint a node's
+  # tailnet key (INFRARED_EDGE_NODES_TAILNET_KEY_COMMAND, rendered only when
+  # set; workspace TODO 1074): it prints one key, good once, for the tag
+  # tag:edge-node, and nothing else. The operator never runs it: it offers it
+  # on the Installation's status, and infrared-api shows platform admins, for a
+  # node whose apply waits for its key, this command piped straight into the
+  # node's tailnet Secret, so the key is never printed. One line, at most 1024
+  # characters. Needs tailnetLoginServer. Empty: the UI shows the Secret to
+  # write and says a platform admin mints the key on the tailnet's Headscale.
+  tailnetKeyCommand: ""
   # -- The install's registry as nodes reach it (INFRARED_EDGE_NODES_REGISTRY,
   # rendered only when set; workspace TODO 1044): a host with or without a
   # port and no scheme or path, e.g.

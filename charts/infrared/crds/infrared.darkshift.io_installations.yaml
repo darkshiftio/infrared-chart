@@ -1077,8 +1077,21 @@ spec:
                     description: |-
                       Tailnet is whether a node is given a key to join the install's tailnet:
                       the install names the tailnet's login server (the chart's
-                      edgeNodes.tailnetLoginServer).
+                      edgeNodes.tailnetLoginServer). Then apply makes no VM before a platform
+                      admin writes the node's key to its Secret (reason TailnetKeyPending).
                     type: boolean
+                  tailnetKeyCommand:
+                    description: |-
+                      TailnetKeyCommand is the install's command for a node's tailnet key
+                      (the chart's edgeNodes.tailnetKeyCommand), set while Tailnet is true,
+                      for infrared-api to show platform admins alone: one line a platform
+                      admin runs on their own machine, which prints one key, good once, for
+                      tag:edge-node, and nothing else, so it can be piped straight into the
+                      node's tailnet Secret and never shown. The operator never runs it. It
+                      holds no credential: whoever runs it signs in as themselves. Empty: the
+                      install offers none.
+                    maxLength: 1024
+                    type: string
                   zones:
                     description: |-
                       Zones are the Compute Engine zones a node may be built in, sorted (the

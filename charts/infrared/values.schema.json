@@ -1923,6 +1923,12 @@
           "pattern": "^(https?://[^/\\s?#@]+(/[^\\s?#]*)?)?$",
           "description": "The tailnet's login server, Headscale's address (INFRARED_EDGE_NODES_TAILNET_LOGIN_SERVER), http or https and a host. Empty: no node is given a tailnet key."
         },
+        "tailnetKeyCommand": {
+          "type": "string",
+          "pattern": "^[^\\n\\r]*$",
+          "maxLength": 1024,
+          "description": "The command a platform admin runs on their own machine to mint a node's tailnet key, printing one key good once for tag:edge-node and nothing else (INFRARED_EDGE_NODES_TAILNET_KEY_COMMAND, rendered only when set): the operator offers it and never runs it; infrared-api shows it piped straight into the node's tailnet Secret. One line. Needs tailnetLoginServer. Empty: none is shown."
+        },
         "registry": {
           "type": "string",
           "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?)?$",

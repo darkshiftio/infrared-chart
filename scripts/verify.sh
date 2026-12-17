@@ -3506,7 +3506,7 @@ else bad "a refused Cloudflare credential is printed, or nothing was refused"; f
 # Edge nodes (edgeNodes, infrared-docs-internal ADR 0112): off by default, no
 # variable and no right. On, the operator's switch, the namespace, the
 # project, the subnetwork and the service account, the image, the login
-# server, the zones and the registry for nodes only when set; a ClusterRole on
+# server, the zones, the key command and the registry for nodes only when set; a ClusterRole on
 # EdgeNodes; and a Role in the edge nodes' namespace alone on
 # ComputeInstances, with delete, and to read Secrets. On without where and as
 # whom nodes are built fails, and so does a registry for nodes without the
@@ -3518,7 +3518,8 @@ edge_registry=(--set registry.address=10.43.0.50:5000 --set tenancy.registryPull
 helm template infrared "$chart" -n infrared "${edge_on[@]}" >"$out/edge-nodes.yaml"
 helm template infrared "$chart" -n infrared "${edge_on[@]}" --set edgeNodes.namespace=edge-factory \
   --set edgeNodes.image=edge-node-rke2-v1-37-3-rke2r1-20261214-1 --set edgeNodes.tailnetLoginServer=https://headscale.example.com/ \
-  --set 'edgeNodes.zones={us-central1-a,us-central1-f}' >"$out/edge-nodes-full.yaml"
+  --set 'edgeNodes.zones={us-central1-a,us-central1-f}' --set 'edgeNodes.tailnetKeyCommand=mint-edge-key --tag tag:edge-node' \
+  >"$out/edge-nodes-full.yaml"
 helm template infrared "$chart" -n infrared "${edge_on[@]}" "${edge_registry[@]}" >"$out/edge-nodes-registry.yaml"
 envs edge-nodes
 envs edge-nodes-full
@@ -3543,6 +3544,9 @@ has edge-nodes-full.env "edgeNodes.tailnetLoginServer is handed on, its trailing
 # The zones a node may be built in (edgeNodes.zones, workspace TODO 1074),
 # comma-joined, which the operator offers on the Installation's status.
 has edge-nodes-full.env "edgeNodes.zones is handed on, comma-joined" 'INFRARED_EDGE_NODES_ZONES="us-central1-a,us-central1-f"'
+# The command a platform admin runs to mint a node's tailnet key (edgeNodes.tailnetKeyCommand, workspace TODO 1074):
+# handed on as it is, and only beside a login server.
+has edge-nodes-full.env "edgeNodes.tailnetKeyCommand is handed on" 'INFRARED_EDGE_NODES_TAILNET_KEY_COMMAND="mint-edge-key --tag tag:edge-node"'
 check edge-nodes.yaml "edgeNodes.enabled: on the operator alone" '^ +- name: INFRARED_EDGE_NODES$' 1
 # Each node's read-only registry login (edgeNodes.registry, workspace TODO
 # 1044): handed on alone; the operator writes the login, so no object is new.
@@ -3580,6 +3584,9 @@ else bad "the EdgeNode CRD lacks spec.zone (run hack/sync-operator.sh)"; fi
 if [[ "$(crd_at installations '.properties.status.properties.edgeNodes.properties.zones.type')" == '"array"' ]]; then
   ok "the Installation CRD carries the install's offer for edge nodes, from the operator that writes it"
 else bad "the Installation CRD lacks status.edgeNodes (run hack/sync-operator.sh)"; fi
+if [[ "$(crd_at installations '.properties.status.properties.edgeNodes.properties.tailnetKeyCommand.type')" == '"string"' ]]; then
+  ok "the Installation CRD carries the install's command for minting a node's tailnet key (infrared-operator api/v0.191.0)"
+else bad "the Installation CRD lacks status.edgeNodes.tailnetKeyCommand (run hack/sync-operator.sh)"; fi
 refuse "edgeNodes.enabled without the project, the subnetwork and the service account fails" \
   "edgeNodes.enabled needs edgeNodes.project, edgeNodes.subnetwork and edgeNodes.serviceAccount" --set edgeNodes.enabled=true
 refuse "edgeNodes.enabled without the service account fails" "edgeNodes.enabled needs" "${edge_on[@]}" --set edgeNodes.serviceAccount=
@@ -3588,6 +3595,8 @@ refuse "an image by its path, not its exact name, fails" "at '/edgeNodes/image'"
   --set edgeNodes.image=projects/darkshift-preprod/global/images/family/edge-node-rke2
 refuse "a service account that is not Google's fails" "at '/edgeNodes/serviceAccount'" --set edgeNodes.serviceAccount=someone@example.com
 refuse "a login server with no scheme fails" "at '/edgeNodes/tailnetLoginServer'" --set edgeNodes.tailnetLoginServer=headscale.example.com
+refuse "a command to mint tailnet keys without a login server fails" "edgeNodes.tailnetKeyCommand needs edgeNodes.tailnetLoginServer" \
+  "${edge_on[@]}" --set edgeNodes.tailnetKeyCommand=mint-edge-key
 refuse "a zone for edge nodes that is a region, not a zone, fails" "at '/edgeNodes/zones/0'" --set 'edgeNodes.zones={us-central1}'
 refuse "a zone for edge nodes named twice fails" "at '/edgeNodes/zones'" --set 'edgeNodes.zones={us-central1-a,us-central1-a}'
 refuse "a key of edgeNodes the operator does not read fails" "at '/edgeNodes'" --set edgeNodes.region=us-central1

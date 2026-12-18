@@ -250,6 +250,83 @@ spec:
                   install's settings name it: projects/<project>/global/images/<name>.
                   The image of a node already built is status.instance.image.
                 type: string
+              index:
+                description: |-
+                  Index is the node's index as the operator last wrote it, from the zones
+                  placed on the node's Cluster and what their Releases published
+                  (workspace TODO 1074, slice 6). The operator carries it forward on each
+                  pass; destroy and the node's deletion drop it.
+                properties:
+                  digest:
+                    description: |-
+                      Digest is the digest of the index artifact the operator pushed,
+                      sha256:<hex>: edge/<org>/<node>/index:current.
+                    maxLength: 128
+                    type: string
+                  message:
+                    description: |-
+                      Message says which zones placed on the node the index leaves out and
+                      why: nothing published yet, a name or a port the node cannot take.
+                    maxLength: 1024
+                    type: string
+                  pushedAt:
+                    description: PushedAt is when it was pushed.
+                    format: date-time
+                    type: string
+                  zones:
+                    description: |-
+                      Zones are the zones the index names, sorted by name: the address of each
+                      for platform admins, its port on the node's tailnet address, is here.
+                    items:
+                      description: EdgeNodeIndexZone is one zone as the node's index
+                        names it.
+                      properties:
+                        artifact:
+                          description: Artifact is the zone's manifests by digest,
+                            as the index names them.
+                          type: string
+                        name:
+                          description: Name is the zone, a DNS label of at most 40
+                            characters.
+                          type: string
+                        port:
+                          description: |-
+                            Port is the zone's port on the node's tailnet address, in 8101-8164. It
+                            is kept for the zone while the index names it, and is where the zone
+                            answers platform admins: http://<status.report.node.tailnetAddress>:<port>/.
+                          format: int32
+                          maximum: 8164
+                          minimum: 8101
+                          type: integer
+                        product:
+                          description: Product is the Product the zone belongs to.
+                          type: string
+                        service:
+                          description: Service and ServicePort are what the zone's
+                            route goes to.
+                          type: string
+                        servicePort:
+                          format: int32
+                          type: integer
+                        version:
+                          description: Version is the version the index names for
+                            the zone.
+                          type: string
+                      required:
+                      - artifact
+                      - name
+                      - port
+                      - product
+                      - service
+                      - servicePort
+                      - version
+                      type: object
+                    maxItems: 64
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                type: object
               instance:
                 description: Instance is the ComputeInstance written for the node,
                   while it exists.

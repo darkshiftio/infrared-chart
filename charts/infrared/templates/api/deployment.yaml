@@ -315,6 +315,14 @@ spec:
             - name: INFRARED_SECURITY_EVIDENCE_RESCAN
               value: "true"
             {{- end }}
+            {{- if and .Values.security.evidence.enabled (dig "platform" "enabled" false .Values.security.evidence) }}
+            # The platform's own images get evidence (security.evidence.platform.enabled,
+            # ADR 0093 D1, D9): the API stops leaving the platform out of what awaits
+            # evidence, a cut's badge and the images its rescans' Incidents watch. An
+            # older API ignores it. Rendered only as "true".
+            - name: INFRARED_SECURITY_EVIDENCE_PLATFORM
+              value: "true"
+            {{- end }}
             {{- if .Values.oidc.enabled }}
             # Infrared as the OpenID Connect provider of the install's own tools
             # (oidc.enabled, ADR 0053), at the Installation's sign-in URL's

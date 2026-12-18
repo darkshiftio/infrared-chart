@@ -256,6 +256,14 @@ spec:
               value: {{ .concurrency | quote }}
             {{- end }}
             {{- end }}
+            {{- with .platform }}
+            {{- if .enabled }}
+            # The platform's own images get evidence (security.evidence.platform, ADR 0093
+            # D1, D9). Rendered only as "true": the operator refuses "false" and stops.
+            - name: INFRARED_SECURITY_EVIDENCE_PLATFORM
+              value: "true"
+            {{- end }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if .Values.operator.externalZones }}

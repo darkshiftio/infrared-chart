@@ -193,6 +193,10 @@ helm template infrared "$chart" -n infrared --set operator.moveIssueToHydratedRe
 # Security evidence: the switch and the producers' images, handed on only with enabled.
 helm template infrared "$chart" -n infrared -f "$chart/ci/security-evidence-values.yaml" >"$out/security-evidence.yaml"
 helm template infrared "$chart" -n infrared --set security.evidence.images.syft=registry.example.org/anchore/syft:v1.56.0-debug@sha256:1111111111111111111111111111111111111111111111111111111111111111 >"$out/security-evidence-off.yaml"
+# The platform's own images get evidence (security.evidence.platform, ADR 0093 D1): only with
+# security.evidence.enabled too, so neither switch alone turns it on.
+helm template infrared "$chart" -n infrared --set security.evidence.enabled=true >"$out/security-evidence-no-platform.yaml"
+helm template infrared "$chart" -n infrared --set security.evidence.platform.enabled=true >"$out/security-evidence-platform-alone.yaml"
 # Agent steps on Amazon Bedrock for the orgs that ask (runner.bedrock.enabled).
 helm template infrared "$chart" -n infrared --set runner.bedrock.enabled=true >"$out/bedrock.yaml"
 # Agent steps on the Anthropic API by each org's federation, keyless (runner.anthropicFederation, ADR 0106).
@@ -287,7 +291,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -296,7 +300,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -606,6 +610,14 @@ has security-evidence.env "Syft's image as given" 'INFRARED_SYFT_IMAGE="registry
 has security-evidence.env "Grype's image as given" 'INFRARED_GRYPE_IMAGE="registry.example.org/anchore/grype:v0.121.1-debug@sha256:2222222222222222222222222222222222222222222222222222222222222222"'
 has security-evidence.env "cosign's image as given" 'INFRARED_COSIGN_IMAGE="registry.example.org/sigstore/cosign:v3.1.4-dev@sha256:3333333333333333333333333333333333333333333333333333333333333333"'
 check security-evidence-off.env "the producers' images without enabled hand on nothing" '^INFRARED_(SECURITY_EVIDENCE|SYFT_IMAGE|GRYPE_IMAGE|COSIGN_IMAGE)=' 0
+# The platform's own images (security.evidence.platform, ADR 0093 D1): off by default; on with
+# enabled, "true" for the operator and the API alike; enabled alone, or the platform's switch
+# alone, hands on nothing of it.
+check defaults.env "no platform evidence by default" '^INFRARED_SECURITY_EVIDENCE_PLATFORM=' 0
+has security-evidence.env "the platform's evidence on, for the operator and the API" 'INFRARED_SECURITY_EVIDENCE_PLATFORM="true"' 2
+check security-evidence-no-platform.env "security evidence alone turns no platform evidence on" '^INFRARED_SECURITY_EVIDENCE_PLATFORM=' 0
+has security-evidence-no-platform.env "security evidence alone is still on, for the operator" 'INFRARED_SECURITY_EVIDENCE="true"'
+check security-evidence-platform-alone.env "the platform's switch without enabled hands on nothing" '^INFRARED_SECURITY_EVIDENCE(_PLATFORM)?=' 0
 # Agent steps as Agent Substrate actors (runner.actors, ADR 0089): the operator's
 # value, whose hosts are the runners' egress hosts unless named, and the router's
 # pod certificate and trust bundle, mounted only then.
@@ -1842,6 +1854,8 @@ refuse "summaryvideo.store objectStore without summary videos fails" "summaryvid
 refuse "operator.moveIssueToHydratedRepo as a string fails" "at '/operator/moveIssueToHydratedRepo'" --set-string operator.moveIssueToHydratedRepo=true
 refuse "security.evidence.enabled as a string fails" "at '/security/evidence/enabled'" --set-string security.evidence.enabled=true
 refuse "a producer image not pinned by digest fails" "at '/security/evidence/images/syft'" --set security.evidence.images.syft=anchore/syft:latest
+refuse "security.evidence.platform.enabled as a string fails" "at '/security/evidence/platform/enabled'" \
+  --set-string security.evidence.platform.enabled=true
 refuse "a component left out twice fails" "at '/components/disabled'" --set 'components.disabled={infisical,infisical}'
 refuse "a component name in capitals fails" "at '/components/disabled/0'" --set 'components.disabled={Infisical}'
 refuse "gitea.enabled as a string fails" "at '/gitea/enabled'" --set-string gitea.enabled=true

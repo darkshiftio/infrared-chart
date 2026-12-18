@@ -1584,6 +1584,17 @@
                   "description": "How many rescan Jobs run at once on the install (INFRARED_SECURITY_EVIDENCE_RESCAN_CONCURRENCY)."
                 }
               }
+            },
+            "platform": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The platform's own images get evidence (INFRARED_SECURITY_EVIDENCE_PLATFORM, operator and API; infrared-docs-internal ADR 0093 D1, D2, D9). Needs enabled.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Make each platform Release's evidence of its components' images once its first zone starts promoting it, count what the platform runs for retention and the daily rescans, and stop the API leaving the platform out."
+                }
+              }
             }
           }
         }

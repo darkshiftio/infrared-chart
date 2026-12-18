@@ -52,8 +52,12 @@ spec:
           EdgeNode is one edge node: one VM for an org, in its namespace
           (ir-org-<org>), which the operator builds as one Config Connector
           ComputeInstance in Config Connector's namespace for edge nodes, and deletes
-          with it (infrared-docs-internal ADR 0112). Its reconciler runs only while
-          the install turns edge nodes on (the chart's edgeNodes.enabled).
+          with it (infrared-docs-internal ADR 0112). Under plan and apply the
+          operator writes the node's Cluster, edge-node-<name> (EdgeNodeClusterName),
+          a Cluster that pulls and that its org places zones on; a node Destroyed
+          keeps it only while zones of its org name it, and deleting the EdgeNode
+          deletes it. Its reconciler runs only while the install turns edge nodes on
+          (the chart's edgeNodes.enabled).
         properties:
           apiVersion:
             description: |-
@@ -84,11 +88,27 @@ spec:
                   shows the objects apply would write and what they cost, and spends
                   nothing; apply builds the node, which spends from the moment its VM
                   exists; destroy deletes it, its VM and its boot disk. Deleting the
-                  EdgeNode destroys the node too.
+                  EdgeNode destroys the node too. destroy, and the deletion, wait while
+                  zones of the node's org are placed on its Cluster, unless
+                  confirmZonesDown holds the node's name.
                 enum:
                 - plan
                 - apply
                 - destroy
+                type: string
+              confirmZonesDown:
+                description: |-
+                  ConfirmZonesDown, set to this EdgeNode's own name by a person, lets
+                  destroy and the EdgeNode's deletion go on while zones are placed on the
+                  node's Cluster, and takes those zones down with the node: they stay
+                  placed, and run nowhere, until the node is built again or they are moved
+                  to another cluster; the deletion deletes the Cluster too. Empty, destroy
+                  and the deletion wait while any zone is placed there (reason
+                  ZonesPlaced), as a Cluster's deletion waits for its environments
+                  (infrared-docs-internal ADR 0048). infrared-api writes it from the
+                  request of each change of action, so a name typed for one destroy never
+                  confirms the next.
+                maxLength: 53
                 type: string
               exposure:
                 default: tailnet
@@ -474,6 +494,10 @@ spec:
             digits and hyphens, at most 53 characters, so edge-node-<name> is a Compute
             Engine name
           rule: size(self.metadata.name) <= 53 && self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$')
+        - message: spec.confirmZonesDown is the EdgeNode's own name, typed to take
+            the zones placed on the node down with it
+          rule: '!has(self.spec.confirmZonesDown) || self.spec.confirmZonesDown ==
+            self.metadata.name'
     served: true
     storage: true
     subresources:

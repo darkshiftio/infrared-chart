@@ -32,6 +32,10 @@ spec:
     - jsonPath: .spec.owner.org
       name: Owner
       type: string
+    - jsonPath: .spec.connection.pull
+      name: Pulls
+      priority: 1
+      type: boolean
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
@@ -62,7 +66,9 @@ spec:
               ClusterSpec describes a cluster Infrared knows about.
               An org's cluster (ADR 0052) is reached by a kubeconfig or built from a
               template through one of the org's cloud accounts, never in-cluster, never
-              with a server override, a custom module source or a custom OpenTofu image.
+              with a server override, a custom module source or a custom OpenTofu image;
+              or it is an edge node's, which pulls (connection.pull) and which the
+              operator alone writes.
             properties:
               connection:
                 description: Connection says how Infrared and Argo CD reach a workload
@@ -89,7 +95,27 @@ spec:
                     - key
                     - name
                     type: object
+                  pull:
+                    description: |-
+                      Pull is true for a cluster that pulls what Infrared publishes for it, and
+                      that Infrared never reaches: no kubeconfig of it is held, nothing dials
+                      it, and Argo CD on the management cluster deploys nothing there. An edge
+                      node's Cluster is one (infrared-docs-internal ADR 0112,
+                      docs/edge-nodes/zones-from-the-ui.md): the operator writes it for each
+                      EdgeNode under plan or apply, named edge-node-<name>, owned by the node's
+                      org, and keeps it for a node destroyed while zones of the org name it;
+                      its zones' values files are kept in the gitops repo with no Application,
+                      and the node's own Argo CD pulls what Infrared publishes for them. Its status
+                      follows the node's EdgeNode: Registered while the EdgeNode exists,
+                      Connected and Ready while the node is Ready and has reported in the last
+                      three minutes. It is set when the Cluster is made, and cannot change.
+                    type: boolean
                 type: object
+                x-kubernetes-validations:
+                - message: 'a cluster that pulls is never reached: no inCluster and
+                    no kubeconfigSecretRef'
+                  rule: '!has(self.pull) || !self.pull || ((!has(self.inCluster) ||
+                    !self.inCluster) && !has(self.kubeconfigSecretRef))'
               flavor:
                 description: ClusterFlavor selects distribution-specific components
                   in templates.
@@ -285,8 +311,8 @@ spec:
             - type
             type: object
             x-kubernetes-validations:
-            - message: 'an org''s cluster is a workload cluster reached by a kubeconfig:
-                no inCluster connection and no server'
+            - message: 'an org''s cluster is a workload cluster reached by a kubeconfig,
+                or one that pulls: no inCluster connection and no server'
               rule: '!has(self.owner) || (self.type == ''workload'' && !has(self.server)
                 && (!has(self.connection) || !has(self.connection.inCluster) || !self.connection.inCluster))'
             - message: 'an org''s cluster is built from a template through one of
@@ -301,6 +327,16 @@ spec:
             - message: 'register cannot change: it is set when the Cluster is made'
               rule: has(self.register) == has(oldSelf.register) && (!has(self.register)
                 || self.register == oldSelf.register)
+            - message: 'a cluster that pulls is an org''s workload cluster that Infrared
+                neither reaches nor builds: an owner, register false, and no server,
+                template or provision'
+              rule: '!has(self.connection) || !has(self.connection.pull) || !self.connection.pull
+                || (self.type == ''workload'' && has(self.owner) && has(self.register)
+                && !self.register && !has(self.server) && !has(self.template) && !has(self.provision))'
+            - message: 'connection.pull cannot change: it is set when the Cluster
+                is made'
+              rule: (has(self.connection) && has(self.connection.pull) && self.connection.pull)
+                == (has(oldSelf.connection) && has(oldSelf.connection.pull) && oldSelf.connection.pull)
           status:
             description: ClusterStatus is the observed state of a cluster.
             properties:

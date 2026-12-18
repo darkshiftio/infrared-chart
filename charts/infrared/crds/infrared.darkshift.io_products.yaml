@@ -396,7 +396,8 @@ spec:
                           description: |-
                             ApplicationPath is the zone's Argo CD Application in the gitops repo,
                             whose chart source is pinned to the release tag; empty means
-                            registry/clusters/<cluster>/components/product-<zone>.yaml.
+                            registry/clusters/<cluster>/components/product-<zone>.yaml. A zone on a
+                            Cluster that pulls has none.
                           type: string
                         approval:
                           description: |-
@@ -411,6 +412,9 @@ spec:
                           description: |-
                             Cluster is the Cluster the zone runs on; empty means the gitops repo's
                             management cluster. The Cluster must be on the org's cluster allowlist.
+                            An edge node's Cluster, edge-node-<name>, which pulls, places the zone
+                            on the node: only its own org may name it, and the zone has its values
+                            file alone, no Application.
                           type: string
                         components:
                           description: |-
@@ -2104,6 +2108,10 @@ spec:
                         it runs.
                       properties:
                         application:
+                          description: |-
+                            Application is the path of the zone's Application in the gitops repo;
+                            empty for a zone on a Cluster that pulls, an edge node's, which has its
+                            values file alone.
                           type: string
                         applicationName:
                           description: ApplicationName is the Argo CD Application's

@@ -3602,6 +3602,11 @@ else bad "the Installation CRD lacks status.edgeNodes.tailnetKeyCommand (run hac
 if [[ "$(crd_at edgenodes '.properties.status.properties.report.properties.at.type')" == '"string"' ]]; then
   ok "the EdgeNode CRD carries the node's report and its VM's instance ID, from the operator that keeps them"
 else bad "the EdgeNode CRD lacks status.report (run hack/sync-operator.sh)"; fi
+# A node's Cluster, which pulls (workspace TODO 1074, slice 5; infrared-operator api/v0.196.0): without the field the
+# API server drops it, and the operator's Cluster for a node reads as one Infrared must reach.
+if [[ "$(crd_at clusters '.properties.spec.properties.connection.properties.pull.type')" == '"boolean"' ]]; then
+  ok "the Cluster CRD carries connection.pull, a cluster Infrared never reaches, from the operator that writes it"
+else bad "the Cluster CRD lacks spec.connection.pull (run hack/sync-operator.sh)"; fi
 refuse "edgeNodes.enabled without the project, the subnetwork and the service account fails" \
   "edgeNodes.enabled needs edgeNodes.project, edgeNodes.subnetwork and edgeNodes.serviceAccount" --set edgeNodes.enabled=true
 refuse "edgeNodes.enabled without the service account fails" "edgeNodes.enabled needs" "${edge_on[@]}" --set edgeNodes.serviceAccount=

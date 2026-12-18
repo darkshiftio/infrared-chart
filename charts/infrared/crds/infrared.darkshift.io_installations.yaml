@@ -1063,6 +1063,13 @@ spec:
                           - medium
                           - large
                           type: string
+                        zones:
+                          description: |-
+                            Zones is how many zones a node of this size holds at most, across every
+                            Product: 2 on small, 4 on medium, 8 on large (EdgeNodeMachine.Zones).
+                            Empty from an operator before it was written.
+                          format: int32
+                          type: integer
                       required:
                       - diskGB
                       - machineType

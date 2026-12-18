@@ -710,7 +710,9 @@ spec:
                               latest answer.
                             properties:
                               at:
-                                description: At is when it was last tried.
+                                description: |-
+                                  At is when it was last tried; for a check of a zone on an edge node,
+                                  when the node made it.
                                 format: date-time
                                 type: string
                               attempts:
@@ -723,6 +725,15 @@ spec:
                               passed:
                                 description: Passed is true once the latest try passed.
                                 type: boolean
+                              source:
+                                description: |-
+                                  Source says where the answer is from when it is not the operator's own
+                                  request: edge-node, for a zone on an edge node, whose agent makes the
+                                  request through the zone's listener and reports the result. It is the
+                                  node's word (docs/edge-nodes/zones-from-the-ui.md, section 3).
+                                enum:
+                                - edge-node
+                                type: string
                               status:
                                 description: Status is the HTTP status of the latest
                                   try; 0 when it got none.
@@ -881,6 +892,56 @@ spec:
                           type: string
                         image:
                           type: string
+                        published:
+                          description: |-
+                            Published is what was published for the edge node when the zone ran
+                            this pin, which a rollback names in the node's index again. Empty for a
+                            zone on any other cluster.
+                          properties:
+                            artifact:
+                              description: |-
+                                Artifact is where the manifests are, by digest:
+                                edge/<org>/<node>/zones/<zone>@sha256:<hex>, as the index names them.
+                              maxLength: 512
+                              type: string
+                            commit:
+                              description: |-
+                                Commit is the gitops repo's commit that was rendered: the one the zone's
+                                pin merged at.
+                              maxLength: 64
+                              type: string
+                            digest:
+                              description: Digest is the artifact's digest, sha256:<hex>.
+                              maxLength: 128
+                              type: string
+                            publishedAt:
+                              description: PublishedAt is when the render Job's result
+                                was recorded.
+                              format: date-time
+                              type: string
+                            service:
+                              description: |-
+                                Service is the Service the zone's route goes to, read from the render:
+                                the zone's one Service, or the one named as its Helm release.
+                              maxLength: 63
+                              type: string
+                            servicePort:
+                              description: ServicePort is that Service's first port.
+                              format: int32
+                              type: integer
+                            version:
+                              description: |-
+                                Version is the artifact's tag, the Release's version: each version keeps
+                                its tag, so a rollback can name the version before.
+                              maxLength: 128
+                              type: string
+                          required:
+                          - artifact
+                          - digest
+                          - service
+                          - servicePort
+                          - version
+                          type: object
                         release:
                           description: Release is the Release that put them there.
                           type: string
@@ -888,6 +949,56 @@ spec:
                           type: string
                       required:
                       - image
+                      - version
+                      type: object
+                    published:
+                      description: |-
+                        Published is the zone's manifests as the render Job published them for
+                        the edge node the zone runs on (workspace TODO 1074, slice 6); empty
+                        for a zone on any other cluster.
+                      properties:
+                        artifact:
+                          description: |-
+                            Artifact is where the manifests are, by digest:
+                            edge/<org>/<node>/zones/<zone>@sha256:<hex>, as the index names them.
+                          maxLength: 512
+                          type: string
+                        commit:
+                          description: |-
+                            Commit is the gitops repo's commit that was rendered: the one the zone's
+                            pin merged at.
+                          maxLength: 64
+                          type: string
+                        digest:
+                          description: Digest is the artifact's digest, sha256:<hex>.
+                          maxLength: 128
+                          type: string
+                        publishedAt:
+                          description: PublishedAt is when the render Job's result
+                            was recorded.
+                          format: date-time
+                          type: string
+                        service:
+                          description: |-
+                            Service is the Service the zone's route goes to, read from the render:
+                            the zone's one Service, or the one named as its Helm release.
+                          maxLength: 63
+                          type: string
+                        servicePort:
+                          description: ServicePort is that Service's first port.
+                          format: int32
+                          type: integer
+                        version:
+                          description: |-
+                            Version is the artifact's tag, the Release's version: each version keeps
+                            its tag, so a rollback can name the version before.
+                          maxLength: 128
+                          type: string
+                      required:
+                      - artifact
+                      - digest
+                      - service
+                      - servicePort
                       - version
                       type: object
                     pullRequest:

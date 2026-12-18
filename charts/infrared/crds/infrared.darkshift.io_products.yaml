@@ -1891,6 +1891,75 @@ spec:
                     format: int32
                     type: integer
                 type: object
+              published:
+                description: |-
+                  Published is, for each zone placed on an edge node's Cluster, the
+                  manifests its node's index is to name: the newest a Release published
+                  for it, or the one a rollback put back (workspace TODO 1074, slice 6).
+                  The Releases write it, and the EdgeNode's reconciler alone reads it to
+                  write the node's index. A zone with none has nothing published yet, and
+                  no index names it.
+                items:
+                  description: |-
+                    PublishedZone is what the node's index is to name for one zone on an edge
+                    node.
+                  properties:
+                    artifact:
+                      description: |-
+                        Artifact is where the manifests are, by digest:
+                        edge/<org>/<node>/zones/<zone>@sha256:<hex>, as the index names them.
+                      maxLength: 512
+                      type: string
+                    commit:
+                      description: |-
+                        Commit is the gitops repo's commit that was rendered: the one the zone's
+                        pin merged at.
+                      maxLength: 64
+                      type: string
+                    digest:
+                      description: Digest is the artifact's digest, sha256:<hex>.
+                      maxLength: 128
+                      type: string
+                    name:
+                      description: Name is the zone.
+                      type: string
+                    publishedAt:
+                      description: PublishedAt is when the render Job's result was
+                        recorded.
+                      format: date-time
+                      type: string
+                    release:
+                      description: Release is the Release that wrote it, a publication
+                        or a rollback.
+                      type: string
+                    service:
+                      description: |-
+                        Service is the Service the zone's route goes to, read from the render:
+                        the zone's one Service, or the one named as its Helm release.
+                      maxLength: 63
+                      type: string
+                    servicePort:
+                      description: ServicePort is that Service's first port.
+                      format: int32
+                      type: integer
+                    version:
+                      description: |-
+                        Version is the artifact's tag, the Release's version: each version keeps
+                        its tag, so a rollback can name the version before.
+                      maxLength: 128
+                      type: string
+                  required:
+                  - artifact
+                  - digest
+                  - name
+                  - service
+                  - servicePort
+                  - version
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
               teams:
                 description: |-
                   Teams are the Teams that own or contribute to the Product, sorted by

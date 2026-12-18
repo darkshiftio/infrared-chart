@@ -3607,6 +3607,11 @@ else bad "the EdgeNode CRD lacks status.report (run hack/sync-operator.sh)"; fi
 if [[ "$(crd_at clusters '.properties.spec.properties.connection.properties.pull.type')" == '"boolean"' ]]; then
   ok "the Cluster CRD carries connection.pull, a cluster Infrared never reaches, from the operator that writes it"
 else bad "the Cluster CRD lacks spec.connection.pull (run hack/sync-operator.sh)"; fi
+# Releases reach a zone on an edge node (workspace TODO 1074, slice 6; infrared-operator api/v0.197.0): the node's
+# index on the EdgeNode's status, which the operator writes; without it the API server drops it.
+if [[ "$(crd_at edgenodes '.properties.status.properties.index.properties.digest.type')" == '"string"' ]]; then
+  ok "the EdgeNode CRD carries the node's index, from the operator that writes it"
+else bad "the EdgeNode CRD lacks status.index (run hack/sync-operator.sh)"; fi
 refuse "edgeNodes.enabled without the project, the subnetwork and the service account fails" \
   "edgeNodes.enabled needs edgeNodes.project, edgeNodes.subnetwork and edgeNodes.serviceAccount" --set edgeNodes.enabled=true
 refuse "edgeNodes.enabled without the service account fails" "edgeNodes.enabled needs" "${edge_on[@]}" --set edgeNodes.serviceAccount=

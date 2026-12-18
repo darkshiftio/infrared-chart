@@ -2430,3 +2430,12 @@ security:
       hourUTC: 8
       # -- How many rescan Jobs run at once on the install, 1 to 16.
       concurrency: 2
+    platform:
+      # -- The platform's own images get evidence (INFRARED_SECURITY_EVIDENCE_PLATFORM, operator and
+      # API; infrared-docs-internal ADR 0093 D1, D2, D9): a platform Release makes the four kinds of
+      # each of its components' images once its first zone starts promoting it, signed with the
+      # install's platform org's key, its images read with the install's pull Secret; what the
+      # platform runs counts for the evidence's retention and the daily rescans; and the API stops
+      # leaving the platform out of its evidence and of the rescans' Incidents. The board draws it only
+      # with the rollout flag postureInfrared. Needs enabled. Off, a platform Release makes none.
+      enabled: false

@@ -12,3 +12,6 @@ security:
       enabled: true
       hourUTC: 9
       concurrency: 3
+    # The platform's own images get evidence (ADR 0093 D1).
+    platform:
+      enabled: true

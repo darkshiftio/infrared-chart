@@ -224,7 +224,11 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.64: the builder's web-servers
+  # to install from a branch of the template. Here v0.1.65: third-party images to their
+  # newest releases (#117 to #121, #123): cert-manager, Envoy Gateway, cloudflared,
+  # kube-state-metrics, external-dns, External Secrets, CloudNativePG, PostgreSQL 18.7,
+  # Zot, rclone, the metrics stack, alpine/k8s in every Job and nodejs 11.1.0; v0.1.64
+  # before it: the builder's web-servers
   # 5.0.0, whose nginx buildpack (1.5.0, built with Go 1.27.5) clears GO-2026-7037,
   # -7038, -7051 and -7052 from the sites it serves (#116); v0.1.63 before it: the
   # builder's Noble
@@ -312,7 +316,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.64
+  templateVersion: v0.1.65
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the

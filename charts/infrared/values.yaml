@@ -498,10 +498,10 @@ conformance:
   drill:
     # -- The image the drill's init container copies kubectl and helm from
     # (INFRARED_CONFORMANCE_DRILL_TOOLS_IMAGE, operator, with installs.enabled):
-    # alpine/k8s 1.37.0, by digest, registryToken.image's, which
+    # alpine/k8s 1.37.4, by digest, registryToken.image's, which
     # scripts/verify.sh holds equal: change them together. The drill itself
     # runs cli.image.
-    toolsImage: "docker.io/alpine/k8s:1.37.0@sha256:b421c2e9419edb98db39b6ab641669f4db7bb2acf354f22450c6b7e7176d1ff4"
+    toolsImage: "docker.io/alpine/k8s:1.37.4@sha256:cab28545efcaa712d0493994d01040683f625ee4db65aa43c37d8e666a65a887"
 
 # The platform's own ir (darkshiftio/infrared-cli): its image, a build of
 # cmd/ir whose entrypoint is ir, which install conformance's drill runs. With
@@ -1011,9 +1011,9 @@ registryToken:
   # -- The registry host the token is for. Empty: the image registry's host, e.g.
   # `us-central1-docker.pkg.dev`. The images and gitops.chartRepository must be on it.
   registry: ""
-  # -- The Job's image: curl, jq, kubectl and the AWS CLI. alpine/k8s 1.37.0, by digest, as the gitops template's jobs.
+  # -- The Job's image: curl, jq, kubectl and the AWS CLI. alpine/k8s 1.37.4, by digest, as the gitops template's jobs.
   # conformance.drill.toolsImage is the same, which scripts/verify.sh holds equal: change them together.
-  image: "docker.io/alpine/k8s:1.37.0@sha256:b421c2e9419edb98db39b6ab641669f4db7bb2acf354f22450c6b7e7176d1ff4"
+  image: "docker.io/alpine/k8s:1.37.4@sha256:cab28545efcaa712d0493994d01040683f625ee4db65aa43c37d8e666a65a887"
 
 # The install's own identity for the cloud accounts orgs add to Infrared
 # (CloudAccount, infrared-docs-internal ADR 0033): the ServiceAccount

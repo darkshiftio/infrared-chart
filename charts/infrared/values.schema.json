@@ -1797,7 +1797,7 @@
             "toolsImage": {
               "type": "string",
               "pattern": "^$|^[^@\\s]+@sha256:[0-9a-f]{64}$",
-              "description": "INFRARED_CONFORMANCE_DRILL_TOOLS_IMAGE: the image the drill's init container copies kubectl and helm from, pinned by digest; alpine/k8s 1.37.0 by default, as registryToken.image."
+              "description": "INFRARED_CONFORMANCE_DRILL_TOOLS_IMAGE: the image the drill's init container copies kubectl and helm from, pinned by digest; alpine/k8s 1.37.4 by default, as registryToken.image."
             }
           }
         }

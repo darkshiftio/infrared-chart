@@ -1318,6 +1318,43 @@ supportChat:
     # -- The key in that Secret that holds the inbox's key.
     key: hmac-key
 
+# The API's cache (workspace TODO 1089): where infrared-api keeps what it
+# verified at some cost, each image's security evidence first, by what it is
+# made of, so the next read of it costs one request of the registry. Off by
+# default: each API replica keeps it in its own memory, a least-recently-used
+# list bounded per org and in all, as before. On, the replicas share one Valkey:
+# what one verified the others read, a refresh reaches them all at once, and a
+# restart keeps it. A Valkey that does not answer costs the API's reads nothing
+# but the cache: they go to the registry, as with none. Valkey itself, its
+# fence and its Secret are the gitops template's; the chart renders the API's
+# side alone (INFRARED_CACHE_*, api) and no object.
+cache:
+  valkey:
+    # -- Hand the API the Valkey below (INFRARED_CACHE_ADDRESS and the rest,
+    # api). Off renders nothing and mounts nothing.
+    enabled: false
+    # -- Valkey's host and port in the cluster (INFRARED_CACHE_ADDRESS): by
+    # default the gitops template's Service valkey in the namespace
+    # infrared-cache.
+    address: valkey.infrared-cache.svc:6379
+    # -- The Valkey user the API signs in as (INFRARED_CACHE_USERNAME). Empty,
+    # Valkey's default user.
+    username: ""
+    # Its password: an existing Secret in the release namespace, by default
+    # the one the gitops template copies from Valkey's own (infrared-valkey,
+    # key password; infrared-docs-internal ADR 0122), mounted optional at
+    # /var/run/infrared/cache/password (INFRARED_CACHE_PASSWORD_FILE, api), so
+    # the API starts without it, which it reads at each connection and every
+    # five minutes after: a password put in place, or rotated, needs no
+    # restart. Until it is there, a Valkey that wants one does not answer the
+    # API, and every read goes to its source.
+    passwordSecret:
+      # -- The Secret's name. Empty mounts nothing, and the API sends no
+      # password.
+      name: infrared-valkey
+      # -- The key in that Secret that holds the password.
+      key: password
+
 # Billing through a payment provider (infrared-docs-internal ADR 0118), for an
 # install that sells seats: Darkshift's hosted plane. Off by default: nothing is
 # rendered or mounted and the API charges nobody. On, the API still charges

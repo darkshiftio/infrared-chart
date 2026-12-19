@@ -2820,7 +2820,7 @@
             "address": {
               "type": "string",
               "pattern": "^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?:[0-9]{1,5}$",
-              "description": "INFRARED_CACHE_ADDRESS (api): Valkey's host and port in the cluster, such as valkey.infrared-cache.svc.cluster.local:6379, with no scheme."
+              "description": "INFRARED_CACHE_ADDRESS (api): Valkey's host and port in the cluster, such as valkey.infrared-cache.svc:6379, with no scheme."
             },
             "username": {
               "type": "string",

@@ -1336,7 +1336,7 @@ cache:
     # -- Valkey's host and port in the cluster (INFRARED_CACHE_ADDRESS): by
     # default the gitops template's Service valkey in the namespace
     # infrared-cache.
-    address: valkey.infrared-cache.svc.cluster.local:6379
+    address: valkey.infrared-cache.svc:6379
     # -- The Valkey user the API signs in as (INFRARED_CACHE_USERNAME). Empty,
     # Valkey's default user.
     username: ""

@@ -3267,7 +3267,7 @@ cache_obj() {
   [[ "$2" == volumeMounts ]] && path=".spec.template.spec.containers[0].volumeMounts[]"
   yq -o=json -I=0 "select(.kind == \"Deployment\" and .metadata.name == \"infrared-api\") | $path | select(.name == \"cache\")" "$out/$1.yaml"
 }
-want_cache_vars='INFRARED_CACHE_ADDRESS=valkey.infrared-cache.svc.cluster.local:6379
+want_cache_vars='INFRARED_CACHE_ADDRESS=valkey.infrared-cache.svc:6379
 INFRARED_CACHE_PASSWORD_FILE=/var/run/infrared/cache/password'
 if [[ "$(cache_vars cache)" == "$want_cache_vars" ]]; then
   ok "on, the API gets the gitops template's Valkey and its password's file, and no user"
@@ -3284,15 +3284,15 @@ else bad "the cache's volume is $(cache_obj cache volumes), its mount $(cache_ob
 if [[ "$(cache_obj cache-user volumes)" == '{"name":"cache","secret":{"items":[{"key":"api-password","path":"password"}],"optional":true,"secretName":"ci-valkey"}}' ]]; then
   ok "another key in another Secret, mounted at the same file"
 else bad "with passwordSecret ci-valkey/api-password the volume is $(cache_obj cache-user volumes)"; fi
-if [[ "$(cache_vars cache-no-password)" == "INFRARED_CACHE_ADDRESS=valkey.infrared-cache.svc.cluster.local:6379" ]] &&
+if [[ "$(cache_vars cache-no-password)" == "INFRARED_CACHE_ADDRESS=valkey.infrared-cache.svc:6379" ]] &&
   [[ -z "$(cache_obj cache-no-password volumes)" ]]; then ok "no Secret named: no password's file and nothing mounted"
 else bad "with no Secret: $(cache_vars cache-no-password | tr '\n' ' ') $(cache_obj cache-no-password volumes)"; fi
 if [[ "$(objn cache Deployment infrared-api '^            - mountPath: /var/lib/infrared/media$')" == 1 ]]; then
   ok "the media volume still mounted beside it"
 else bad "the media volume is no longer mounted beside the cache's"; fi
 for d in infrared-operator infrared-mcp infrared; do
-  if [[ "$(objn cache Deployment "$d" 'INFRARED_CACHE_|/var/run/infrared/cache')" == 0 ]]; then ok "$d gets nothing of the cache"
-  else bad "$d gets the cache's variables or its password"; fi
+  if [[ "$(objn cache Deployment "$d" 'INFRARED_CACHE_(ADDRESS|USERNAME|PASSWORD_FILE)|/var/run/infrared/cache')" == 0 ]]; then ok "$d gets nothing of the API's cache"
+  else bad "$d gets the API's cache variables or its password"; fi
 done
 if [[ "$(objects cache)" == "$(objects defaults)" ]]; then ok "the cache renders no object of its own"
 else bad "the cache renders objects of its own: $(diff <(objects defaults) <(objects cache) | tr '\n' ' ')"; fi

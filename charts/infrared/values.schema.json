@@ -2453,6 +2453,33 @@
             }
           }
         },
+        "sandbox": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Agent steps' runner Jobs in a sandbox: INFRARED_RUNNER_SANDBOX on the operator, as JSON, rendered only when runtimeClassName is set. Each runner Job's whole pod runs under the RuntimeClass, on the nodes nodeSelector and tolerations name in place of runner.placement's, which still sizes the agent's container and places Agent Substrate's WorkerPool; left out, the RuntimeClass's own scheduling places the pods. Empty: as before.",
+          "properties": {
+            "runtimeClassName": {
+              "type": "string",
+              "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$",
+              "maxLength": 253,
+              "description": "The RuntimeClass every runner Job's pod runs under, e.g. gvisor for a GKE Sandbox node pool. Empty: none, and nodeSelector and tolerations must be empty too."
+            },
+            "nodeSelector": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "The sandbox's nodes' labels, in place of runner.placement.nodeSelector for runner Jobs."
+            },
+            "tolerations": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "The taints of the sandbox's nodes the pods tolerate, in place of runner.placement.tolerations for runner Jobs. The RuntimeClass adds its own: GKE's gvisor tolerates sandbox.gke.io/runtime=gvisor."
+            }
+          }
+        },
         "bedrock": {
           "type": "object",
           "additionalProperties": false,

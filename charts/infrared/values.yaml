@@ -950,6 +950,23 @@ codeIndex:
     # -- Its digest, sha256:...; empty pins by the tag alone.
     digest: sha256:53f2f8caefcbcfa6c3e2ec522cd45798b8737e9cfbfc25ec8b43c933bfa2a8ba
 
+cache:
+  valkey:
+    # -- Valkey, Infrared's API's shared cache (INFRARED_CACHE_VALKEY, operator;
+    # infrared-docs-internal ADR 0122): the gitops template runs it in the
+    # namespace infrared-cache, at valkey.infrared-cache.svc:6379, which only
+    # infrared-api's pods reach, with no persistence and at most 256 MB of keys,
+    # the least recently used evicted first. Its password is made once in the
+    # cluster and copied into the release namespace as the Secret
+    # infrared-valkey (key password). Needs a gitops template that has the
+    # component (an older one renders nothing for it) and External Secrets.
+    # Off by default: nothing renders, and the API keeps what it caches in its
+    # own memory, as before. Set it in the install's values file: the
+    # template's `infrared` Application does not carry it, so the values file
+    # turns it on and off.
+    # Until the operator reads rollout flags (ADR 0061 decision 9).
+    enabled: false
+
 image:
   # -- Registry prefix shared by every component image. Empty: the cloud's
   # default (see `cloud`). Any registry other than the cloud's default is handed

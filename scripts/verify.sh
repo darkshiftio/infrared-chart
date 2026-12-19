@@ -3277,7 +3277,7 @@ INFRARED_CACHE_USERNAME=infrared-api
 INFRARED_CACHE_PASSWORD_FILE=/var/run/infrared/cache/password'
 if [[ "$(cache_vars cache-user)" == "$want_cache_vars" ]]; then ok "another address, a user and another Secret, each handed on"
 else bad "with a user the API's cache variables are: $(cache_vars cache-user | tr '\n' ' ')"; fi
-if [[ "$(cache_obj cache volumes)" == '{"name":"cache","secret":{"items":[{"key":"password","path":"password"}],"optional":true,"secretName":"infrared-cache"}}' ]] &&
+if [[ "$(cache_obj cache volumes)" == '{"name":"cache","secret":{"items":[{"key":"password","path":"password"}],"optional":true,"secretName":"infrared-valkey"}}' ]] &&
   [[ "$(cache_obj cache volumeMounts)" == '{"mountPath":"/var/run/infrared/cache","name":"cache","readOnly":true}' ]]; then
   ok "the password's Secret mounted optional, its key alone as password, read-only and never through a subPath"
 else bad "the cache's volume is $(cache_obj cache volumes), its mount $(cache_obj cache volumeMounts)"; fi

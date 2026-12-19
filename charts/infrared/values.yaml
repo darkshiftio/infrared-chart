@@ -1340,16 +1340,18 @@ cache:
     # -- The Valkey user the API signs in as (INFRARED_CACHE_USERNAME). Empty,
     # Valkey's default user.
     username: ""
-    # Its password: an existing Secret in the release namespace, mounted
-    # optional at /var/run/infrared/cache/password (INFRARED_CACHE_PASSWORD_FILE,
-    # api), so the API starts without it, which it reads at each connection
-    # and every five minutes after: a password put in place, or rotated, needs
-    # no restart. Until it is there, a Valkey that wants one does not answer
-    # the API, and every read goes to its source.
+    # Its password: an existing Secret in the release namespace, by default
+    # the one the gitops template copies from Valkey's own (infrared-valkey,
+    # key password; infrared-docs-internal ADR 0122), mounted optional at
+    # /var/run/infrared/cache/password (INFRARED_CACHE_PASSWORD_FILE, api), so
+    # the API starts without it, which it reads at each connection and every
+    # five minutes after: a password put in place, or rotated, needs no
+    # restart. Until it is there, a Valkey that wants one does not answer the
+    # API, and every read goes to its source.
     passwordSecret:
       # -- The Secret's name. Empty mounts nothing, and the API sends no
       # password.
-      name: infrared-cache
+      name: infrared-valkey
       # -- The key in that Secret that holds the password.
       key: password
 

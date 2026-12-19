@@ -329,8 +329,10 @@ The Helm chart for Infrared (`charts/infrared`), published to
   through a subPath, rendered only when the name is set) on the API alone,
   each only with `cache.valkey.enabled`. The chart renders nothing else for it:
   Valkey, its fence and its Secret are the gitops template's (by default the
-  Service `valkey` in `infrared-cache`, port 6379), and no ClusterRole rule
-  changed. Off, each API replica keeps its cache in its own memory.
+  Service `valkey` in `infrared-cache`, port 6379, and the password's copy in
+  the release namespace, `infrared-valkey`, key `password`; ADR 0122), and no
+  ClusterRole rule changed. Off, each API replica keeps its cache in its own
+  memory.
 - Every new value goes in `values.yaml`, `values.schema.json` and the README
   table. Every behaviour worth keeping gets an assertion in `scripts/verify.sh`.
 - Flags (infrared-docs-internal ADR 0058 and 0061) are declared in infrared-api,

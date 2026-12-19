@@ -65,6 +65,16 @@ one that does not. Read once at start: a rotated key needs a restart. */}}
 {{- $volumes = append $volumes (dict "name" "license-signing" "secret" (dict "secretName" . "items" (list (dict "key" "signing-key" "path" "signing-key")))) }}
 {{- $mounts = append $mounts (dict "name" "license-signing" "mountPath" "/var/run/infrared/license-signing" "readOnly" true) }}
 {{- end }}
+{{- if and .Values.cache.valkey.enabled .Values.cache.valkey.passwordSecret.name }}
+{{- /* The cache's Valkey password (cache.valkey.passwordSecret, workspace TODO
+1089): optional, so the API starts without the Secret, and reads as a cache
+that does not answer until it is there. The API reads the file at each
+connection and every five minutes, and the kubelet writes a changed Secret
+into its volume, so a password put in place or rotated needs no restart;
+never a subPath, which the kubelet does not update. */}}
+{{- $volumes = append $volumes (dict "name" "cache" "secret" (dict "secretName" .Values.cache.valkey.passwordSecret.name "items" (list (dict "key" .Values.cache.valkey.passwordSecret.key "path" "password")) "optional" true)) }}
+{{- $mounts = append $mounts (dict "name" "cache" "mountPath" "/var/run/infrared/cache" "readOnly" true) }}
+{{- end }}
 {{- with .Values.api.mail.passwordSecret.name }}
 {{- /* The mail sender's password (api.mail.passwordSecret), read once at start. */}}
 {{- $volumes = append $volumes (dict "name" "mail" "secret" (dict "secretName" . "items" (list (dict "key" $.Values.api.mail.passwordSecret.key "path" "password")))) }}
@@ -529,6 +539,23 @@ spec:
             # The desk's inbox's key, from the Secret supportChat.hmacKeySecret names.
             - name: INFRARED_SUPPORT_CHAT_HMAC_KEY_FILE
               value: "/var/run/infrared/support-chat/hmac-key"
+            {{- end }}
+            {{- with .Values.cache.valkey }}
+            {{- if .enabled }}
+            # The Valkey the replicas keep what they verified in (cache.valkey,
+            # workspace TODO 1089): its address, the user the API signs in as,
+            # and the password's file, from the Secret passwordSecret names.
+            - name: INFRARED_CACHE_ADDRESS
+              value: {{ .address | quote }}
+            {{- with .username }}
+            - name: INFRARED_CACHE_USERNAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .passwordSecret.name }}
+            - name: INFRARED_CACHE_PASSWORD_FILE
+              value: "/var/run/infrared/cache/password"
+            {{- end }}
+            {{- end }}
             {{- end }}
             # The API's own Prometheus metrics, on a port of their own off the public listener (ADR 0044).
             - name: INFRARED_METRICS_ADDR

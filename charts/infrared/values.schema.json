@@ -2803,6 +2803,52 @@
         }
       }
     },
+    "cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The API's cache (workspace TODO 1089): where infrared-api keeps what it verified at some cost, each image's security evidence first, by what it is made of. Off by default: each API replica keeps it in its own memory. Valkey itself, its fence and its Secret are the gitops template's; the chart renders the API's side alone.",
+      "properties": {
+        "valkey": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The Valkey the API replicas share (INFRARED_CACHE_*, api).",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Hand the API the Valkey below. Off renders nothing and mounts nothing: each replica keeps its cache in its own memory."
+            },
+            "address": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?:[0-9]{1,5}$",
+              "description": "INFRARED_CACHE_ADDRESS (api): Valkey's host and port in the cluster, such as valkey.infrared-cache.svc.cluster.local:6379, with no scheme."
+            },
+            "username": {
+              "type": "string",
+              "pattern": "^$|^[A-Za-z0-9][-._A-Za-z0-9]{0,62}$",
+              "description": "INFRARED_CACHE_USERNAME (api): the Valkey user the API signs in as. Empty, Valkey's default user, and nothing renders."
+            },
+            "passwordSecret": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The password: an existing Secret in the release namespace, mounted optional at /var/run/infrared/cache/password (INFRARED_CACHE_PASSWORD_FILE, api), read at each connection and every five minutes after.",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^$|^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$",
+                  "description": "The Secret's name. Empty mounts nothing, and the API sends no password."
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[-._a-zA-Z0-9]+$",
+                  "description": "The key in that Secret that holds the password."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "giteaAdmin": {
       "type": "object",
       "additionalProperties": false,

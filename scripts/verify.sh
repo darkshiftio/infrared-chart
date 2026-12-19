@@ -3111,6 +3111,28 @@ if [[ "$(openv runtime-class INFRARED_BUILD_PLACEMENT)" == '{"nodeSelector":{},"
   && [[ "$(openv defaults INFRARED_BUILD_PLACEMENT)" == '{"nodeSelector":{},"resources":{},"tolerations":[]}' ]]; then
   ok "runtimeClassName reaches the builds' and the steps' placements, and is absent by default"
 else bad "INFRARED_BUILD_PLACEMENT is '$(openv runtime-class INFRARED_BUILD_PLACEMENT)', INFRARED_AGENT_STEP_PLACEMENT '$(openv runtime-class INFRARED_AGENT_STEP_PLACEMENT)', by default '$(openv defaults INFRARED_BUILD_PLACEMENT)'"; fi
+# Agent steps' runner Jobs in a sandbox (runner.sandbox): the RuntimeClass and
+# its nodes reach the operator as the JSON it reads, the steps' placement as it
+# was; nothing by default, nor with an empty class; nodes alone are refused.
+helm template infrared "$chart" -n infrared --set runner.sandbox.runtimeClassName=gvisor \
+  --set-json 'runner.sandbox.nodeSelector={"darkshift.io/pool":"sandbox"}' \
+  --set-json 'runner.sandbox.tolerations=[{"key":"darkshift.io/pool","operator":"Equal","value":"sandbox","effect":"NoSchedule"}]' \
+  --set-json 'runner.placement.nodeSelector={"darkshift.io/pool":"agents"}' >"$out/runner-sandbox.yaml"
+helm template infrared "$chart" -n infrared --set runner.sandbox.runtimeClassName=gvisor >"$out/runner-sandbox-class.yaml"
+want_sandbox='{"nodeSelector":{"darkshift.io/pool":"sandbox"},"runtimeClassName":"gvisor","tolerations":[{"effect":"NoSchedule","key":"darkshift.io/pool","operator":"Equal","value":"sandbox"}]}'
+if [[ "$(openv runner-sandbox INFRARED_RUNNER_SANDBOX)" == "$want_sandbox" ]] \
+  && [[ "$(openv runner-sandbox INFRARED_AGENT_STEP_PLACEMENT)" == '{"nodeSelector":{"darkshift.io/pool":"agents"},"resources":{},"tolerations":[]}' ]] \
+  && [[ "$(openv runner-sandbox-class INFRARED_RUNNER_SANDBOX)" == '{"nodeSelector":{},"runtimeClassName":"gvisor","tolerations":[]}' ]] \
+  && [[ -z "$(openv defaults INFRARED_RUNNER_SANDBOX)" ]]; then
+  ok "runner.sandbox reaches the operator as JSON beside the steps' placement, and is absent by default"
+else bad "INFRARED_RUNNER_SANDBOX is '$(openv runner-sandbox INFRARED_RUNNER_SANDBOX)', the class alone '$(openv runner-sandbox-class INFRARED_RUNNER_SANDBOX)', by default '$(openv defaults INFRARED_RUNNER_SANDBOX)'"; fi
+check defaults.yaml "runner.sandbox off: no INFRARED_RUNNER_SANDBOX" '^            - name: INFRARED_RUNNER_SANDBOX$' 0
+refuse "runner.sandbox's nodes without its RuntimeClass are refused" "need runner.sandbox.runtimeClassName" \
+  --set-json 'runner.sandbox.nodeSelector={"darkshift.io/pool":"sandbox"}'
+for key in runner.sandbox.runtimeClassName=G_Visor runner.sandbox.resources.limits.memory=6Gi; do
+  if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the schema took $key"
+  else ok "the schema refuses $key"; fi
+done
 # Tenant orgs' builds on a workload cluster (builds.cluster, ADR 0104 D4): both
 # values reach the operator; neither renders by default; the registry alone is refused.
 helm template infrared "$chart" -n infrared --set builds.cluster=google-zone-saas-v1 --set builds.clusterRegistry=10.108.0.50:5000 \

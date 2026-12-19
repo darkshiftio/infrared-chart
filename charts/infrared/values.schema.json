@@ -2336,6 +2336,24 @@
         }
       }
     },
+    "cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Infrared's API's shared cache (infrared-docs-internal ADR 0122).",
+      "properties": {
+        "valkey": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Valkey, which the gitops template runs in the namespace infrared-cache, at valkey.infrared-cache.svc:6379, reached by infrared-api's pods alone, its password copied into the release namespace as the Secret infrared-valkey.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Have the gitops template run Valkey, the API's shared cache, with no persistence and at most 256 MB of keys, the least recently used evicted first (INFRARED_CACHE_VALKEY, ADR 0122). Off by default: nothing renders, and the API caches in its own memory."
+            }
+          }
+        }
+      }
+    },
     "runner": {
       "type": "object",
       "additionalProperties": false,

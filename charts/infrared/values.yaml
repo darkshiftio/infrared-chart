@@ -1540,6 +1540,18 @@ runner:
     # default: 250m CPU and 2Gi asked for, a 6Gi memory limit. An attempt whose agent is
     # OOMKilled says so on its step and opens an info Incident on its Product.
     resources: {}
+  # -- Agent steps' runner Jobs in a sandbox (INFRARED_RUNNER_SANDBOX, operator, as JSON, rendered only when
+  # runtimeClassName is set): every runner Job's whole pod runs under this RuntimeClass, such as `gvisor` on a GKE
+  # Sandbox node pool, so the commands an agent runs meet a kernel of the sandbox's rather than the node's. The pods
+  # go on the nodes nodeSelector and tolerations name, in place of runner.placement's, which still sizes the agent's
+  # container and places Agent Substrate's WorkerPool (runner.actors), whose workers run a sandbox of their own;
+  # left out, the RuntimeClass's own scheduling places them (GKE's gvisor: nodes labelled
+  # sandbox.gke.io/runtime=gvisor). nodeSelector or tolerations without runtimeClassName fail the render. Empty:
+  # steps run as before.
+  sandbox:
+    runtimeClassName: ""
+    nodeSelector: {}
+    tolerations: []
   image:
     # -- Repository under image.registry.
     repository: infrared-runner

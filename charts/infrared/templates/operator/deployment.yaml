@@ -802,6 +802,16 @@ spec:
               value: {{ .Values.builds.placement | default dict | toJson | quote }}
             - name: INFRARED_AGENT_STEP_PLACEMENT
               value: {{ .Values.runner.placement | default dict | toJson | quote }}
+            {{- with .Values.runner.sandbox }}
+            {{- if .runtimeClassName }}
+            # Agent steps' runner Jobs in a sandbox (runner.sandbox): each pod under
+            # this RuntimeClass, on these nodes in place of runner.placement's.
+            - name: INFRARED_RUNNER_SANDBOX
+              value: {{ dict "runtimeClassName" .runtimeClassName "nodeSelector" (.nodeSelector | default dict) "tolerations" (.tolerations | default list) | toJson | quote }}
+            {{- else if or .nodeSelector .tolerations }}
+            {{- fail "runner.sandbox.nodeSelector and runner.sandbox.tolerations need runner.sandbox.runtimeClassName: a sandbox names its RuntimeClass, and nodes alone are runner.placement's" }}
+            {{- end }}
+            {{- end }}
             {{- with include "infrared.metricsURL" . }}
             # The release guard's error budget check reads VictoriaMetrics (ADR 0046 phase 6).
             - name: INFRARED_METRICS_URL

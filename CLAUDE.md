@@ -157,6 +157,14 @@ The Helm chart for Infrared (`charts/infrared`), published to
   (`managementCluster.egressAddresses`, comma-separated), each rendered only
   when set. The operator writes the runners' FQDN network policies; the chart
   renders none.
+- Agent steps' runner Jobs in a sandbox (the owner, 2026-12-19): env
+  `INFRARED_RUNNER_SANDBOX` (`runner.sandbox`, JSON `{"runtimeClassName",
+  "nodeSelector", "tolerations"}`) on the operator, rendered only when
+  `runtimeClassName` is set; `nodeSelector` or `tolerations` without it fail
+  the render. Each runner Job's pod runs under that RuntimeClass on those
+  nodes, in place of `runner.placement`'s, which keeps sizing the agent's
+  container and placing Agent Substrate's WorkerPool. The chart renders
+  nothing else for it.
 - infrared-docs-internal ADR 0106, the Anthropic API by each org's federation, keyless:
   env `INFRARED_ANTHROPIC_FEDERATION` and `INFRARED_ANTHROPIC_ORGANIZATION_ID`
   (`runner.anthropicFederation.enabled` and `.organizationID`) on the operator,

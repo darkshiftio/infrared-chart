@@ -336,6 +336,7 @@ rules:
   - releases/status
   - sessions/status
   - socials/status
+  - storageconnections/status
   - teams/status
   - users/status
   verbs:
@@ -364,6 +365,7 @@ rules:
   - knowledgesources
   - runnerpools
   - runnertemplates
+  - storageconnections
   - users
   verbs:
   - get

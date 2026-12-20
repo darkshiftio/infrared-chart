@@ -313,6 +313,13 @@ spec:
             - name: INFRARED_TENANT_STORES
               value: "true"
             {{- end }}
+            {{- if .Values.cache.valkey.enabled }}
+            # Valkey, the API's shared cache (ADR 0122), which the gitops
+            # template installs in infrared-cache. The operator stops at start
+            # on any value but true or empty.
+            - name: INFRARED_CACHE_VALKEY
+              value: "true"
+            {{- end }}
             {{- if .Values.operator.agentIssuesSkipTriage }}
             # A small issue the org's forge bot filed from a report step
             # passes triage by itself.

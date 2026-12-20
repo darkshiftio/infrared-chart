@@ -1606,6 +1606,17 @@
                   "description": "Start an image's evidence Job again, at most four attempts in all, 30 minutes, 2 hours and 8 hours after each ended, once no other Release of the org recorded more of the image."
                 }
               }
+            },
+            "grypeCopy": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Grype's vulnerability database from a copy in the install's registry (INFRARED_SECURITY_EVIDENCE_GRYPE_COPY, operator). Needs enabled.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Copy Anchore's database into the install's registry each day from 07:30 UTC, keeping two, and have every evidence Job and rescan import the newest copy, or download Anchore's when the copy is missing, more than 36 hours old or does not import."
+                }
+              }
             }
           }
         }

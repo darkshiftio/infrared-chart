@@ -321,6 +321,15 @@ The Helm chart for Infrared (`charts/infrared`), published to
   chart never makes that namespace, which Config Connector's setup owns, nor a
   node's tailnet Secret. The CRD comes with `make sync-operator`. The rollout
   flag `edgeNodes` is infrared-api's, set in `api.flags` and never here.
+- infrared-docs-internal ADR 0122, Valkey, the API's shared cache: env
+  `INFRARED_CACHE_VALKEY` (`cache.valkey.enabled`) on the operator, rendered
+  only when true. The operator stops at start on any value but `true` or
+  empty, so it is never rendered off. The chart renders nothing else for it:
+  the gitops template runs Valkey in the namespace `infrared-cache`
+  (`valkey.infrared-cache.svc:6379`) and copies its password into the release
+  namespace as the Secret `infrared-valkey` (key `password`), which no
+  template here renders. The template's `infrared` Application does not carry
+  the value, so an install's values file turns it on and off.
 - Every new value goes in `values.yaml`, `values.schema.json` and the README
   table. Every behaviour worth keeping gets an assertion in `scripts/verify.sh`.
 - Flags (infrared-docs-internal ADR 0058 and 0061) are declared in infrared-api,

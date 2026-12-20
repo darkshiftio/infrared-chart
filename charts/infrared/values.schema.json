@@ -1595,6 +1595,17 @@
                   "description": "Make each platform Release's evidence of its components' images once its first zone starts promoting it, count what the platform runs for retention and the daily rescans, and stop the API leaving the platform out."
                 }
               }
+            },
+            "retry": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Another attempt at an image whose evidence Job made no SBOM (INFRARED_SECURITY_EVIDENCE_RETRY, operator; infrared-operator#212). Needs enabled.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Start an image's evidence Job again, at most four attempts in all, 30 minutes, 2 hours and 8 hours after each ended, once no other Release of the org recorded more of the image."
+                }
+              }
             }
           }
         }

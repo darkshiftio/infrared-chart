@@ -264,6 +264,14 @@ spec:
               value: "true"
             {{- end }}
             {{- end }}
+            {{- with .retry }}
+            {{- if .enabled }}
+            # Another attempt at an image whose evidence Job made no SBOM (security.evidence.retry,
+            # infrared-operator#212). Rendered only as "true": the operator refuses "false" and stops.
+            - name: INFRARED_SECURITY_EVIDENCE_RETRY
+              value: "true"
+            {{- end }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if .Values.operator.externalZones }}

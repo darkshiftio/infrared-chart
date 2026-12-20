@@ -2492,3 +2492,10 @@ security:
       # leaving the platform out of its evidence and of the rescans' Incidents. The board draws it only
       # with the rollout flag postureInfrared. Needs enabled. Off, a platform Release makes none.
       enabled: false
+    retry:
+      # -- Another attempt at an image whose evidence Job made no SBOM, or nothing at all
+      # (INFRARED_SECURITY_EVIDENCE_RETRY, operator; infrared-operator#212): a Job evicted, gone with
+      # its node, or out of room for Grype's database is started again, at most four attempts in all,
+      # 30 minutes, 2 hours and 8 hours after each ended, once no other Release of the org recorded
+      # more of the image. Needs enabled. Off, such an image waits for the next Release of it.
+      enabled: false

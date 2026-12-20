@@ -2500,3 +2500,12 @@ security:
       # 30 minutes, 2 hours and 8 hours after each ended, once no other Release of the org recorded
       # more of the image. Needs enabled. Off, such an image waits for the next Release of it.
       enabled: false
+    grypeCopy:
+      # -- Grype's vulnerability database from a copy in the install's registry
+      # (INFRARED_SECURITY_EVIDENCE_GRYPE_COPY, operator; infrared-docs-internal
+      # docs/security-evidence/self-heal-and-grype-mirror.md): the operator's leader copies Anchore's
+      # database each day from 07:30 UTC into the registry under infrared/, keeping two, and every evidence Job and
+      # rescan imports the newest copy, or downloads Anchore's when the copy is missing, more than 36
+      # hours old or does not import. Needs enabled and the install's own registry. Off, every Job
+      # downloads Anchore's.
+      enabled: false

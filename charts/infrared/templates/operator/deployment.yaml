@@ -272,6 +272,14 @@ spec:
               value: "true"
             {{- end }}
             {{- end }}
+            {{- with .grypeCopy }}
+            {{- if .enabled }}
+            # Grype's database from a copy in the install's registry (security.evidence.grypeCopy).
+            # Rendered only as "true": the operator refuses "false" and stops.
+            - name: INFRARED_SECURITY_EVIDENCE_GRYPE_COPY
+              value: "true"
+            {{- end }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if .Values.operator.externalZones }}

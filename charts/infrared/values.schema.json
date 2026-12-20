@@ -2336,6 +2336,52 @@
         }
       }
     },
+    "cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Infrared's API's shared cache (infrared-docs-internal ADR 0122).",
+      "properties": {
+        "valkey": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Valkey, which the gitops template runs in the namespace infrared-cache, at valkey.infrared-cache.svc:6379, reached by infrared-api's pods alone, its password copied into the release namespace as the Secret infrared-valkey.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Have the gitops template run Valkey, the API's shared cache, with no persistence and at most 256 MB of keys, the least recently used evicted first (INFRARED_CACHE_VALKEY, operator), and point the API at it (INFRARED_CACHE_ADDRESS and the rest, api; workspace TODO 1089). Off by default: nothing renders, and each API replica caches in its own memory."
+            },
+            "address": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?:[0-9]{1,5}$",
+              "description": "INFRARED_CACHE_ADDRESS (api): Valkey's host and port as the API reaches it, valkey.infrared-cache.svc:6379, the gitops template's Service, with no scheme."
+            },
+            "username": {
+              "type": "string",
+              "pattern": "^$|^[A-Za-z0-9][-._A-Za-z0-9]{0,62}$",
+              "description": "INFRARED_CACHE_USERNAME (api): the Valkey user the API signs in as. Empty, Valkey's default user, as the template's requirepass has it, and nothing renders."
+            },
+            "passwordSecret": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The password: the Secret in the release namespace the gitops template copies Valkey's into, mounted optional at /var/run/infrared/cache/password (INFRARED_CACHE_PASSWORD_FILE, api), read at each connection and every five minutes after.",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^$|^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$",
+                  "description": "The Secret's name. Empty mounts nothing, and the API sends no password."
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[-._a-zA-Z0-9]+$",
+                  "description": "The key in that Secret that holds the password."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "runner": {
       "type": "object",
       "additionalProperties": false,

@@ -15,3 +15,6 @@ security:
     # The platform's own images get evidence (ADR 0093 D1).
     platform:
       enabled: true
+    # Another attempt at an image whose evidence Job made no SBOM (infrared-operator#212).
+    retry:
+      enabled: true

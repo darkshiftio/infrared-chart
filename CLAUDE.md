@@ -321,15 +321,22 @@ The Helm chart for Infrared (`charts/infrared`), published to
   chart never makes that namespace, which Config Connector's setup owns, nor a
   node's tailnet Secret. The CRD comes with `make sync-operator`. The rollout
   flag `edgeNodes` is infrared-api's, set in `api.flags` and never here.
-- infrared-docs-internal ADR 0122, Valkey, the API's shared cache: env
-  `INFRARED_CACHE_VALKEY` (`cache.valkey.enabled`) on the operator, rendered
-  only when true. The operator stops at start on any value but `true` or
-  empty, so it is never rendered off. The chart renders nothing else for it:
-  the gitops template runs Valkey in the namespace `infrared-cache`
-  (`valkey.infrared-cache.svc:6379`) and copies its password into the release
-  namespace as the Secret `infrared-valkey` (key `password`), which no
-  template here renders. The template's `infrared` Application does not carry
-  the value, so an install's values file turns it on and off.
+- infrared-docs-internal ADR 0122, Valkey, the API's shared cache, one value
+  for both sides, `cache.valkey.enabled`, rendered only when true. On the
+  operator, env `INFRARED_CACHE_VALKEY`; the operator stops at start on any
+  value but `true` or empty, so it is never rendered off. On the API alone
+  (workspace TODO 1089), env `INFRARED_CACHE_ADDRESS` (`cache.valkey.address`,
+  `valkey.infrared-cache.svc:6379`), `INFRARED_CACHE_USERNAME`
+  (`cache.valkey.username`, rendered only when set) and
+  `INFRARED_CACHE_PASSWORD_FILE` (`/var/run/infrared/cache/password`, from the
+  Secret `cache.valkey.passwordSecret.name`, `infrared-valkey`, key `.key`,
+  `password`, mounted optional and never through a subPath, rendered only when
+  the name is set). The chart renders nothing else for it: the gitops template
+  runs Valkey in the namespace `infrared-cache`, its fence, and copies its
+  password into the release namespace as that Secret, which no template here
+  renders, and no ClusterRole rule changed. The template's `infrared`
+  Application does not carry the value, so an install's values file turns it
+  on and off. Off, each API replica keeps its cache in its own memory.
 - Every new value goes in `values.yaml`, `values.schema.json` and the README
   table. Every behaviour worth keeping gets an assertion in `scripts/verify.sh`.
 - Flags (infrared-docs-internal ADR 0058 and 0061) are declared in infrared-api,

@@ -952,20 +952,42 @@ codeIndex:
 
 cache:
   valkey:
-    # -- Valkey, Infrared's API's shared cache (INFRARED_CACHE_VALKEY, operator;
-    # infrared-docs-internal ADR 0122): the gitops template runs it in the
-    # namespace infrared-cache, at valkey.infrared-cache.svc:6379, which only
-    # infrared-api's pods reach, with no persistence and at most 256 MB of keys,
-    # the least recently used evicted first. Its password is made once in the
+    # -- Valkey, Infrared's API's shared cache (infrared-docs-internal ADR
+    # 0122), and the API pointed at it. On, two things: the gitops template
+    # runs Valkey in the namespace infrared-cache, at
+    # valkey.infrared-cache.svc:6379, which only infrared-api's pods reach,
+    # with no persistence and at most 256 MB of keys, the least recently used
+    # evicted first (INFRARED_CACHE_VALKEY, operator); and the API keeps what
+    # it verified there, each image's security evidence first, by what it is
+    # made of, for every replica at once (INFRARED_CACHE_ADDRESS and the values
+    # below, api; workspace TODO 1089). Valkey's password is made once in the
     # cluster and copied into the release namespace as the Secret
-    # infrared-valkey (key password). Needs a gitops template that has the
-    # component (an older one renders nothing for it) and External Secrets.
-    # Off by default: nothing renders, and the API keeps what it caches in its
-    # own memory, as before. Set it in the install's values file: the
-    # template's `infrared` Application does not carry it, so the values file
-    # turns it on and off.
+    # infrared-valkey (key password). A Valkey that does not answer, or is not
+    # there yet, costs the API's reads nothing but the cache: they go to the
+    # registry. Needs a gitops template that has the component (an older one
+    # renders nothing for it) and External Secrets. Off by default: nothing
+    # renders, and each API replica keeps what it caches in its own memory, as
+    # before. Set it in the install's values file: the template's `infrared`
+    # Application does not carry it, so the values file turns it on and off.
     # Until the operator reads rollout flags (ADR 0061 decision 9).
     enabled: false
+    # -- Valkey's host and port, as the API reaches it (INFRARED_CACHE_ADDRESS,
+    # api): the gitops template's Service.
+    address: valkey.infrared-cache.svc:6379
+    # -- The Valkey user the API signs in as (INFRARED_CACHE_USERNAME, api).
+    # Empty: Valkey's default user, as the template's requirepass has it.
+    username: ""
+    # The password: the Secret in the release namespace the gitops template
+    # copies Valkey's into, mounted optional at /var/run/infrared/cache/password
+    # (INFRARED_CACHE_PASSWORD_FILE, api), so the API starts before it is there,
+    # and read at each connection and every five minutes after: a password put
+    # in place, or rotated, needs no restart.
+    passwordSecret:
+      # -- The Secret's name. Empty mounts nothing, and the API sends no
+      # password.
+      name: infrared-valkey
+      # -- The key in that Secret that holds the password.
+      key: password
 
 image:
   # -- Registry prefix shared by every component image. Empty: the cloud's

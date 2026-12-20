@@ -700,7 +700,11 @@ has valkey.env "Valkey, the API's shared cache, handed to the operator for the g
 check valkey.yaml "cache.valkey.enabled: on the operator alone" '^ +- name: INFRARED_CACHE_VALKEY$' 1
 # render_objects <render>: each object of it as kind and namespace/name, sorted.
 render_objects() { yq -N -r '.kind + " " + (.metadata.namespace // "-") + "/" + .metadata.name' "$out/$1.yaml" | { grep -v '^ -/$' || true; } | sort; }
-if diff <(grep -v -- 'INFRARED_CACHE_VALKEY' "$out/valkey.env") "$out/defaults.env" >/dev/null \
+# operator_env <render>: the operator Deployment's environment, one entry per line, as JSON.
+operator_env() {
+  yq -o=json -I=0 'select(.kind == "Deployment" and .metadata.name == "infrared-operator") | .spec.template.spec.containers[].env[]' "$out/$1.yaml"
+}
+if diff <(operator_env valkey | grep -v -- '"INFRARED_CACHE_VALKEY"') <(operator_env defaults) >/dev/null \
     && diff <(render_objects valkey) <(render_objects defaults) >/dev/null; then
   ok "cache.valkey.enabled changes the operator's environment by its one variable, and renders no object of its own"
 else bad "cache.valkey.enabled changes more than the operator's INFRARED_CACHE_VALKEY"; fi
@@ -3253,6 +3257,69 @@ else bad "the chat with *: $(chat_vars support-chat-every-org | grep ORGS)"; fi
 for set in supportChat.baseUrl=support.example.com supportChat.baseUrl=http://support.example.com supportChat.install=Hosted \
   supportChat.install=hosted:plane 'supportChat.orgs={Acme}' 'supportChat.orgs={acme,acme}' 'supportChat.orgs={**}' 'supportChat.orgs={acme*}' 'supportChat.websiteToken=a b' \
   supportChat.hmacKeySecret.key= supportChat.hmacKeySecret.name=CI_Secret supportChat.enabled=true supportChat.hmacKeySecret.namespace=x; do
+  if helm template infrared "$chart" -n infrared --set "$set" >/dev/null 2>&1; then bad "the schema took $set"
+  else ok "the schema refuses $set"; fi
+done
+
+step "the API's cache in Valkey (cache.valkey; workspace TODO 1089)"
+# Off by default: no variable, volume or mount, so each API replica keeps its
+# cache in its own memory and an install that sets nothing renders as before.
+# On (the render valkey, which the operator's half reads too): the address, the
+# user when one is set, and the password as a file from
+# the Secret passwordSecret names, through a volume that is optional, so the API
+# starts without the Secret, and never a subPath, so the kubelet writes a
+# rotated password in place. For the API alone, and no object of its own:
+# Valkey, its fence and its Secret are the gitops template's.
+helm template infrared "$chart" -n infrared --set cache.valkey.enabled=true --set cache.valkey.username=infrared-api \
+  --set cache.valkey.address=valkey.cache.svc.cluster.local:6380 --set cache.valkey.passwordSecret.name=ci-valkey \
+  --set cache.valkey.passwordSecret.key=api-password >"$out/cache-user.yaml"
+helm template infrared "$chart" -n infrared --set cache.valkey.enabled=true --set cache.valkey.passwordSecret.name= >"$out/cache-no-password.yaml"
+helm template infrared "$chart" -n infrared --set cache.valkey.username=infrared-api >"$out/cache-off-user.yaml"
+if helm lint --strict "$chart" "${install[@]}" --set cache.valkey.enabled=true >"$out/lint.log" 2>&1; then ok "lint install with the cache in Valkey"
+else cat "$out/lint.log"; bad "lint install with the cache in Valkey"; fi
+check defaults.yaml "the cache handed to nobody by default" 'INFRARED_CACHE_' 0
+check defaults.yaml "...and nothing mounted for it" '/var/run/infrared/cache' 0
+check cache-off-user.yaml "the cache off renders nothing, whatever else is set" 'INFRARED_CACHE_|/var/run/infrared/cache' 0
+cache_vars() { yq -r 'select(.kind == "Deployment" and .metadata.name == "infrared-api") | .spec.template.spec.containers[0].env[]
+  | select(.name | test("^INFRARED_CACHE_")) | .name + "=" + .value' "$out/$1.yaml"; }
+# cache_obj <render> <volumes|volumeMounts>: the API's cache entry, as one line of JSON.
+cache_obj() {
+  local path=".spec.template.spec.volumes[]"
+  [[ "$2" == volumeMounts ]] && path=".spec.template.spec.containers[0].volumeMounts[]"
+  yq -o=json -I=0 "select(.kind == \"Deployment\" and .metadata.name == \"infrared-api\") | $path | select(.name == \"cache\")" "$out/$1.yaml"
+}
+want_cache_vars='INFRARED_CACHE_ADDRESS=valkey.infrared-cache.svc:6379
+INFRARED_CACHE_PASSWORD_FILE=/var/run/infrared/cache/password'
+if [[ "$(cache_vars valkey)" == "$want_cache_vars" ]]; then
+  ok "on, the API gets the gitops template's Valkey and its password's file, and no user"
+else bad "the API's cache variables are: $(cache_vars valkey | tr '\n' ' ')"; fi
+want_cache_vars='INFRARED_CACHE_ADDRESS=valkey.cache.svc.cluster.local:6380
+INFRARED_CACHE_USERNAME=infrared-api
+INFRARED_CACHE_PASSWORD_FILE=/var/run/infrared/cache/password'
+if [[ "$(cache_vars cache-user)" == "$want_cache_vars" ]]; then ok "another address, a user and another Secret, each handed on"
+else bad "with a user the API's cache variables are: $(cache_vars cache-user | tr '\n' ' ')"; fi
+if [[ "$(cache_obj valkey volumes)" == '{"name":"cache","secret":{"items":[{"key":"password","path":"password"}],"optional":true,"secretName":"infrared-valkey"}}' ]] &&
+  [[ "$(cache_obj valkey volumeMounts)" == '{"mountPath":"/var/run/infrared/cache","name":"cache","readOnly":true}' ]]; then
+  ok "the password's Secret mounted optional, its key alone as password, read-only and never through a subPath"
+else bad "the cache's volume is $(cache_obj valkey volumes), its mount $(cache_obj valkey volumeMounts)"; fi
+if [[ "$(cache_obj cache-user volumes)" == '{"name":"cache","secret":{"items":[{"key":"api-password","path":"password"}],"optional":true,"secretName":"ci-valkey"}}' ]]; then
+  ok "another key in another Secret, mounted at the same file"
+else bad "with passwordSecret ci-valkey/api-password the volume is $(cache_obj cache-user volumes)"; fi
+if [[ "$(cache_vars cache-no-password)" == "INFRARED_CACHE_ADDRESS=valkey.infrared-cache.svc:6379" ]] &&
+  [[ -z "$(cache_obj cache-no-password volumes)" ]]; then ok "no Secret named: no password's file and nothing mounted"
+else bad "with no Secret: $(cache_vars cache-no-password | tr '\n' ' ') $(cache_obj cache-no-password volumes)"; fi
+if [[ "$(objn valkey Deployment infrared-api '^            - mountPath: /var/lib/infrared/media$')" == 1 ]]; then
+  ok "the media volume still mounted beside it"
+else bad "the media volume is no longer mounted beside the cache's"; fi
+for d in infrared-operator infrared-mcp infrared; do
+  if [[ "$(objn valkey Deployment "$d" 'INFRARED_CACHE_(ADDRESS|USERNAME|PASSWORD_FILE)|/var/run/infrared/cache')" == 0 ]]; then ok "$d gets nothing of the API's cache"
+  else bad "$d gets the API's cache variables or its password"; fi
+done
+if [[ "$(objects valkey)" == "$(objects defaults)" ]]; then ok "the cache renders no object of its own"
+else bad "the cache renders objects of its own: $(diff <(objects defaults) <(objects valkey) | tr '\n' ' ')"; fi
+for set in cache.valkey.address=valkey cache.valkey.address=redis://valkey:6379 cache.valkey.address=Valkey:6379 \
+  'cache.valkey.username=a b' cache.valkey.passwordSecret.key= cache.valkey.passwordSecret.name=CI_Secret cache.valkey.tls=true \
+  cache.enabled=true cache.valkey.enabled=yes; do
   if helm template infrared "$chart" -n infrared --set "$set" >/dev/null 2>&1; then bad "the schema took $set"
   else ok "the schema refuses $set"; fi
 done

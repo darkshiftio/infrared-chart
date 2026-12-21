@@ -1111,6 +1111,89 @@ spec:
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
+              touches:
+                description: |-
+                  Touches are the times the run stopped for a person, or a person acted
+                  on it, oldest first: what makes a Change touchless or not, which a
+                  retry, a send-back or a reset step never clears. Nothing is recorded
+                  for what the asker's own request decided (a request asked in the
+                  simple view passing triage) or for a gate its Product switched off.
+                  At most MaxRunTouches are kept; later ones are not recorded.
+                items:
+                  description: RunTouch is one time a run stopped for a person, or
+                    a person acted on it.
+                  properties:
+                    agentRole:
+                      description: AgentRole is that step's AgentRole, for an agentRole
+                        step.
+                      maxLength: 63
+                      type: string
+                    at:
+                      format: date-time
+                      type: string
+                    by:
+                      description: |-
+                        By is who acted, as the step's DecidedBy or the annotation names them;
+                        empty for a stop.
+                      maxLength: 254
+                      type: string
+                    byAsker:
+                      description: ByAsker says By is the person who asked for the
+                        Change.
+                      type: boolean
+                    kind:
+                      description: |-
+                        Kind is asked, blocked, stopped, declined, approved, rejected,
+                        handedOff, sentBack, retried or cancelled.
+                      enum:
+                      - asked
+                      - blocked
+                      - stopped
+                      - declined
+                      - approved
+                      - rejected
+                      - handedOff
+                      - sentBack
+                      - retried
+                      - cancelled
+                      type: string
+                    optedIn:
+                      description: |-
+                        OptedIn says the questions were ones the person asked for: a planning
+                        step's questions on a request labelled infrared:idea or
+                        infrared:ask-first.
+                      type: boolean
+                    owner:
+                      description: |-
+                        Owner is whose a stop is: asker for questions to the person who asked,
+                        infrared for one on Infrared's side, the handle the step's AgentRole
+                        escalates to for one that needs a person, empty for the org's
+                        engineers. Empty for what a person did.
+                      maxLength: 120
+                      type: string
+                    questions:
+                      description: Questions is how many questions a stop of kind
+                        asked asked.
+                      format: int32
+                      type: integer
+                    step:
+                      description: Step is the step it happened at.
+                      maxLength: 63
+                      type: string
+                  required:
+                  - at
+                  - kind
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-type: atomic
+              touchesRecorded:
+                description: |-
+                  TouchesRecorded says the operator recorded the run's touches from its
+                  start: an empty Touches then means no person touched it. A run started
+                  by an operator before touches were recorded holds false, and its
+                  touches are read from spec.guidance and its human steps' decisions.
+                type: boolean
               usage:
                 description: 'Usage is what the run spent: its steps'' usage, added
                   up.'

@@ -842,6 +842,16 @@ spec:
             {{- fail "runner.sandbox.nodeSelector and runner.sandbox.tolerations need runner.sandbox.runtimeClassName: a sandbox names its RuntimeClass, and nodes alone are runner.placement's" }}
             {{- end }}
             {{- end }}
+            {{- with .Values.runner.goCache }}
+            {{- if .enabled }}
+            {{- if not $.Values.registry.address }}
+            {{- fail "runner.goCache.enabled needs registry.address: the caches are images in the install's registry" }}
+            {{- end }}
+            # A Go build cache for agent steps (runner.goCache), filled from each Go repository's pushed commits.
+            - name: INFRARED_RUNNER_GO_CACHE
+              value: {{ if .maxSize }}{{ dict "maxSize" .maxSize | toJson | quote }}{{ else }}"{}"{{ end }}
+            {{- end }}
+            {{- end }}
             {{- with include "infrared.metricsURL" . }}
             # The release guard's error budget check reads VictoriaMetrics (ADR 0046 phase 6).
             - name: INFRARED_METRICS_URL

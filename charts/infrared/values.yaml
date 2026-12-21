@@ -1565,6 +1565,15 @@ runner:
     runtimeClassName: ""
     nodeSelector: {}
     tolerations: []
+  # -- A Go build cache for agent steps (INFRARED_RUNNER_GO_CACHE, operator, as JSON, rendered only when enabled;
+  # infrared-operator#243). A trusted Job fills each Go repository's cache from the commits a Release pushes, into the
+  # install's registry, with no code of the repository run; a step of that repository copies the newest one into its
+  # agent's own temp before the agent starts, so its first build, vet, test and lint are warm, and its private modules
+  # are there. Needs registry.address. maxSize caps the packed cache; empty, the operator's 4Gi. Off: steps build as
+  # before.
+  goCache:
+    enabled: false
+    maxSize: ""
   image:
     # -- Repository under image.registry.
     repository: infrared-runner

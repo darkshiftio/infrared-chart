@@ -1565,6 +1565,16 @@ runner:
     runtimeClassName: ""
     nodeSelector: {}
     tolerations: []
+  # -- A Go build cache for agent steps (INFRARED_RUNNER_GO_CACHE, operator, as JSON {"maxSize"}, rendered only
+  # when enabled; infrared-operator#243): a Job of the operator's own, never an agent, fills each Go repository's
+  # cache (its modules, build and test binaries, none of which it runs) from the newest commit pushed to its
+  # default branch, into the org's go-cache/<repo> in the install's registry, and each step of that repository
+  # copies it into the agent's temp before the agent starts, so its first build starts warm. A cache packed
+  # larger than maxSize is not pushed, and the one before it stays. Needs the install's registry, and is off
+  # while tenancy.registryPulls is on. Off: nothing is filled, and every step's Job is as before.
+  goCache:
+    enabled: false
+    maxSize: 4Gi
   image:
     # -- Repository under image.registry.
     repository: infrared-runner

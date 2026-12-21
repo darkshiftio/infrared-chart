@@ -3182,6 +3182,24 @@ else bad "INFRARED_RUNNER_SANDBOX is '$(openv runner-sandbox INFRARED_RUNNER_SAN
 check defaults.yaml "runner.sandbox off: no INFRARED_RUNNER_SANDBOX" '^            - name: INFRARED_RUNNER_SANDBOX$' 0
 refuse "runner.sandbox's nodes without its RuntimeClass are refused" "need runner.sandbox.runtimeClassName" \
   --set-json 'runner.sandbox.nodeSelector={"darkshift.io/pool":"sandbox"}'
+# A Go build cache for agent steps (runner.goCache, infrared-operator#243): off
+# by default, nothing rendered; on, the cap reaches the operator as the JSON it
+# reads, the default's and one set; a cap that is no size is refused.
+helm template infrared "$chart" -n infrared --set runner.goCache.enabled=true >"$out/runner-go-cache.yaml"
+helm template infrared "$chart" -n infrared --set runner.goCache.enabled=true --set runner.goCache.maxSize=2Gi \
+  >"$out/runner-go-cache-cap.yaml"
+helm template infrared "$chart" -n infrared --set runner.goCache.maxSize=2Gi >"$out/runner-go-cache-off.yaml"
+if [[ "$(openv runner-go-cache INFRARED_RUNNER_GO_CACHE)" == '{"maxSize":"4Gi"}' ]] \
+  && [[ "$(openv runner-go-cache-cap INFRARED_RUNNER_GO_CACHE)" == '{"maxSize":"2Gi"}' ]] \
+  && [[ -z "$(openv runner-go-cache-off INFRARED_RUNNER_GO_CACHE)" ]] \
+  && [[ -z "$(openv defaults INFRARED_RUNNER_GO_CACHE)" ]]; then
+  ok "runner.goCache reaches the operator as JSON when enabled, and is absent by default and with a cap alone"
+else bad "INFRARED_RUNNER_GO_CACHE is '$(openv runner-go-cache INFRARED_RUNNER_GO_CACHE)', with a cap '$(openv runner-go-cache-cap INFRARED_RUNNER_GO_CACHE)', a cap alone '$(openv runner-go-cache-off INFRARED_RUNNER_GO_CACHE)', by default '$(openv defaults INFRARED_RUNNER_GO_CACHE)'"; fi
+check defaults.yaml "runner.goCache off: no INFRARED_RUNNER_GO_CACHE" '^            - name: INFRARED_RUNNER_GO_CACHE$' 0
+refuse "runner.goCache.maxSize that is no size is refused" "at '/runner/goCache/maxSize'" \
+  --set runner.goCache.maxSize=lots
+refuse "runner.goCache.enabled as a string fails" "at '/runner/goCache/enabled'" \
+  --set-string runner.goCache.enabled=true
 for key in runner.sandbox.runtimeClassName=G_Visor runner.sandbox.resources.limits.memory=6Gi; do
   if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the schema took $key"
   else ok "the schema refuses $key"; fi

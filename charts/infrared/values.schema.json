@@ -2576,6 +2576,22 @@
             }
           }
         },
+        "goCache": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A Go build cache for agent steps (infrared-operator#243): INFRARED_RUNNER_GO_CACHE on the operator, as JSON {\"maxSize\"}, rendered only when enabled. The operator fills each Go repository's cache from its default branch into the install's registry, and each step copies it before its agent starts. Off: as before.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Fill and copy the Go build cache. Needs the install's registry; off while tenancy.registryPulls is on. Off: nothing is filled, and every step's Job is as before."
+            },
+            "maxSize": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(Ki|Mi|Gi)$",
+              "description": "The largest packed cache pushed, such as 4Gi; a larger one is not, and the one before it stays."
+            }
+          }
+        },
         "bedrock": {
           "type": "object",
           "additionalProperties": false,

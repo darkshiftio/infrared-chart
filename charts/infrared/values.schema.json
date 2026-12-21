@@ -2783,7 +2783,11 @@
             "secretName": {
               "type": "string",
               "pattern": "^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$",
-              "description": "An existing Secret in the release namespace with the keys api-key and webhook-secret. Required when enabled."
+              "description": "An existing Secret in the release namespace with the keys api-key and webhook-secret. Required when enabled. Without webhook-secret the API reconciles every 10 minutes; with it, Stripe's events keep plans up to date."
+            },
+            "automaticTax": {
+              "type": "boolean",
+              "description": "INFRARED_BILLING_AUTOMATIC_TAX (api): ask Stripe Tax to compute the tax of every subscription and Checkout page. Stripe refuses it until Stripe Tax is set up on the account: false there."
             },
             "prices": {
               "type": "object",
@@ -2798,7 +2802,7 @@
                 "modelUsage": {
                   "type": "string",
                   "pattern": "^$|^[A-Za-z0-9._-]{1,200}$",
-                  "description": "INFRARED_BILLING_PRICE_MODEL_USAGE (api): model usage past the included runs, a metered price. Empty meters nothing."
+                  "description": "INFRARED_BILLING_PRICE_MODEL_USAGE (api): model key maintenance, agent work on Darkshift's model keys past the included credit, a metered price. Empty meters nothing."
                 },
                 "product": {
                   "type": "string",

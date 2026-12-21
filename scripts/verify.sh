@@ -956,6 +956,14 @@ if helm template infrared "$chart" -n infrared -f "$chart/ci/billing-values.yaml
   bad "billing.stripe.enabled with no enrollFrom renders"
 else ok "billing.stripe.enabled with no enrollFrom fails the render: orgs an install already has are never put on the plan by accident"; fi
 check billing.yaml "billing.stripe.enrollFrom reaches the API" 'value: "2027-01-15T00:00:00Z"' 1
+# Stripe Tax (the owner, 2026-12-21): asked for by default, and not where the account has none set up.
+check billing.yaml "billing.stripe.automaticTax: Stripe Tax is asked for by default" 'name: INFRARED_BILLING_AUTOMATIC_TAX' 1
+if helm template infrared "$chart" -n infrared -f "$chart/ci/billing-values.yaml" | grep -A1 'name: INFRARED_BILLING_AUTOMATIC_TAX' | grep -q 'value: "true"'; then
+  ok "billing.stripe.automaticTax defaults to true"
+else bad "billing.stripe.automaticTax does not default to true"; fi
+if helm template infrared "$chart" -n infrared -f "$chart/ci/billing-values.yaml" --set billing.stripe.automaticTax=false | grep -A1 'name: INFRARED_BILLING_AUTOMATIC_TAX' | grep -q 'value: "false"'; then
+  ok "billing.stripe.automaticTax false reaches the API"
+else bad "billing.stripe.automaticTax false does not reach the API"; fi
 # The licence shop (ADR 0119): the licence's two lookup keys reach the API with
 # billing, and the signing key's Secret is mounted, by its key signing-key
 # alone, only when named.

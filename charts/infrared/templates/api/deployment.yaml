@@ -262,6 +262,8 @@ spec:
               value: {{ .freeSeats | quote }}
             - name: INFRARED_BILLING_SEAT_CAP
               value: {{ .seatCap | quote }}
+            - name: INFRARED_BILLING_AUTOMATIC_TAX
+              value: {{ ternary "true" "false" (ne .automaticTax false) | quote }}
             {{- with .exemptOrgs }}
             - name: INFRARED_BILLING_EXEMPT_ORGS
               value: {{ join "," . | quote }}

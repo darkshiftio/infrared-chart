@@ -70,7 +70,9 @@ spec:
                   description: |-
                     AccessGroup is a named group of people with one role in the org: what
                     ADR 0042 called a team. It grants a role and nothing else; it is not the
-                    Team of ADR 0049, where humans and agents work.
+                    Team of ADR 0049, where humans and agents work. A visitor group (ADR 0125)
+                    names Emails alone, so no GitHub team or Workspace group gains anything
+                    through it.
                   properties:
                     description:
                       type: string
@@ -122,11 +124,17 @@ spec:
                       - org-admin
                       - member
                       - viewer
+                      - visitor
                       type: string
                   required:
                   - name
                   - role
                   type: object
+                  x-kubernetes-validations:
+                  - message: 'a visitor group names its people by emails alone: no
+                      members, googleGroup or githubTeam (ADR 0125)'
+                    rule: self.role != 'visitor' || (!has(self.members) && !has(self.googleGroup)
+                      && !has(self.githubTeam))
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -481,8 +489,8 @@ spec:
                   people:
                     description: |-
                       People caps the people the org names, counted in each place: its
-                      access groups' distinct addresses and GitHub logins, and its Humans.
-                      0 means no cap; the free tier is 1, its owner. AgentRoles are not
+                      access groups' distinct addresses and GitHub logins, and its Humans;
+                      its visitor groups are left out, and Visitors caps them. 0 means no cap; the free tier is 1, its owner. AgentRoles are not
                       people. While capped, an access group names no Workspace group or
                       GitHub team it did not name before, since their people cannot be
                       counted. The API refuses the person past it, saying what to do; a
@@ -508,6 +516,17 @@ spec:
                       domain. A zone public already stays public. The API refuses making
                       one public, saying what to do; a platform admin may.
                     type: boolean
+                  visitors:
+                    description: |-
+                      Visitors caps the distinct addresses across the org's visitor groups
+                      (infrared-docs-internal ADR 0125): people who open its signed-in sites
+                      and nothing else, and take no seat. Unset means DefaultVisitorLimit,
+                      and 0 means none. The API refuses the visitor past it, saying what to
+                      do.
+                    format: int32
+                    maximum: 1000
+                    minimum: 0
+                    type: integer
                   volumeCopies:
                     description: |-
                       VolumeCopies bounds the copies of the org's zones' volumes
@@ -1127,7 +1146,9 @@ spec:
                   description: |-
                     AccessGroup is a named group of people with one role in the org: what
                     ADR 0042 called a team. It grants a role and nothing else; it is not the
-                    Team of ADR 0049, where humans and agents work.
+                    Team of ADR 0049, where humans and agents work. A visitor group (ADR 0125)
+                    names Emails alone, so no GitHub team or Workspace group gains anything
+                    through it.
                   properties:
                     description:
                       type: string
@@ -1179,11 +1200,17 @@ spec:
                       - org-admin
                       - member
                       - viewer
+                      - visitor
                       type: string
                   required:
                   - name
                   - role
                   type: object
+                  x-kubernetes-validations:
+                  - message: 'a visitor group names its people by emails alone: no
+                      members, googleGroup or githubTeam (ADR 0125)'
+                    rule: self.role != 'visitor' || (!has(self.members) && !has(self.googleGroup)
+                      && !has(self.githubTeam))
                 type: array
                 x-kubernetes-list-map-keys:
                 - name

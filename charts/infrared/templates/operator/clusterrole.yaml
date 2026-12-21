@@ -330,6 +330,7 @@ rules:
   - humans/status
   - incidents/status
   - installations/status
+  - jobruns/status
   - knowledgesources/status
   - organizations/status
   - products/status
@@ -377,6 +378,7 @@ rules:
   - infrared.darkshift.io
   resources:
   - domains
+  - jobruns
   - organizations
   - products
   - registries

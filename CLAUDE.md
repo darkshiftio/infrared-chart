@@ -30,6 +30,10 @@ The Helm chart for Infrared (`charts/infrared`), published to
   without it) and the plan's shape. No amount of money is ever a value here:
   the provider holds the prices. The API's rollout flag `billing` is set in
   `api.flags`, never here. Off, as by default, nothing is rendered.
+  `billing.stripe.automaticTax` (true) renders `INFRARED_BILLING_AUTOMATIC_TAX`:
+  Stripe Tax on every subscription and Checkout page. The webhook secret is the
+  normal case: with it the API has no periodic pass, so the endpoint subscribes to
+  every event the README's "Stripe's webhook endpoint" lists.
 - The licence shop (infrared-docs-internal ADR 0119): `licenseShop.signingKey.existingSecret`
   mounts that Secret's key `signing-key` read-only into the API, required once named, as
   `INFRARED_LICENSE_SIGNING_KEY_FILE`; `billing.stripe.prices.licensePlatform` and

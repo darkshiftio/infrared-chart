@@ -2549,6 +2549,15 @@
             }
           }
         },
+        "goCache": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A Go build cache for agent steps: INFRARED_RUNNER_GO_CACHE on the operator, as JSON, rendered only when enabled (infrared-operator#243). A trusted Job fills each Go repository's cache from the commits a Release pushes into the install's registry; a step copies the newest one into its agent's temp. Needs registry.address.",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "maxSize": { "type": "string", "description": "Caps the packed cache, a quantity such as 4Gi; empty, the operator's 4Gi." }
+          }
+        },
         "sandbox": {
           "type": "object",
           "additionalProperties": false,

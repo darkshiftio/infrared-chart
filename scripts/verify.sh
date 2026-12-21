@@ -3243,6 +3243,39 @@ if [[ "$(rules_on defaults kpack.io)" == *builds* ]] && [[ "$(rules_on defaults 
   ok "the operator may read kpack's Builds and the volumes"
 else bad "the operator's ClusterRole lacks the caps' rules: $(rules_on defaults kpack.io) $(rules_on defaults '')"; fi
 
+step "Dockerfile builds (operator.dockerfileBuilds; infrared-docs-internal ADR 0123)"
+# Off by default: nothing handed to the operator, so a repo with a Dockerfile
+# builds with kpack, as today. On: one variable, the compact JSON the operator
+# reads, with the images only when set, and no object of its own. On without
+# the builds' sandbox runtime fails the render; an image by tag alone, or a
+# registry that is not a host, the schema refuses.
+pin="@sha256:$(printf 'a%.0s' {1..64})"
+df_on=(--set operator.dockerfileBuilds.enabled=true --set builds.placement.runtimeClassName=gvisor)
+helm template infrared "$chart" -n infrared --include-crds "${df_on[@]}" \
+  --set "operator.dockerfileBuilds.registries={ghcr.io,docker.io}" \
+  --set "operator.dockerfileBuilds.buildkitImage=docker.io/moby/buildkit:rootless$pin" >"$out/dockerfile.yaml"
+helm template infrared "$chart" -n infrared "${df_on[@]}" >"$out/dockerfile-bare.yaml"
+check defaults.yaml "INFRARED_DOCKERFILE_BUILDS handed to nobody by default" INFRARED_DOCKERFILE_BUILDS 0
+if [[ "$(openv dockerfile INFRARED_DOCKERFILE_BUILDS)" == "{\"buildkitImage\":\"docker.io/moby/buildkit:rootless$pin\",\"enabled\":true,\"registries\":[\"ghcr.io\",\"docker.io\"]}" ]] \
+  && [[ "$(openv dockerfile-bare INFRARED_DOCKERFILE_BUILDS)" == '{"enabled":true,"registries":[]}' ]]; then
+  ok "Dockerfile builds handed to the operator as the JSON it reads"
+else bad "INFRARED_DOCKERFILE_BUILDS is '$(openv dockerfile INFRARED_DOCKERFILE_BUILDS)', bare '$(openv dockerfile-bare INFRARED_DOCKERFILE_BUILDS)'"; fi
+if [[ "$(objects dockerfile)" == "$(objects defaults)" ]]; then ok "Dockerfile builds render no object of their own"
+else bad "Dockerfile builds render objects of their own: $(diff <(objects defaults) <(objects dockerfile) | tr '\n' ' ')"; fi
+if helm template infrared "$chart" -n infrared --set operator.dockerfileBuilds.enabled=true >/dev/null 2>"$out/dockerfile-fail.log"; then
+  bad "Dockerfile builds rendered without the builds' sandbox runtime"
+elif grep -q "builds.placement.runtimeClassName" "$out/dockerfile-fail.log"; then ok "Dockerfile builds refused without the builds' sandbox runtime, saying why"
+else bad "Dockerfile builds refused without saying why: $(cat "$out/dockerfile-fail.log")"; fi
+for keys in "operator.dockerfileBuilds.buildkitImage=docker.io/moby/buildkit:rootless" \
+  "operator.dockerfileBuilds.craneImage=gcr.io/go-containerregistry/crane:debug" \
+  "operator.dockerfileBuilds.registries={https://ghcr.io}" "operator.dockerfileBuilds.registry=ghcr.io"; do
+  if helm template infrared "$chart" -n infrared "${df_on[@]}" --set "$keys" >/dev/null 2>&1; then bad "the schema took $keys"
+  else ok "the schema refuses $keys"; fi
+done
+if [[ "$(rules_on defaults networking.k8s.io)" == *networkpolicies* ]] && [[ "$(rules_on defaults gateway.networking.k8s.io)" == *gateways* ]]; then
+  ok "the operator may write the build's fence and read the edge's addresses"
+else bad "the operator's ClusterRole lacks the Dockerfile builds' rules: $(rules_on defaults networking.k8s.io) $(rules_on defaults gateway.networking.k8s.io)"; fi
+
 step "the chat with the install's support desk (supportChat; workspace TODO 668)"
 # Empty by default: no variable, volume or mount, so an install that sets nothing
 # renders as before. Set: one variable each for the API alone, the address's

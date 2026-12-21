@@ -1788,6 +1788,21 @@ operator:
   # the agent's latest verdict. It stays off until the owner turns it on, install by install.
   # Until the operator reads rollout flags (ADR 0061 decision 9).
   agentGate: false
+  # -- Build a Product's commit from the Dockerfile at its repo's root (INFRARED_DOCKERFILE_BUILDS,
+  # operator, as JSON; infrared-docs-internal ADR 0123, infrared-operator #225): the Release checks
+  # the Dockerfile against `registries` (empty: the operator's seven defaults) and refuses one it
+  # will not build, naming the line, then runs three pods in the org's builds namespace, a trusted
+  # fetch, the BuildKit build under `builds.placement.runtimeClassName` (required: the render fails
+  # without it) with no credential and egress to the internet alone, and a trusted crane push, and
+  # tags the digest as it tags kpack's. `buildkitImage` and `craneImage` are pinned by digest; with
+  # no `buildkitImage` every Dockerfile build is refused, and with no `craneImage` the operator's
+  # own pin is used. Off, a repo with a Dockerfile builds with kpack, as today.
+  # Until the operator reads rollout flags (ADR 0061 decision 9).
+  dockerfileBuilds:
+    enabled: false
+    registries: []
+    buildkitImage: ""
+    craneImage: ""
   # -- End a request the org's policy forbids as Declined (INFRARED_DECLINED_OUTCOMES, operator;
   # infrared-docs-internal ADR 0076, item 8): a step whose agent answers DECLINE (hydration, the
   # policy and security reviewers) ends itself and the run Failed, with a finish time and the

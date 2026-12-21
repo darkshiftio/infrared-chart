@@ -349,6 +349,20 @@ spec:
             - name: INFRARED_AGENT_GATE
               value: "true"
             {{- end }}
+            {{- with .Values.operator.dockerfileBuilds }}
+            {{- if .enabled }}
+            {{- if not ($.Values.builds.placement | default dict).runtimeClassName }}
+            {{- fail "operator.dockerfileBuilds needs builds.placement.runtimeClassName, such as gvisor: a Dockerfile build runs only in a sandbox" }}
+            {{- end }}
+            {{- $d := dict "enabled" true "registries" (.registries | default list) }}
+            {{- with .buildkitImage }}{{ $_ := set $d "buildkitImage" . }}{{ end }}
+            {{- with .craneImage }}{{ $_ := set $d "craneImage" . }}{{ end }}
+            # A commit with a Dockerfile at its root builds from it, sandboxed
+            # between a trusted fetch and a trusted push (ADR 0123).
+            - name: INFRARED_DOCKERFILE_BUILDS
+              value: {{ $d | toJson | quote }}
+            {{- end }}
+            {{- end }}
             {{- if .Values.operator.declinedOutcomes }}
             # A request the org's policy forbids ends Declined, never
             # dead-lettered, and its issue is closed as not planned (ADR 0076).

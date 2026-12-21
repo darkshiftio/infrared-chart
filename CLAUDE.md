@@ -157,6 +157,15 @@ The Helm chart for Infrared (`charts/infrared`), published to
   (`managementCluster.egressAddresses`, comma-separated), each rendered only
   when set. The operator writes the runners' FQDN network policies; the chart
   renders none.
+- infrared-docs-internal ADR 0123, Dockerfile builds (infrared-operator #225):
+  env `INFRARED_DOCKERFILE_BUILDS` (`operator.dockerfileBuilds`, compact JSON
+  `{"enabled", "registries"}` and `"buildkitImage"`, `"craneImage"` only when
+  set) on the operator, rendered only when enabled; enabled without
+  `builds.placement.runtimeClassName` fails the render. The schema takes the
+  images by digest alone, as the operator does. The chart renders nothing else
+  for it: the operator makes each build's volume, pods, push credential and
+  the NetworkPolicy `infrared-dockerfile-build` in the builds namespace, under
+  the ClusterRole rules `make sync-operator` copies.
 - Agent steps' runner Jobs in a sandbox (the owner, 2026-12-19): env
   `INFRARED_RUNNER_SANDBOX` (`runner.sandbox`, JSON `{"runtimeClassName",
   "nodeSelector", "tolerations"}`) on the operator, rendered only when

@@ -633,6 +633,34 @@
           "type": "boolean",
           "description": "Let an approve step's APPROVED stand in for a person at a human step that names it (spec.steps[].agent), only where the run's Product has that step's gate off, at the pull request's head as it is now and with ci passed at it, then merge the commit it judged (INFRARED_AGENT_GATE, infrared-docs-internal ADR 0115). Off by default, until the owner turns it on install by install: every such step waits for a person."
         },
+        "dockerfileBuilds": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Build a commit with a Dockerfile at its repo's root from it, in a sandboxed BuildKit pod between a trusted fetch and a trusted crane push (INFRARED_DOCKERFILE_BUILDS, infrared-docs-internal ADR 0123). Needs builds.placement.runtimeClassName. Off by default: kpack builds every repo.",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "registries": {
+              "type": "array",
+              "description": "The hosts a Dockerfile's base images may come from, such as ghcr.io or docker.io; empty is the operator's defaults.",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$"
+              }
+            },
+            "buildkitImage": {
+              "type": "string",
+              "description": "The moby/buildkit rootless image, pinned by digest; empty refuses every Dockerfile build.",
+              "pattern": "^$|^[^\\s@]+@sha256:[a-f0-9]{64}$"
+            },
+            "craneImage": {
+              "type": "string",
+              "description": "The crane image the push pod runs, pinned by digest; empty is the operator's own pin.",
+              "pattern": "^$|^[^\\s@]+@sha256:[a-f0-9]{64}$"
+            }
+          }
+        },
         "previewFallback": {
           "type": "boolean",
           "description": "Replace a zone snapshot of a sign-in or error page, or one mostly one colour, with a card drawn from the Product's assets (INFRARED_PREVIEW_FALLBACK)."

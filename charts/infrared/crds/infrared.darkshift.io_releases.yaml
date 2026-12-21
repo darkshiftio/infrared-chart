@@ -628,6 +628,58 @@ spec:
                           x-kubernetes-list-map-keys:
                           - kind
                           x-kubernetes-list-type: map
+                        lastFailure:
+                          description: |-
+                            LastFailure is the image's last attempt at its evidence Job that made
+                            no SBOM, kept after the next attempt replaces the Job, and the Job's
+                            pod and logs with it; absent while no attempt failed. Only a later
+                            attempt that fails too replaces it: an image whose next attempt made
+                            its evidence still says why the one before failed.
+                          properties:
+                            attempt:
+                              description: |-
+                                Attempt is the attempt's number: 1 for the image's first Job, then one
+                                more for each retry.
+                              format: int32
+                              minimum: 1
+                              type: integer
+                            endedAt:
+                              description: EndedAt is when the attempt ended.
+                              format: date-time
+                              type: string
+                            job:
+                              description: |-
+                                Job is the attempt's Job, <namespace>/<name>. Every attempt at an
+                                image takes the same name, so the Job there now may be a later one.
+                              maxLength: 317
+                              type: string
+                            logTail:
+                              description: |-
+                                LogTail is the end of Step's log as Kubernetes kept it in the step's
+                                termination message, at most 2048 bytes or 80 lines; empty when the
+                                step's container kept none.
+                              maxLength: 2048
+                              type: string
+                            reason:
+                              description: |-
+                                Reason says why the attempt made no SBOM, as the subject's kinds said
+                                before the next attempt cleared them.
+                              maxLength: 1024
+                              type: string
+                            step:
+                              description: |-
+                                Step is the step of the Job that stopped it: sbom, grype-db, scan,
+                                statements, sign or publish. Empty when the Job ran to its end and
+                                its result said why it made no SBOM, or when its pod was gone before
+                                the attempt was read.
+                              maxLength: 63
+                              type: string
+                          required:
+                          - attempt
+                          - endedAt
+                          - job
+                          - reason
+                          type: object
                         severities:
                           description: |-
                             Severities counts the vulnerabilities the scan found, by severity;

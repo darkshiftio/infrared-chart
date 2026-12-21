@@ -1,0 +1,259 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: jobruns.infrared.darkshift.io
+spec:
+  group: infrared.darkshift.io
+  names:
+    kind: JobRun
+    listKind: JobRunList
+    plural: jobruns
+    singular: jobrun
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.product
+      name: Product
+      type: string
+    - jsonPath: .spec.zone
+      name: Zone
+      type: string
+    - jsonPath: .spec.job
+      name: Job
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.exitCode
+      name: Exit
+      type: integer
+    - jsonPath: .status.startTime
+      name: Started
+      type: date
+    - jsonPath: .spec.release
+      name: Release
+      priority: 1
+      type: string
+    - jsonPath: .spec.startedBy[0]
+      name: By
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          JobRun is one run of a Product's job in one zone, in the org's namespace
+          (ir-org-<org>): the record the API, the UI and Usage read (ADR 0124,
+          decision 4). The operator runs it as a Kubernetes Job in the zone's
+          namespace on the zone's cluster and writes back what the Job did.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              JobRunSpec is one run of one job of a Product in one zone. It never
+              changes once made, but for the starters a queued run gathers.
+            properties:
+              image:
+                description: Image is the Release's image, by digest (repository@sha256:...).
+                maxLength: 512
+                type: string
+                x-kubernetes-validations:
+                - message: a JobRun's image is pinned by digest, repository@sha256:<digest>
+                  rule: self.contains('@sha256:')
+                - message: a JobRun's image never changes
+                  rule: self == oldSelf
+              job:
+                description: Job is the job's name in the manifest of the Release.
+                maxLength: 63
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: a JobRun's job never changes
+                  rule: self == oldSelf
+              product:
+                description: Product is the Product, in the JobRun's namespace.
+                maxLength: 253
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: a JobRun's product never changes
+                  rule: self == oldSelf
+              release:
+                description: |-
+                  Release is the Release whose manifest and image the run uses: the one
+                  the zone ran when the run was queued.
+                maxLength: 253
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: a JobRun's release never changes
+                  rule: self == oldSelf
+              startedBy:
+                description: |-
+                  StartedBy says what started the run, <kind>:<what>: release:<release>,
+                  cron:<slot>, api:<token name> or adhoc:<person>. A trigger while the run
+                  is queued joins it, its starter added after the first.
+                items:
+                  maxLength: 253
+                  pattern: ^(release|cron|api|adhoc):.+$
+                  type: string
+                maxItems: 50
+                minItems: 1
+                type: array
+                x-kubernetes-list-type: atomic
+                x-kubernetes-validations:
+                - message: a JobRun's starters are only ever added to
+                  rule: self.size() >= oldSelf.size() && self.slice(0, oldSelf.size())
+                    == oldSelf
+              zone:
+                description: Zone is the zone the run runs in.
+                maxLength: 253
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: a JobRun's zone never changes
+                  rule: self == oldSelf
+            required:
+            - image
+            - job
+            - product
+            - release
+            - startedBy
+            - zone
+            type: object
+          status:
+            description: JobRunStatus is what the run did, as the operator saw its
+              Job.
+            properties:
+              completionTime:
+                description: CompletionTime is when the run ended.
+                format: date-time
+                type: string
+              conditions:
+                description: 'Conditions: Ready, Progressing, Degraded.'
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              exitCode:
+                description: ExitCode is the command's exit code, once it exited.
+                format: int32
+                type: integer
+              jobName:
+                description: JobName is the Kubernetes Job's name in the zone's namespace.
+                type: string
+              logTail:
+                description: |-
+                  LogTail is the last lines of the run's log, at most JobRunLogLines,
+                  written as its pod ended.
+                items:
+                  type: string
+                maxItems: 50
+                type: array
+              message:
+                description: Message says the same for a person.
+                type: string
+              observedGeneration:
+                description: ObservedGeneration is the generation the status describes.
+                format: int64
+                type: integer
+              phase:
+                description: Phase is Queued, Running, Succeeded, Failed or Cancelled.
+                enum:
+                - Queued
+                - Running
+                - Succeeded
+                - Failed
+                - Cancelled
+                type: string
+              reason:
+                description: |-
+                  Reason says, in a word, why the run is in its phase, such as Queued
+                  behind another run, or DeadlineExceeded.
+                type: string
+              startTime:
+                description: StartTime is when the run's pod started.
+                format: date-time
+                type: string
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

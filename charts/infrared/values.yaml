@@ -1669,6 +1669,30 @@ runner:
         - pypi.org
         - files.pythonhosted.org
 
+# The agent's side of every agent step on an image of its own (the runner's
+# image split, phase 2; infrared-docs-internal
+# docs/runner-sandbox-and-image-split.md): a runner Job's agent container, the
+# copy of the runner's app an e2e-verify step's e2e container runs, and the
+# image an Agent Substrate actor's agent image is written from (unless
+# runner.actors.agentImage names one), while runner.image stays the image of
+# the runner's container, which holds the step's secrets. With its tag or its
+# digest set it is INFRARED_AGENT_IMAGE on the operator, rendered as the
+# components' images are, <image.registry>/<repository>:<tag>, then @<digest>
+# when one is set; nothing else renders it. Empty, as by default, every
+# container runs runner.image, as before. No tag and no digest here: the
+# platform release pins both (infrared-core.agent.image.tag and .digest in the
+# umbrella chart's values), the runner's kpack build released as
+# infrared-runner-agent. An actor needs it by digest, as it needs runner.image.
+agent:
+  image:
+    # -- Repository under image.registry.
+    repository: infrared-runner-agent
+    # -- Tag, the platform release's version; empty beside a digest means the
+    # chart appVersion.
+    tag: ""
+    # -- Digest (sha256:...); when set the image renders as repo:tag@digest.
+    digest: ""
+
 summaryvideo:
   # -- Provision summary videos of Changes (a narrated scene per step) and product
   # owner announcements: the API's media volume, the operator's pipeline images

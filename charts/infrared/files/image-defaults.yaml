@@ -14,6 +14,9 @@ mcp:
 runner:
   tag: v0.1.0-alpha.146
   digest: sha256:bce4b9e127a18df1b585c05eeafe21ec4750d6546408839ed245b65d2f449d53
+agent:
+  tag: ""
+  digest: ""
 code-index:
   tag: v0.2.1-rc.126
   digest: sha256:53f2f8caefcbcfa6c3e2ec522cd45798b8737e9cfbfc25ec8b43c933bfa2a8ba

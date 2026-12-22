@@ -178,6 +178,17 @@ The Helm chart for Infrared (`charts/infrared`), published to
   nodes, in place of `runner.placement`'s, which keeps sizing the agent's
   container and placing Agent Substrate's WorkerPool. The chart renders
   nothing else for it.
+- The runner's image split, phase 2 (infrared-docs-internal
+  `docs/runner-sandbox-and-image-split.md`; infrared-operator #209): env
+  `INFRARED_AGENT_IMAGE` (`agent.image`, the agent's side of every agent step:
+  a runner Job's agent container, the e2e container's copy of the runner's app
+  and the source of an actor's agent image) on the operator, shaped and
+  rendered as the components' images are, `infrared-runner-agent` under
+  `image.registry`, only when its tag or digest is set; the platform release
+  pins both as `infrared-core.agent.image.tag` and `.digest`. Empty, as by
+  default, every container runs `runner.image`. Outside an umbrella a set pin
+  is handed in `INFRARED_IMAGES` as `agent`, and an unset one never is: unset
+  is `runner.image`, not the appVersion. The chart renders nothing else for it.
 - infrared-docs-internal ADR 0106, the Anthropic API by each org's federation, keyless:
   env `INFRARED_ANTHROPIC_FEDERATION` and `INFRARED_ANTHROPIC_ORGANIZATION_ID`
   (`runner.anthropicFederation.enabled` and `.organizationID`) on the operator,

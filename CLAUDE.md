@@ -358,6 +358,16 @@ The Helm chart for Infrared (`charts/infrared`), published to
   renders, and no ClusterRole rule changed. The template's `infrared`
   Application does not carry the value, so an install's values file turns it
   on and off. Off, each API replica keeps its cache in its own memory.
+- Workspace TODO 1117, Slack for the install's own alerts: env
+  `INFRARED_ALERTS_SLACK` (`observability.alerts.slack.enabled`) on the
+  operator, rendered only when true; the operator stops at start on any value
+  but `true` or empty, so it is never rendered off. `platformTokens.alertsSlackWebhook`
+  writes the key `alerts-slack-webhook` of `infrared-platform-tokens`, only
+  `https://hooks.slack.com/services/...`, refused without printing it. The
+  chart renders nothing else for it: the gitops template copies the key into
+  `monitoring` and points Alertmanager at it, and no ClusterRole rule changed.
+  The template's `infrared` Application does not carry the value, so an
+  install's values file turns it on and off.
 - Every new value goes in `values.yaml`, `values.schema.json` and the README
   table. Every behaviour worth keeping gets an assertion in `scripts/verify.sh`.
 - Flags (infrared-docs-internal ADR 0058 and 0061) are declared in infrared-api,

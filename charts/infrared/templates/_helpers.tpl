@@ -128,16 +128,19 @@ an install on AWS hands its ECR registry on, and Argo CD keeps it after adoption
 
 {{/*
 The pins this install sets itself, as JSON (INFRARED_IMAGES): {"<component>":
-{"tag", "digest"}} for operator, api, ui, mcp and runner, each only where it
-differs from the chart version's own default (files/image-defaults.yaml, a copy
-of values.yaml's that make verify holds equal). A pin handed here is written into
-the gitops repo's `infrared` Application and so kept through adoption and every
-upgrade after; a default one is left out, so a chart upgrade moves the image
-(drift row 53: handing every pin made the old images stick). The tag is the one
-the chart renders (the appVersion when empty). With codeIndex.enabled, the code
-index's pin always, as code-index, since the gitops template runs it only while
-that pin is there; marked "default": true when it is the chart's own, which the
-template leaves out of the Application.
+{"tag", "digest"}} for operator, api, ui, mcp, runner and agent, each only where
+it differs from the chart version's own default (files/image-defaults.yaml, a
+copy of values.yaml's that make verify holds equal). A pin handed here is
+written into the gitops repo's `infrared` Application and so kept through
+adoption and every upgrade after; a default one is left out, so a chart upgrade
+moves the image (drift row 53: handing every pin made the old images stick).
+The tag is the one the chart renders (the appVersion when empty). agent.image
+without a tag or a digest is no image of its own (every container runs
+runner.image), not the appVersion: it is never handed, and a set one differs
+from an unset default. With codeIndex.enabled, the code index's pin always, as
+code-index, since the gitops template runs it only while that pin is there;
+marked "default": true when it is the chart's own, which the template leaves
+out of the Application.
 */}}
 {{/*
 The chart version the control plane is installed with (INFRARED_CHART_VERSION):
@@ -165,13 +168,15 @@ infrared Application pins it, and upgrades compare against it.
 {{- $pins := dict }}
 {{- /* Under an umbrella its values are the pins every render shares: none is handed on as an override. */}}
 {{- $umbrella := include "infrared.underUmbrella" . }}
-{{- range $c := list "operator" "api" "ui" "mcp" "runner" }}
+{{- range $c := list "operator" "api" "ui" "mcp" "runner" "agent" }}
 {{- if $umbrella }}{{ continue }}{{ end }}
 {{- $img := (index $.Values $c).image }}
 {{- $tag := default $.Chart.AppVersion $img.tag }}
 {{- $digest := default "" $img.digest }}
 {{- $d := default dict (index $defaults $c) }}
-{{- if or (ne $tag (default $.Chart.AppVersion $d.tag)) (ne $digest (default "" $d.digest)) }}
+{{- $differs := or (ne $tag (default $.Chart.AppVersion $d.tag)) (ne $digest (default "" $d.digest)) }}
+{{- if eq $c "agent" }}{{ $differs = and (or $img.tag $img.digest) (or $differs (not (or $d.tag $d.digest))) }}{{ end }}
+{{- if $differs }}
 {{- $_ := set $pins $c (dict "tag" $tag "digest" $digest) }}
 {{- end }}
 {{- end }}

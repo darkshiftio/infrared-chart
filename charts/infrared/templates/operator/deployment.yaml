@@ -738,6 +738,15 @@ spec:
             {{- end }}
             - name: INFRARED_RUNNER_IMAGE
               value: {{ include "infrared.image" (dict "root" . "image" .Values.runner.image) | quote }}
+            {{- with .Values.agent.image }}
+            {{- if or .tag .digest }}
+            # The agent's side of every agent step on an image of its own (agent.image):
+            # the agent's container, the e2e container's copy of the runner's app and an
+            # actor's agent. The runner's container keeps INFRARED_RUNNER_IMAGE.
+            - name: INFRARED_AGENT_IMAGE
+              value: {{ include "infrared.image" (dict "root" $ "image" .) | quote }}
+            {{- end }}
+            {{- end }}
             - name: INFRARED_GO_TOOLCHAIN_IMAGE
               value: {{ .Values.runner.goToolchainImage | quote }}
             - name: INFRARED_HELM_IMAGE

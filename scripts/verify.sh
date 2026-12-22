@@ -1056,12 +1056,13 @@ if grep -qF '\"code-index\":{\"default\":true,\"digest\":\"sha256:'"$(awk '/^cod
 else bad "codeIndex.enabled alone does not hand on the chart's pin by digest"; fi
 # Only pins that differ from the chart's own defaults are handed on (drift row
 # 53): the defaults file is values.yaml's, and an install on the default images
-# hands no pin of operator, api, ui, mcp or runner, so a chart upgrade moves them.
+# hands no pin of operator, api, ui, mcp, runner or agent, so a chart upgrade
+# moves them.
 if "$root/hack/sync-image-defaults.sh" --check; then ok "files/image-defaults.yaml matches values.yaml's pins"
 else bad "files/image-defaults.yaml is out of date: run hack/sync-image-defaults.sh"; fi
 helm template infrared "$chart" -n infrared --set codeIndex.enabled=true >"$out/code-index-own.yaml"
 envs code-index-own
-for c in operator api ui mcp runner; do
+for c in operator api ui mcp runner agent; do
   if [ "$(grep -cF "\\\"$c\\\":" "$out/code-index-own.env" || true)" = 0 ]; then ok "an install on the chart's own images hands no $c pin"
   else bad "an install on the chart's own images hands a $c pin"; fi
 done
@@ -3884,8 +3885,108 @@ if [[ "$(crd_at agentworkflowruns '.properties.status.properties.pushRounds.type
   ok "the AgentWorkflowRun CRD has status.pushRounds"
 else bad "the AgentWorkflowRun CRD lacks status.pushRounds (run hack/sync-operator.sh)"; fi
 
+step "the agent's own image (agent.image; infrared-docs-internal docs/runner-sandbox-and-image-split.md, phase 2)"
+# The agent's side of every agent step on an image of its own: the runner's
+# kpack build released again as infrared-runner-agent, whose tag and digest
+# the platform release pins at infrared-core.agent.image. The chart pins none,
+# so every container runs runner.image until a release does; set, it reaches
+# the operator as INFRARED_AGENT_IMAGE, shaped as the components' images are.
+agent_digest=sha256:0000000000000000000000000000000000000000000000000000000000000071
+agent_pin=(--set agent.image.tag=v0.2.1-rc.200 --set "agent.image.digest=$agent_digest")
+app_version="$(awk '/^appVersion:/{print $2}' "$chart/Chart.yaml")"
+if [[ -z "$(yq '.agent.image.tag + .agent.image.digest' "$chart/values.yaml")" ]]; then
+  ok "the chart pins no agent image: every container runs runner.image until a platform release pins one"
+else bad "values.yaml pins agent.image: every install would run the agent's side on it"; fi
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" >"$out/agent-image-off.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${agent_pin[@]}" >"$out/agent-image.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" --set "agent.image.digest=$agent_digest" >"$out/agent-image-digest.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" --set agent.image.tag=v0.2.1-rc.200 >"$out/agent-image-tag.yaml"
+check defaults.yaml "no INFRARED_AGENT_IMAGE by default" '^            - name: INFRARED_AGENT_IMAGE$' 0
+if [[ "$(added agent-image-off agent-image)" == "INFRARED_AGENT_IMAGE=\"us-central1-docker.pkg.dev/darkshift-preprod/infrared/infrared-runner-agent:v0.2.1-rc.200@$agent_digest\"" ]]; then
+  ok "agent.image's tag and digest add INFRARED_AGENT_IMAGE to the operator, and nothing else: INFRARED_RUNNER_IMAGE stays runner.image"
+else bad "agent.image adds otherwise: $(added agent-image-off agent-image | tr '\n' ' ')"; fi
+if [[ "$(openv agent-image-digest INFRARED_AGENT_IMAGE)" == "us-central1-docker.pkg.dev/darkshift-preprod/infrared/infrared-runner-agent:$app_version@$agent_digest" ]] \
+  && [[ "$(openv agent-image-tag INFRARED_AGENT_IMAGE)" == us-central1-docker.pkg.dev/darkshift-preprod/infrared/infrared-runner-agent:v0.2.1-rc.200 ]]; then
+  ok "a digest alone renders the agent's image at the chart's appVersion, a tag alone without a digest"
+else bad "INFRARED_AGENT_IMAGE is '$(openv agent-image-digest INFRARED_AGENT_IMAGE)' from a digest alone, '$(openv agent-image-tag INFRARED_AGENT_IMAGE)' from a tag alone"; fi
+if helm lint --strict "$chart" "${agent_pin[@]}" >"$out/lint.log" 2>&1; then ok "lint with the agent's own image"
+else cat "$out/lint.log"; bad "lint with the agent's own image"; fi
+# Another registry, as an install outside the cloud's default names every
+# component's: the agent's image follows image.registry, and outside an
+# umbrella the install's own pin is handed to the gitops template among the
+# components' (INFRARED_IMAGES, agent), which writes it into the infrared
+# Application, so Argo CD keeps it. Unset, as in ghcr.env, it is never handed.
+# A tag that is the chart's appVersion is still a pin: unset is runner.image.
+helm template infrared "$chart" -n infrared -f "$chart/ci/ghcr-values.yaml" "${agent_pin[@]}" >"$out/agent-image-ghcr.yaml"
+helm template infrared "$chart" -n infrared -f "$chart/ci/ghcr-values.yaml" --set "agent.image.tag=$app_version" >"$out/agent-image-ghcr-app.yaml"
+envs agent-image-ghcr
+envs agent-image-ghcr-app
+has agent-image-ghcr.env "the agent's image is under image.registry, as the components' images are" \
+  "INFRARED_AGENT_IMAGE=\"ghcr.io/darkshiftio/infrared-runner-agent:v0.2.1-rc.200@$agent_digest\""
+ghcr_agent_pins='{\"agent\":{\"digest\":\"'"$agent_digest"'\",\"tag\":\"v0.2.1-rc.200\"},'"${ghcr_pins#\{}"
+has agent-image-ghcr.env "an install's own agent pin handed to the operator among the components', as JSON" "INFRARED_IMAGES=\"$ghcr_agent_pins\""
+if grep -qF -- "INFRARED_IMAGES=\"{\\\"agent\\\":{\\\"digest\\\":\\\"\\\",\\\"tag\\\":\\\"$app_version\\\"}," "$out/agent-image-ghcr-app.env" \
+  && grep -qxF -- "INFRARED_AGENT_IMAGE=\"ghcr.io/darkshiftio/infrared-runner-agent:$app_version\"" "$out/agent-image-ghcr-app.env"; then
+  ok "an agent image at the chart's appVersion is handed on too: unset is runner.image, not the appVersion"
+else bad "an agent image at the chart's appVersion is not handed on: $(grep -E '^INFRARED_(IMAGES|AGENT_IMAGE)=' "$out/agent-image-ghcr-app.env" | tr '\n' ' ')"; fi
+# The platform release pins agent.image as it pins the components' images: the
+# platform Product's component agent (repo infrared-runner, buildImage
+# infrared-runner, released as infrared-runner-agent, its values key its name)
+# at infrared-core.agent.image.tag and .digest in the umbrella chart's values.
+# An umbrella shaped as the operator scaffolds and releases it, wrapping this
+# chart as packaged: its values pass the schema, the operator runs the agent's
+# side on the release's pin, and no pin is handed on as an override.
+umbrella_agent="$out/umbrella-agent"
+rm -rf "$umbrella_agent"
+mkdir -p "$umbrella_agent/charts"
+helm package "$chart" -d "$umbrella_agent/charts" >/dev/null
+cat >"$umbrella_agent/Chart.yaml" <<EOF
+apiVersion: v2
+name: infrared
+type: application
+version: 0.2.1-rc.200
+appVersion: v0.2.1-rc.200
+dependencies:
+  - name: infrared-core
+    version: $(awk '/^version:/{print $2}' "$chart/Chart.yaml")
+    repository: oci://us-central1-docker.pkg.dev/darkshift-preprod/infrared/charts
+EOF
+cat >"$umbrella_agent/values.yaml" <<'EOF'
+global:
+  deployedChart:
+    name: infrared
+    version: 0.2.1-rc.200
+    subchart: infrared-core
+infrared-core:
+  nameOverride: infrared
+  runner:
+    image:
+      tag: v0.2.1-rc.200
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000072
+  agent:
+    image:
+      tag: v0.2.1-rc.200
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000072
+EOF
+if helm template infrared "$umbrella_agent" -n infrared >"$out/umbrella-agent.yaml" 2>"$out/umbrella-agent.log" &&
+  helm template infrared "$umbrella_agent" -n infrared --set infrared-core.image.registry=ghcr.io/darkshiftio \
+    >"$out/umbrella-agent-ghcr.yaml" 2>>"$out/umbrella-agent.log"; then
+  ok "the umbrella's values with agent.image's pin, as the platform release writes them, pass the schema"
+  if [[ "$(openv umbrella-agent INFRARED_AGENT_IMAGE)" == us-central1-docker.pkg.dev/darkshift-preprod/infrared/infrared-runner-agent:v0.2.1-rc.200@sha256:0000000000000000000000000000000000000000000000000000000000000072 ]] \
+    && [[ "$(openv umbrella-agent INFRARED_RUNNER_IMAGE)" == us-central1-docker.pkg.dev/darkshift-preprod/infrared/infrared-runner:v0.2.1-rc.200@sha256:0000000000000000000000000000000000000000000000000000000000000072 ]]; then
+    ok "under the umbrella the agent's side runs infrared-runner-agent, the runner's container infrared-runner, the one build by its digest"
+  else bad "under the umbrella INFRARED_AGENT_IMAGE is '$(openv umbrella-agent INFRARED_AGENT_IMAGE)', INFRARED_RUNNER_IMAGE '$(openv umbrella-agent INFRARED_RUNNER_IMAGE)'"; fi
+  if [[ "$(openv umbrella-agent-ghcr INFRARED_IMAGE_REGISTRY)" == ghcr.io/darkshiftio ]] && [[ -z "$(openv umbrella-agent-ghcr INFRARED_IMAGES)" ]]; then
+    ok "under the umbrella, on another registry, the agent's pin is no override"
+  else bad "under the umbrella INFRARED_IMAGES hands on '$(openv umbrella-agent-ghcr INFRARED_IMAGES)'"; fi
+else cat "$out/umbrella-agent.log"; bad "the umbrella's values with agent.image's pin fail the render"; fi
+refuse "an agent.image digest that is no sha256 fails" "at '/agent/image/digest'" --set agent.image.digest=v0.2.1-rc.200
+refuse "an agent.image with no repository fails" "at '/agent/image/repository'" --set agent.image.repository=
+refuse "a key of agent.image the chart does not read fails" "at '/agent/image'" --set agent.image.registry=ghcr.io/darkshiftio
+refuse "a key of agent the chart does not read fails" "at '/agent'" --set agent.enabled=true
+
 step "kubeconform"
-for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry valkey; do
+for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry valkey agent-image agent-image-ghcr umbrella-agent; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

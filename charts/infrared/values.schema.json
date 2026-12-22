@@ -2703,6 +2703,16 @@
         }
       }
     },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The agent's side of every agent step on an image of its own (the runner's image split): INFRARED_AGENT_IMAGE, rendered only when its tag or digest is set; empty, every container runs runner.image. No tag or digest here: the platform release pins both, the runner's kpack build released as infrared-runner-agent.",
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/image"
+        }
+      }
+    },
     "observability": {
       "type": "object",
       "additionalProperties": false,

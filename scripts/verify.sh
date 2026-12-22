@@ -1056,12 +1056,13 @@ if grep -qF '\"code-index\":{\"default\":true,\"digest\":\"sha256:'"$(awk '/^cod
 else bad "codeIndex.enabled alone does not hand on the chart's pin by digest"; fi
 # Only pins that differ from the chart's own defaults are handed on (drift row
 # 53): the defaults file is values.yaml's, and an install on the default images
-# hands no pin of operator, api, ui, mcp or runner, so a chart upgrade moves them.
+# hands no pin of operator, api, ui, mcp, runner or agent, so a chart upgrade
+# moves them.
 if "$root/hack/sync-image-defaults.sh" --check; then ok "files/image-defaults.yaml matches values.yaml's pins"
 else bad "files/image-defaults.yaml is out of date: run hack/sync-image-defaults.sh"; fi
 helm template infrared "$chart" -n infrared --set codeIndex.enabled=true >"$out/code-index-own.yaml"
 envs code-index-own
-for c in operator api ui mcp runner; do
+for c in operator api ui mcp runner agent; do
   if [ "$(grep -cF "\\\"$c\\\":" "$out/code-index-own.env" || true)" = 0 ]; then ok "an install on the chart's own images hands no $c pin"
   else bad "an install on the chart's own images hands a $c pin"; fi
 done

@@ -3488,6 +3488,50 @@ for set in observability.metricsAuth.stage=on observability.metricsAuth.stage=tr
   else ok "the schema refuses $set"; fi
 done
 
+step "Slack for the install's own alerts (observability.alerts.slack.enabled, platformTokens.alertsSlackWebhook; workspace TODO 1117)"
+# Off by default: no variable and no key. On: INFRARED_ALERTS_SLACK=true on the
+# operator alone, and no object of its own, since the gitops template makes the
+# rest. The webhook, passed with --set-file, renders infrared-platform-tokens
+# alone with the key alerts-slack-webhook, trimmed, and nothing with
+# existingSecret; anything but a Slack incoming webhook is refused, and the
+# refusal never prints it. The fake webhooks here are no Slack's.
+printf '  https://hooks.slack.com/services/ci/ci/ci-webhook \n' >"$out/ci-slack-webhook"
+printf 'https://example.com/ci-not-slack\n' >"$out/ci-slack-not-slack"
+printf 'http://hooks.slack.com/services/ci/ci/ci-plain-http\n' >"$out/ci-slack-plain-http"
+printf 'https://hooks.slack.com/services/ci/ci?ci-query\n' >"$out/ci-slack-query"
+helm template infrared "$chart" -n infrared --include-crds --set observability.alerts.slack.enabled=true >"$out/alerts-slack.yaml"
+helm template infrared "$chart" -n infrared --set-file "platformTokens.alertsSlackWebhook=$out/ci-slack-webhook" >"$out/alerts-slack-webhook.yaml"
+helm template infrared "$chart" -n infrared --set-file "platformTokens.alertsSlackWebhook=$out/ci-slack-webhook" \
+  --set platformTokens.existingSecret=infrared-platform-tokens >"$out/alerts-slack-webhook-existing.yaml"
+if helm lint --strict "$chart" "${install[@]}" --set observability.alerts.slack.enabled=true \
+  --set-file "platformTokens.alertsSlackWebhook=$out/ci-slack-webhook" >"$out/lint.log" 2>&1; then
+  ok "lint install with Slack and its webhook"
+else cat "$out/lint.log"; bad "lint install with Slack and its webhook"; fi
+check defaults.yaml "INFRARED_ALERTS_SLACK handed to nobody by default" 'name: INFRARED_ALERTS_SLACK$' 0
+check install.yaml "no alerts-slack-webhook without platformTokens.alertsSlackWebhook" '^  alerts-slack-webhook: ' 0
+if [[ "$(deployvar alerts-slack infrared-operator INFRARED_ALERTS_SLACK)" == true ]] &&
+  [[ -z "$(deployvar alerts-slack infrared-api INFRARED_ALERTS_SLACK)" ]]; then
+  ok "Slack handed to the operator (INFRARED_ALERTS_SLACK), alone"
+else bad "INFRARED_ALERTS_SLACK is '$(deployvar alerts-slack infrared-operator INFRARED_ALERTS_SLACK)' on the operator, '$(deployvar alerts-slack infrared-api INFRARED_ALERTS_SLACK)' on the API"; fi
+if [[ "$(objects alerts-slack)" == "$(objects defaults)" ]]; then ok "Slack renders no object of its own"
+else bad "Slack renders objects of its own: $(diff <(objects defaults) <(objects alerts-slack) | tr '\n' ' ')"; fi
+check alerts-slack-webhook.yaml "Slack's webhook alone renders infrared-platform-tokens" '^  name: infrared-platform-tokens$' 1
+check alerts-slack-webhook-existing.yaml "platformTokens.existingSecret: no infrared-platform-tokens, even with Slack's webhook" '^  name: infrared-platform-tokens$' 0
+if [[ "$(secret alerts-slack-webhook infrared-platform-tokens alerts-slack-webhook)" == https://hooks.slack.com/services/ci/ci/ci-webhook ]]; then
+  ok "Slack's webhook under key alerts-slack-webhook, whitespace trimmed"
+else bad "infrared-platform-tokens' alerts-slack-webhook is not the webhook, trimmed"; fi
+for f in ci-slack-not-slack ci-slack-plain-http ci-slack-query; do
+  if helm template infrared "$chart" -n infrared --set-file "platformTokens.alertsSlackWebhook=$out/$f" >/dev/null 2>"$out/$f.err"; then
+    bad "the render took $f as Slack's webhook"
+  elif grep -q 'is not a Slack incoming webhook' "$out/$f.err" && ! grep -qE 'ci-not-slack|ci-plain-http|ci-query' "$out/$f.err"; then
+    ok "the render refuses $f as Slack's webhook, without printing it"
+  else bad "the render refused $f for another reason, or printed it: $(head -c 300 "$out/$f.err")"; fi
+done
+for set in observability.alerts.slack.enabled=yes observability.alerts.slack.on=true observability.alerts.enabled=true; do
+  if helm template infrared "$chart" -n infrared --set "$set" >/dev/null 2>&1; then bad "the schema took $set"
+  else ok "the schema refuses $set"; fi
+done
+
 step "install conformance and the private edge (conformance.installs.enabled, installation.privateEdge; infrared-docs-internal ADR 0100)"
 # Off by default: no variable, so an install that sets neither renders as
 # before. Each switch renders beside the same values with it off, the

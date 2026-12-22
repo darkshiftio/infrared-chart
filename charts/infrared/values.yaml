@@ -1210,6 +1210,14 @@ platformTokens:
   # -- That client's secret (key `google-client-secret`), with googleClientId.
   # Pass it with --set-file.
   googleClientSecret: ""
+  # -- Slack's incoming webhook for the install's own alerts (key
+  # `alerts-slack-webhook`), https://hooks.slack.com/services/..., for
+  # observability.alerts.slack.enabled: the gitops template copies it into
+  # monitoring, where Alertmanager reads it. Anyone who holds it can post to its
+  # channel, so pass it with --set-file and never in a values file. Whitespace
+  # around it is trimmed, and the render refuses anything else without printing
+  # it.
+  alertsSlackWebhook: ""
   # -- `infrared-platform-tokens` when that Secret already exists; the chart then
   # renders none. The name is fixed: the template reads it. With
   # codeIndex.enabled, that Secret holds the code index's five keys too.
@@ -1295,6 +1303,21 @@ observability:
   # anyone who reaches a node, as before.
   nodeExporterAuth:
     enabled: false
+  alerts:
+    slack:
+      # -- Slack for the install's own alerts that ask for it (INFRARED_ALERTS_SLACK,
+      # operator, rendered only when true; workspace TODO 1117): the gitops template
+      # has Alertmanager send each alert labelled infrared_slack, today the copy of
+      # Grype's database's two, to a Slack incoming webhook too, as a message that
+      # says what is wrong, since when, what it costs and what to do, and again when
+      # it ends; the API's platform receiver gets them as before. The webhook is the
+      # key alerts-slack-webhook of infrared-platform-tokens
+      # (platformTokens.alertsSlackWebhook, or by hand beside its existingSecret),
+      # which the template copies into monitoring: add it first, since its copy
+      # reports an error until it exists. Never carried into the gitops template's
+      # infrared Application, so a values commit turns it on and off. Off: no
+      # message, as before.
+      enabled: false
 
 # The telemetry plane (infrared-docs-internal ADR 0069 T1 and T3): the Infrared
 # whose VictoriaMetrics every install's series go to, and whose API an install

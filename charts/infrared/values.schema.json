@@ -517,6 +517,10 @@
           "type": "string",
           "description": "Key google-client-secret: that client's secret, with googleClientId. Pass it with --set-file; surrounding whitespace is trimmed."
         },
+        "alertsSlackWebhook": {
+          "type": "string",
+          "description": "Key alerts-slack-webhook: Slack's incoming webhook for the install's own alerts, https://hooks.slack.com/services/..., for observability.alerts.slack.enabled (workspace TODO 1117); the gitops template copies it into monitoring. Pass it with --set-file; surrounding whitespace is trimmed, and the render refuses anything else without printing it."
+        },
         "existingSecret": {
           "type": "string",
           "enum": [
@@ -2748,6 +2752,23 @@
           "properties": {
             "enabled": {
               "type": "boolean"
+            }
+          }
+        },
+        "alerts": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Where the install's own alerts go besides the API's platform receiver.",
+          "properties": {
+            "slack": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Slack for the alerts labelled infrared_slack (INFRARED_ALERTS_SLACK, operator; workspace TODO 1117), through the incoming webhook in infrared-platform-tokens' key alerts-slack-webhook.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
             }
           }
         }

@@ -877,6 +877,12 @@ spec:
             - name: INFRARED_NODE_EXPORTER_AUTH
               value: "true"
             {{- end }}
+            {{- if .Values.observability.alerts.slack.enabled }}
+            # Slack for the install's own alerts that ask for it
+            # (observability.alerts.slack; workspace TODO 1117).
+            - name: INFRARED_ALERTS_SLACK
+              value: "true"
+            {{- end }}
             # Alertmanager sends SLO alerts here (/v1/webhooks/alertmanager/<org>).
             - name: INFRARED_API_URL
               value: {{ printf "http://%s.%s.svc:%d" (include "infrared.componentName" (dict "root" . "component" "api")) .Release.Namespace (int .Values.api.service.port) | quote }}

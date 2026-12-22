@@ -383,6 +383,11 @@ spec:
                     repo:
                       description: Repo is owner/name.
                       type: string
+                    source:
+                      description: |-
+                        Source is the image a component built from a Dockerfile is copied
+                        from, repository@sha256:..., when the Release carries a new one.
+                      type: string
                     tag:
                       description: |-
                         Tag is the git tag an umbrella deployment made on the repo at Commit:

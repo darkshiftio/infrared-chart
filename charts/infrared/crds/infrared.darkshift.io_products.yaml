@@ -274,24 +274,65 @@ spec:
                   components:
                     description: |-
                       Components are the parts an umbrella release pins, one per image, each
-                      built by its own kpack Image in charts.buildsNamespace or carried from
-                      release to release. Read for a Product with a control plane zone; any
-                      other umbrella Product pins one image per repo (ADR 0046 phase 5).
+                      built by its own kpack Image in charts.buildsNamespace, built from its
+                      repo's Dockerfile at the commit of another's kpack build, or carried
+                      from release to release. Read for a Product with a control plane zone;
+                      any other umbrella Product pins one image per repo (ADR 0046 phase 5).
                     items:
                       description: PlatformComponent is one part of a platform Product.
                       properties:
                         buildImage:
                           description: |-
-                            BuildImage is the kpack Image in the builds namespace. Empty means the
-                            component is not built here: its pin is carried from release to
-                            release.
+                            BuildImage is the kpack Image in the builds namespace. Empty, with no
+                            dockerfile, means the component is not built here: its pin is carried
+                            from release to release.
+                          maxLength: 253
                           type: string
+                        dockerfile:
+                          description: |-
+                            Dockerfile builds the component from its repo's Dockerfile, in place
+                            of kpack, at the commit of another component's kpack build: a release
+                            ships the image of that commit, and starts its build when there is
+                            none.
+                          properties:
+                            commitOf:
+                              description: |-
+                                CommitOf names the component, built by kpack from the same repo, whose
+                                build's commit this one is built at.
+                              maxLength: 63
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                            cronJob:
+                              description: |-
+                                CronJob is the CronJob in the builds namespace whose Job builds one
+                                commit, the full commit in its environment variable COMMIT, and
+                                pushes Repository:<commit>. A release that finds no image of its
+                                commit starts one Job from it.
+                              maxLength: 52
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                            repository:
+                              description: |-
+                                Repository is the image repository the build pushes to, each image
+                                tagged with the full commit it was built from, e.g.
+                                us-central1-docker.pkg.dev/darkshift-preprod/infrared-builds/infrared-runner-trusted.
+                              maxLength: 255
+                              minLength: 1
+                              pattern: ^[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*)+$
+                              type: string
+                          required:
+                          - commitOf
+                          - cronJob
+                          - repository
+                          type: object
                         name:
                           description: Name, e.g. operator.
+                          maxLength: 63
                           pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                           type: string
                         repo:
                           description: Repo is the component's repo among spec.repos.
+                          maxLength: 100
                           minLength: 1
                           type: string
                         repository:
@@ -308,10 +349,30 @@ spec:
                       - name
                       - repo
                       type: object
+                      x-kubernetes-validations:
+                      - message: a component is built by kpack (buildImage) or from
+                          a Dockerfile (dockerfile), not both
+                        rule: '!has(self.dockerfile) || !has(self.buildImage) || size(self.buildImage)
+                          == 0'
+                    maxItems: 32
                     type: array
                     x-kubernetes-list-map-keys:
                     - name
                     x-kubernetes-list-type: map
+                    x-kubernetes-validations:
+                    - message: dockerfile.commitOf names another component of the
+                        list
+                      rule: self.all(c, !has(c.dockerfile) || self.exists(o, o.name
+                        == c.dockerfile.commitOf))
+                    - message: 'dockerfile.commitOf names a component kpack builds:
+                        one with a buildImage'
+                      rule: self.all(c, !has(c.dockerfile) || self.all(o, o.name !=
+                        c.dockerfile.commitOf || (has(o.buildImage) && size(o.buildImage)
+                        > 0)))
+                    - message: 'dockerfile.commitOf names a component of the same
+                        repo: one commit builds both'
+                      rule: self.all(c, !has(c.dockerfile) || self.all(o, o.name !=
+                        c.dockerfile.commitOf || o.repo == c.repo))
                   repo:
                     description: |-
                       Repo is the Product repo whose commits are released; empty means the
@@ -1085,23 +1146,65 @@ spec:
                     minLength: 1
                     type: string
                   components:
-                    description: Components are the parts released together, one per
-                      built image.
+                    description: |-
+                      Components are the parts released together, one per built image. A
+                      component built from a Dockerfile names another, built by kpack from
+                      the same repo, whose commit it is built at.
                     items:
                       description: PlatformComponent is one part of a platform Product.
                       properties:
                         buildImage:
                           description: |-
-                            BuildImage is the kpack Image in the builds namespace. Empty means the
-                            component is not built here: its pin is carried from release to
-                            release.
+                            BuildImage is the kpack Image in the builds namespace. Empty, with no
+                            dockerfile, means the component is not built here: its pin is carried
+                            from release to release.
+                          maxLength: 253
                           type: string
+                        dockerfile:
+                          description: |-
+                            Dockerfile builds the component from its repo's Dockerfile, in place
+                            of kpack, at the commit of another component's kpack build: a release
+                            ships the image of that commit, and starts its build when there is
+                            none.
+                          properties:
+                            commitOf:
+                              description: |-
+                                CommitOf names the component, built by kpack from the same repo, whose
+                                build's commit this one is built at.
+                              maxLength: 63
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                            cronJob:
+                              description: |-
+                                CronJob is the CronJob in the builds namespace whose Job builds one
+                                commit, the full commit in its environment variable COMMIT, and
+                                pushes Repository:<commit>. A release that finds no image of its
+                                commit starts one Job from it.
+                              maxLength: 52
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                            repository:
+                              description: |-
+                                Repository is the image repository the build pushes to, each image
+                                tagged with the full commit it was built from, e.g.
+                                us-central1-docker.pkg.dev/darkshift-preprod/infrared-builds/infrared-runner-trusted.
+                              maxLength: 255
+                              minLength: 1
+                              pattern: ^[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*)+$
+                              type: string
+                          required:
+                          - commitOf
+                          - cronJob
+                          - repository
+                          type: object
                         name:
                           description: Name, e.g. operator.
+                          maxLength: 63
                           pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                           type: string
                         repo:
                           description: Repo is the component's repo among spec.repos.
+                          maxLength: 100
                           minLength: 1
                           type: string
                         repository:
@@ -1118,11 +1221,31 @@ spec:
                       - name
                       - repo
                       type: object
+                      x-kubernetes-validations:
+                      - message: a component is built by kpack (buildImage) or from
+                          a Dockerfile (dockerfile), not both
+                        rule: '!has(self.dockerfile) || !has(self.buildImage) || size(self.buildImage)
+                          == 0'
+                    maxItems: 32
                     minItems: 1
                     type: array
                     x-kubernetes-list-map-keys:
                     - name
                     x-kubernetes-list-type: map
+                    x-kubernetes-validations:
+                    - message: dockerfile.commitOf names another component of the
+                        list
+                      rule: self.all(c, !has(c.dockerfile) || self.exists(o, o.name
+                        == c.dockerfile.commitOf))
+                    - message: 'dockerfile.commitOf names a component kpack builds:
+                        one with a buildImage'
+                      rule: self.all(c, !has(c.dockerfile) || self.all(o, o.name !=
+                        c.dockerfile.commitOf || (has(o.buildImage) && size(o.buildImage)
+                        > 0)))
+                    - message: 'dockerfile.commitOf names a component of the same
+                        repo: one commit builds both'
+                      rule: self.all(c, !has(c.dockerfile) || self.all(o, o.name !=
+                        c.dockerfile.commitOf || o.repo == c.repo))
                   firstVersion:
                     description: |-
                       FirstVersion is the umbrella's first release version when it has

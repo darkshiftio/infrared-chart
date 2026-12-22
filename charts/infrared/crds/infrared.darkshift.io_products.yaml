@@ -307,8 +307,10 @@ spec:
                                 CronJob is the CronJob in the builds namespace whose Job builds one
                                 commit, the full commit in its environment variable COMMIT, and
                                 pushes Repository:<commit>. A release that finds no image of its
-                                commit starts one Job from it.
-                              maxLength: 52
+                                commit starts one Job from it, named
+                                <cronJob>-<short commit>-<release>-<attempt>, which at most 40
+                                characters here keep within a name's 63.
+                              maxLength: 40
                               pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                               type: string
                             repository:
@@ -1179,8 +1181,10 @@ spec:
                                 CronJob is the CronJob in the builds namespace whose Job builds one
                                 commit, the full commit in its environment variable COMMIT, and
                                 pushes Repository:<commit>. A release that finds no image of its
-                                commit starts one Job from it.
-                              maxLength: 52
+                                commit starts one Job from it, named
+                                <cronJob>-<short commit>-<release>-<attempt>, which at most 40
+                                characters here keep within a name's 63.
+                              maxLength: 40
                               pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                               type: string
                             repository:

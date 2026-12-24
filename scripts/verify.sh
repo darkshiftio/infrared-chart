@@ -12,6 +12,7 @@ mkdir -p "$out"
 fail=0
 ok()   { printf '  ok   %s\n' "$*"; }
 bad()  { printf '  FAIL %s\n' "$*"; fail=1; }
+skip() { printf '  skip %s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
 
 step "shell"
@@ -27,6 +28,29 @@ fi
 step "dependencies"
 if "$root/hack/deps.sh" --check; then ok "charts/ holds the gitea chart Chart.lock names, its sha256 checked"
 else bad "dependencies: run make deps"; fi
+
+# crds/ and the operator ClusterRole's generated rules are one infrared-operator
+# commit's, the one Chart.yaml records (hack/sync-operator.sh writes both). The
+# commit is read from INFRARED_OPERATOR_DIR, which must hold it, or else from a
+# clone of infrared-operator beside this one; where that does not hold it, as in
+# this public repo's own CI, the check says it skipped. The script warns when
+# the commit is not on the clone's origin/main.
+step "the operator's CRDs and rules (Chart.yaml's infrared.darkshift.io/operator-commit)"
+op_dir="${INFRARED_OPERATOR_DIR:-$root/../infrared-operator}"
+op_commit="$(yq '.annotations["infrared.darkshift.io/operator-commit"] // ""' "$chart/Chart.yaml")"
+if [[ ! "$op_commit" =~ ^[0-9a-f]{40}$ ]]; then
+  bad "Chart.yaml's infrared.darkshift.io/operator-commit is '$op_commit', not a full commit: run hack/sync-operator.sh --ref <commit>"
+elif ! git -C "$op_dir" cat-file -e "$op_commit^{commit}" 2>/dev/null; then
+  if [[ -n "${INFRARED_OPERATOR_DIR:-}" ]]; then
+    bad "INFRARED_OPERATOR_DIR names $op_dir, which holds no infrared-operator commit $op_commit: fetch it there (git -C $op_dir fetch origin), or name a clone that holds it"
+  else
+    skip "crds/ and the generated rules against infrared-operator $op_commit: no clone at $op_dir holds that commit (fetch it there to check; with INFRARED_OPERATOR_DIR set, a missing commit fails)"
+  fi
+elif "$root/hack/sync-operator.sh" --check --ref "$op_commit" "$op_dir"; then
+  ok "crds/ and the generated rules are infrared-operator ${op_commit:0:12}'s, byte for byte"
+else
+  bad "crds/ or the generated rules differ from infrared-operator ${op_commit:0:12}, the commit Chart.yaml records (above)"
+fi
 
 # A fresh install outside AWS passes its secrets with --set-file, from files
 # that end in a newline; these stand in for them.
@@ -2145,12 +2169,6 @@ check defaults.yaml "the CloudAccount CRD is included" '^    kind: CloudAccount$
 cr="$(awk '/^kind: ClusterRole$/{c=1} c' "$out/defaults.yaml")"
 if grep -qxF '  - cloudaccounts/status' <<<"$cr" && grep -qxF '  - cloudaccounts' <<<"$cr"; then ok "the operator may read CloudAccounts and write their status"
 else bad "the operator's ClusterRole lacks cloudaccounts or cloudaccounts/status (run hack/sync-operator.sh)"; fi
-# With a sibling operator checkout named, its CRD must be this chart's, byte for byte.
-if [[ -n "${INFRARED_OPERATOR_DIR:-}" ]]; then
-  if cmp -s "$INFRARED_OPERATOR_DIR/config/crd/bases/infrared.darkshift.io_cloudaccounts.yaml" "$chart/crds/infrared.darkshift.io_cloudaccounts.yaml"; then
-    ok "the CloudAccount CRD matches $INFRARED_OPERATOR_DIR"
-  else bad "the CloudAccount CRD differs from $INFRARED_OPERATOR_DIR (run hack/sync-operator.sh)"; fi
-fi
 
 step "org registries' credentials (ADR 0033: Registry)"
 # The namespace the credential Jobs write tokens to, where infrared-cloud may
@@ -2189,13 +2207,6 @@ check defaults.yaml "the Organization CRD has buildRegistry" '^              bui
 cr="$(awk '/^kind: ClusterRole$/{c=1} c' "$out/defaults.yaml")"
 if grep -qxF '  - registries' <<<"$cr" && grep -qxF '  - registries/status' <<<"$cr" && grep -qxF '  - registries/finalizers' <<<"$cr"; then ok "the operator may manage Registries, their status and finalizers"
 else bad "the operator's ClusterRole lacks registries, registries/status or registries/finalizers (run hack/sync-operator.sh)"; fi
-if [[ -n "${INFRARED_OPERATOR_DIR:-}" ]]; then
-  for c in registries organizations; do
-    if cmp -s "$INFRARED_OPERATOR_DIR/config/crd/bases/infrared.darkshift.io_$c.yaml" "$chart/crds/infrared.darkshift.io_$c.yaml"; then
-      ok "the $c CRD matches $INFRARED_OPERATOR_DIR"
-    else bad "the $c CRD differs from $INFRARED_OPERATOR_DIR (run hack/sync-operator.sh)"; fi
-  done
-fi
 
 # Sign-in: the platform admin's password is on unless the values turn it off
 # (the API keeps it on until Sign in with Google has worked), and Google's
@@ -2283,13 +2294,6 @@ if [[ "$(yq -o=json -I=0 '.spec.versions[0].schema.openAPIV3Schema.properties.sp
       "$chart/crds/infrared.darkshift.io_installations.yaml")" == '["email"]' ]]; then
   ok "the Installation's admin needs its email alone: passwordSecretRef is optional"
 else bad "the Installation CRD still requires spec.admin.passwordSecretRef (run hack/sync-operator.sh)"; fi
-if [[ -n "${INFRARED_OPERATOR_DIR:-}" ]]; then
-  for c in breakglasses users gitconnectors installations; do
-    if cmp -s "$INFRARED_OPERATOR_DIR/config/crd/bases/infrared.darkshift.io_$c.yaml" "$chart/crds/infrared.darkshift.io_$c.yaml"; then
-      ok "the $c CRD matches $INFRARED_OPERATOR_DIR"
-    else bad "the $c CRD differs from $INFRARED_OPERATOR_DIR (run hack/sync-operator.sh)"; fi
-  done
-fi
 # operator_can <resource> <verb>...: the operator's ClusterRole grants each verb
 # on that Infrared resource.
 operator_can() {

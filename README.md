@@ -1324,21 +1324,36 @@ out of order changes nothing a fresh read would not.
 ## Keeping the chart in step with the operator
 
 ```bash
-make sync-operator   # hack/sync-operator.sh [../infrared-operator]
-INFRARED_OPERATOR_DIR=<another checkout> make sync-operator   # e.g. a branch's worktree
-hack/sync-operator.sh <dir>   # an exported tree: git -C ../infrared-operator archive <commit> config | tar -x -C <dir>
+make sync-operator OPERATOR_REF=<commit>   # hack/sync-operator.sh --ref <commit> [../infrared-operator]
+make sync-operator                         # the clone's origin/main as it last fetched it, never its HEAD
+INFRARED_OPERATOR_DIR=<another clone> make sync-operator OPERATOR_REF=<commit>
+hack/sync-operator.sh --check              # writes nothing: is the chart the commit Chart.yaml records?
 ```
 
-copies `config/crd/bases/*.yaml` into `charts/infrared/crds/` and replaces the
-rules between the markers in `templates/operator/clusterrole.yaml` with those
-from `config/rbac/role.yaml`. Review and commit the diff with the operator
-change it came from.
+reads one commit of infrared-operator, its committed tree and never the
+working tree: it copies `config/crd/bases/*.yaml` into `charts/infrared/crds/`,
+replaces the rules between the markers in `templates/operator/clusterrole.yaml`
+with those from `config/rbac/role.yaml`, and records the commit in `Chart.yaml`
+as the annotation `infrared.darkshift.io/operator-commit`. Sync from the
+operator commit the platform release ships, once `make manifests` there is
+committed (infrared-operator's `make verify` fails while it is not). Without
+`OPERATOR_REF` it takes the clone's `origin/main` as the clone last fetched it,
+never the clone's HEAD, which may be any branch or an old `main`: fetch there
+first. The line it prints names the commit, its date and its subject, and it
+warns when the commit is not on `origin/main` (a pull request's commit, which a
+squash merge leaves off `main`, may never be in a clone again). A sync takes
+every CRD and every rule of the commit, so the chart is never part one commit
+and part another. Review and commit the diff with the operator change it came
+from. `--check` exits 1 and names each CRD, the rules or the annotation that a
+sync would change. `make verify` runs it against the recorded commit: it fails
+when `INFRARED_OPERATOR_DIR` names a clone without that commit, and otherwise
+prints that it skipped wherever the clone beside this one does not hold it.
 
 ## Development
 
 ```bash
 make deps       # vendor the gitea chart at Chart.lock's version, its sha256 checked
-make verify     # make deps, shell checks, helm lint, helm template (13 value sets), assertions, kubeconform
+make verify     # make deps, shell checks, the operator's CRDs and rules against the recorded commit, helm lint, helm template (13 value sets), assertions, kubeconform
 make template   # render with defaults
 scripts/compare-render.sh origin/main                  # this tree's renders against another ref's, CRDs aside
 scripts/compare-render.sh origin/main --include-crds   # ...and the CRDs

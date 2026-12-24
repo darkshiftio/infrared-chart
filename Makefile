@@ -13,8 +13,8 @@ template: deps
 deps: ## vendor the chart's dependencies (the gitea chart) at Chart.lock's versions, each archive's sha256 checked
 	hack/deps.sh
 
-sync-operator: ## copy CRDs and RBAC rules from ../infrared-operator
-	hack/sync-operator.sh
+sync-operator: ## copy CRDs and RBAC rules from one commit of ../infrared-operator (OPERATOR_REF, else its origin/main, never its HEAD), committed files only, and record it in Chart.yaml
+	hack/sync-operator.sh $(if $(OPERATOR_REF),--ref $(OPERATOR_REF))
 
 package: deps
 	mkdir -p dist && helm package $(CHART) -d dist

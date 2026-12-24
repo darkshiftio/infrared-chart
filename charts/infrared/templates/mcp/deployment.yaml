@@ -90,7 +90,9 @@ spec:
             # ADR 0053), at its path on the public listener, which the UI's /mcp
             # route reaches: only to an access token of the provider for this
             # address, never to the access token above, and for the platform org
-            # alone. infrared-mcp asks the API's user info about each token.
+            # alone. infrared-mcp checks a token's signature against the
+            # provider's keys, read through the API, before it asks the API's
+            # user info about it, and keeps the answer (the code audit's API-10).
             - name: INFRARED_MCP_CODE_URL
               value: {{ trimSuffix "/" .Values.oidc.mcpURL | quote }}
             {{- end }}

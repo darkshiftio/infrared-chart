@@ -1215,6 +1215,54 @@ spec:
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
+              tenantQuota:
+                description: |-
+                  TenantQuota is the org's own tenant budget, which platform admins
+                  write (workspace TODO 1187): each field set replaces the plane's
+                  (the chart's tenancy.quotas) for this org alone. Unset, or a field
+                  unset, the plane's applies.
+                properties:
+                  zones:
+                    description: |-
+                      Zones is the budget of all the org's environments (zones) together on
+                      one cluster, split evenly over them as the plane's is.
+                    properties:
+                      cpu:
+                        anyOf:
+                        - type: integer
+                        - type: string
+                        description: CPU asked for, above zero.
+                        pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                        x-kubernetes-int-or-string: true
+                      memory:
+                        anyOf:
+                        - type: integer
+                        - type: string
+                        description: Memory asked for and its limit, above zero.
+                        pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                        x-kubernetes-int-or-string: true
+                      pods:
+                        description: Pods across the zones, at least 1.
+                        format: int64
+                        maximum: 10000
+                        minimum: 1
+                        type: integer
+                      storage:
+                        anyOf:
+                        - type: integer
+                        - type: string
+                        description: Storage is disk across the zones' volumes; zero
+                          allows none.
+                        pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                        x-kubernetes-int-or-string: true
+                      volumes:
+                        description: Volumes across the zones; zero allows none.
+                        format: int64
+                        maximum: 1000
+                        minimum: 0
+                        type: integer
+                    type: object
+                type: object
             required:
             - displayName
             type: object

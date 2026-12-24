@@ -13,6 +13,12 @@ annotations:
   # INFRARED_GITOPS_TEMPLATE_RELEASE and moves the install's gitops repo to it
   # while the rollout flag templateFollowsChart is on (workspace TODO 687).
   infrared.darkshift.io/gitops-template: v0.1.72
+  # The infrared-operator commit whose committed config/crd/bases and
+  # config/rbac/role.yaml are crds/ and the operator ClusterRole's generated
+  # rules: hack/sync-operator.sh --ref <commit> copies them and writes it, and
+  # scripts/verify.sh checks the chart against it (hack/sync-operator.sh
+  # --check) wherever a clone of infrared-operator beside this one holds it.
+  infrared.darkshift.io/operator-commit: "fd90c1cdda92d51a64d7ff10b5a3e719ec81f1f7"
 home: https://github.com/darkshiftio/infrared-chart
 sources:
   - https://github.com/darkshiftio/infrared-chart

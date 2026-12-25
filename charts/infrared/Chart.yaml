@@ -2,7 +2,7 @@ apiVersion: v2
 name: infrared-core
 description: Infrared's core chart, an operator/CRD-driven gitops control plane for agentic change management. Install the umbrella chart infrared, which wraps it and pins every image (ADR 0038).
 type: application
-version: 0.1.0-alpha.365
+version: 0.1.0-alpha.366
 appVersion: v0.1.0-alpha.235
 kubeVersion: ">=1.30.0-0"
 annotations:
@@ -18,7 +18,7 @@ annotations:
   # rules: hack/sync-operator.sh --ref <commit> copies them and writes it, and
   # scripts/verify.sh checks the chart against it (hack/sync-operator.sh
   # --check) wherever a clone of infrared-operator beside this one holds it.
-  infrared.darkshift.io/operator-commit: "d8438101f5beb16b9d53e35331f19d63377fd2e1"
+  infrared.darkshift.io/operator-commit: "dc5fc9a1eda566f768a8f206e287e6055cbdc3de"
 home: https://github.com/darkshiftio/infrared-chart
 sources:
   - https://github.com/darkshiftio/infrared-chart

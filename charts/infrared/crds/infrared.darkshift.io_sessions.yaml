@@ -319,10 +319,19 @@ spec:
                   Usage is the session's tokens by model and kind, its cost as Claude
                   Code estimates it at list prices, its turns and how long it ran.
                 properties:
+                  agentCostUSD:
+                    description: |-
+                      AgentCostUSD is Claude Code's own estimate of what the usage cost, as a
+                      decimal string, kept beside CostUSD where that is the cost Infrared
+                      counts and bills, as an agent step's is: the two differ when not every
+                      model call was Claude Code's own, such as a tool's that calls the model
+                      itself. Empty where none was reported.
+                    type: string
                   byModel:
                     description: |-
-                      ByModel splits the usage by the model that served it, as the Agent SDK
-                      reports it.
+                      ByModel splits the usage by the model that served it, by the same
+                      count as CostUSD: the runner's model proxy's where that is the cost,
+                      else the Agent SDK's.
                     items:
                       description: ModelUsage is one model's share of a step's usage.
                       properties:

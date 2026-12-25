@@ -71,6 +71,33 @@ digest is set (a pin).
 {{- $ref }}
 {{- end }}
 
+{{/*
+The code audit role's image while runner.codeAudit is on (infrared-docs-internal
+ADR 0127): codeAudit.image, by digest. A render with the role on and no digest
+fails, so an install never runs the role on an image nobody pinned.
+*/}}
+{{- define "infrared.codeAuditImage" -}}
+{{- if not .Values.codeAudit.image.digest }}
+{{- fail "runner.codeAudit is on, and codeAudit.image.digest is empty: the code audit role runs only on an image pinned by digest, which the platform release pins (infrared-core.codeAudit.image.digest)" }}
+{{- end }}
+{{- include "infrared.image" (dict "root" . "image" .Values.codeAudit.image) }}
+{{- end }}
+
+{{/*
+The images an AgentRole may name in spec.image, as a JSON list: runner.roleImages,
+then the code audit's image while runner.codeAudit is on (ADR 0127). The operator
+reads the list as INFRARED_ROLE_IMAGES, and the admission policy holds the same.
+*/}}
+{{- define "infrared.roleImages" -}}
+{{- $images := list }}
+{{- range .Values.runner.roleImages }}{{ $images = append $images . }}{{ end }}
+{{- if .Values.runner.codeAudit }}
+{{- $audit := include "infrared.codeAuditImage" . }}
+{{- if not (has $audit $images) }}{{ $images = append $images $audit }}{{ end }}
+{{- end }}
+{{- toJson $images }}
+{{- end }}
+
 {{/* The first image pull secret name: registry-token with the registry token, else imagePullSecrets[0]'s, or empty. */}}
 {{- define "infrared.firstPullSecret" -}}
 {{- if include "infrared.registryTokenKind" . }}registry-token

@@ -747,11 +747,18 @@ spec:
               value: {{ include "infrared.image" (dict "root" $ "image" .) | quote }}
             {{- end }}
             {{- end }}
-            {{- with .Values.runner.roleImages }}
-            # The images an AgentRole may name in spec.image (runner.roleImages, ADR 0127):
-            # its steps' agent runs on it; their runner container keeps INFRARED_RUNNER_IMAGE.
+            {{- with include "infrared.roleImages" . | fromJsonArray }}
+            # The images an AgentRole may name in spec.image (runner.roleImages, and the code
+            # audit's while runner.codeAudit is on; ADR 0127): its steps' agent runs on it;
+            # their runner container keeps INFRARED_RUNNER_IMAGE.
             - name: INFRARED_ROLE_IMAGES
               value: {{ join "," . | quote }}
+            {{- end }}
+            {{- if .Values.runner.codeAudit }}
+            # The code audit role's image (runner.codeAudit, codeAudit.image; ADR 0127): the
+            # operator adds the catalog's code-audit role and workflow to every org on it.
+            - name: INFRARED_CATALOG_ROLE_IMAGES
+              value: {{ printf "code-audit=%s" (include "infrared.codeAuditImage" .) | quote }}
             {{- end }}
             - name: INFRARED_GO_TOOLCHAIN_IMAGE
               value: {{ .Values.runner.goToolchainImage | quote }}

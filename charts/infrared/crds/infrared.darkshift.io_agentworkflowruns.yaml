@@ -666,10 +666,19 @@ spec:
                             description: Usage is token and cost accounting for a
                               step or a run.
                             properties:
+                              agentCostUSD:
+                                description: |-
+                                  AgentCostUSD is Claude Code's own estimate of what the usage cost, as a
+                                  decimal string, kept beside CostUSD where that is the cost Infrared
+                                  counts and bills, as an agent step's is: the two differ when not every
+                                  model call was Claude Code's own, such as a tool's that calls the model
+                                  itself. Empty where none was reported.
+                                type: string
                               byModel:
                                 description: |-
-                                  ByModel splits the usage by the model that served it, as the Agent SDK
-                                  reports it.
+                                  ByModel splits the usage by the model that served it, by the same
+                                  count as CostUSD: the runner's model proxy's where that is the cost,
+                                  else the Agent SDK's.
                                 items:
                                   description: ModelUsage is one model's share of
                                     a step's usage.
@@ -742,6 +751,56 @@ spec:
                         agent:<AgentRole> for a step its agent approved (WorkflowStep.Agent).
                         Empty while the step waits, and when it was approved automatically.
                       type: string
+                    estimate:
+                      description: |-
+                        Estimate is what the step reckoned the step after a spend gate would
+                        cost, as its runner reported it: a code audit's estimate of the scan a
+                        person then says yes to, or no, at that gate (infrared-docs-internal
+                        ADR 0127, decision 4). Only a step a spend gate waits for directly is
+                        asked for one. It is the step's last attempt's: nil while an attempt
+                        runs, and after one that reported none or one the operator could not
+                        read.
+                      properties:
+                        files:
+                          description: Files is how many files the estimate counted,
+                            at most 10,000,000.
+                          format: int32
+                          type: integer
+                        highUSD:
+                          description: |-
+                            HighUSD is the top of the range in dollars, InputTokensHigh at the
+                            model's input price rounded up to the cent, at most $1,000,000,000: the
+                            most the work is reckoned to cost, to set against the cap of the step
+                            it estimates. Empty, as LowUSD is, when the install's prices give the
+                            model no input price.
+                          maxLength: 32
+                          type: string
+                        inputTokensHigh:
+                          description: |-
+                            InputTokensHigh is the most input tokens the work is reckoned to send
+                            to the model, no fewer than InputTokensLow and at most a trillion.
+                          format: int64
+                          type: integer
+                        inputTokensLow:
+                          description: |-
+                            InputTokensLow is the fewest input tokens the work is reckoned to send
+                            to the model, at most a trillion.
+                          format: int64
+                          type: integer
+                        lowUSD:
+                          description: |-
+                            LowUSD is the bottom of the range in dollars, InputTokensLow at the
+                            model's input price to the nearest cent, e.g. 21.94. Empty, as HighUSD
+                            is, when the install's prices give the model no input price.
+                          maxLength: 32
+                          type: string
+                        model:
+                          description: |-
+                            Model is the model the range is priced at, e.g. claude-opus-5-5: at
+                            most 64 letters, digits, dots, colons, underscores and hyphens.
+                          maxLength: 128
+                          type: string
+                      type: object
                     evidence:
                       items:
                         description: EvidenceRef points at a proof captured during
@@ -1047,10 +1106,19 @@ spec:
                         Usage is what the step spent: the usage of every attempt in
                         AttemptUsage, added up.
                       properties:
+                        agentCostUSD:
+                          description: |-
+                            AgentCostUSD is Claude Code's own estimate of what the usage cost, as a
+                            decimal string, kept beside CostUSD where that is the cost Infrared
+                            counts and bills, as an agent step's is: the two differ when not every
+                            model call was Claude Code's own, such as a tool's that calls the model
+                            itself. Empty where none was reported.
+                          type: string
                         byModel:
                           description: |-
-                            ByModel splits the usage by the model that served it, as the Agent SDK
-                            reports it.
+                            ByModel splits the usage by the model that served it, by the same
+                            count as CostUSD: the runner's model proxy's where that is the cost,
+                            else the Agent SDK's.
                           items:
                             description: ModelUsage is one model's share of a step's
                               usage.
@@ -1198,10 +1266,19 @@ spec:
                 description: 'Usage is what the run spent: its steps'' usage, added
                   up.'
                 properties:
+                  agentCostUSD:
+                    description: |-
+                      AgentCostUSD is Claude Code's own estimate of what the usage cost, as a
+                      decimal string, kept beside CostUSD where that is the cost Infrared
+                      counts and bills, as an agent step's is: the two differ when not every
+                      model call was Claude Code's own, such as a tool's that calls the model
+                      itself. Empty where none was reported.
+                    type: string
                   byModel:
                     description: |-
-                      ByModel splits the usage by the model that served it, as the Agent SDK
-                      reports it.
+                      ByModel splits the usage by the model that served it, by the same
+                      count as CostUSD: the runner's model proxy's where that is the cost,
+                      else the Agent SDK's.
                     items:
                       description: ModelUsage is one model's share of a step's usage.
                       properties:

@@ -222,7 +222,8 @@ spec:
                         a run's spend, such as a scan after its estimate: it never approves
                         itself, whatever the Product's gates, no agent passes it, even one it
                         names, whose verdict is advice there, and no merge on the forge does.
-                        Only a person's approval passes it.
+                        Only a person's approval passes it, so only a human step may name it: a
+                        step of any other type that names spend is refused.
                       enum:
                       - plan
                       - work
@@ -367,6 +368,11 @@ spec:
                   - name
                   - type
                   type: object
+                  x-kubernetes-validations:
+                  - message: 'gate spend applies to human steps only: it is a person''s
+                      yes to a run''s spend'
+                    rule: '!has(self.gate) || self.gate != ''spend'' || self.type
+                      == ''human'''
                 minItems: 1
                 type: array
                 x-kubernetes-list-map-keys:

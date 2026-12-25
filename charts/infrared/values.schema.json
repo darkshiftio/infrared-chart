@@ -2562,6 +2562,10 @@
             "maxSize": { "type": "string", "description": "Caps the packed cache, a quantity such as 4Gi; empty, the operator's 4Gi." }
           }
         },
+        "codeAudit": {
+          "type": "boolean",
+          "description": "The code audit role (ADR 0127): on, the operator adds the catalog's code-audit AgentRole and AgentWorkflow to every org, disabled, on codeAudit.image, which must carry a digest (INFRARED_CATALOG_ROLE_IMAGES), and the image joins the role images the operator and the admission policy allow. Off: nothing renders."
+        },
         "roleImages": {
           "type": "array",
           "uniqueItems": true,
@@ -2706,6 +2710,16 @@
               "description": "Starts every actor step's runner with --dry-run."
             }
           }
+        }
+      }
+    },
+    "codeAudit": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The code audit role's image (ADR 0127): the agent image of the same runner commit with VVAH beside it, rendered only while runner.codeAudit is on, and then only by digest. No tag or digest here: the platform release pins both.",
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/image"
         }
       }
     },

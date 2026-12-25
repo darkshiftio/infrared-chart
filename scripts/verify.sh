@@ -3217,6 +3217,29 @@ for v in '["registry.example/agent:latest"]' "[\"registry.example/agent@sha256:0
   if helm template infrared "$chart" -n infrared --set-json "runner.roleImages=$v" >/dev/null 2>&1; then bad "the schema took runner.roleImages=$v"
   else ok "the schema refuses runner.roleImages=$v"; fi
 done
+# The code audit role (runner.codeAudit, codeAudit.image; ADR 0127): on, its image
+# reaches the operator as INFRARED_CATALOG_ROLE_IMAGES and joins the role images
+# the operator and the admission policy allow, after runner.roleImages' own; on
+# without a digest, the render fails; off, as by default, none of it renders.
+helm template infrared "$chart" -n infrared --set runner.codeAudit=true --set codeAudit.image.tag=v9 \
+  --set "codeAudit.image.digest=sha256:$hex64" --set-json "runner.roleImages=[\"$role_a\"]" >"$out/code-audit.yaml"
+audit_image="$(yq -N -r '.codeAudit.image.repository' "$chart/values.yaml"):v9@sha256:$hex64"
+audit_policy="$(yq -N -r 'select(.kind == "ValidatingAdmissionPolicy" and .metadata.name == "infrared-agentrole-images")
+  | .spec.validations[0].expression' "$out/code-audit.yaml")"
+if [[ "$(openv code-audit INFRARED_CATALOG_ROLE_IMAGES)" == code-audit=*"/$audit_image" ]] \
+  && [[ "$(openv code-audit INFRARED_ROLE_IMAGES)" == "$role_a,"*"/$audit_image" ]] \
+  && [[ "$audit_policy" == *"object.spec.image in [\"$role_a\",\""*"/$audit_image\"]" ]] \
+  && [[ -z "$(openv defaults INFRARED_CATALOG_ROLE_IMAGES)" ]]; then
+  ok "runner.codeAudit gives the operator the code audit's image, and the operator and the admission policy allow it; off renders neither"
+else bad "INFRARED_CATALOG_ROLE_IMAGES is '$(openv code-audit INFRARED_CATALOG_ROLE_IMAGES)', by default '$(openv defaults INFRARED_CATALOG_ROLE_IMAGES)'; INFRARED_ROLE_IMAGES '$(openv code-audit INFRARED_ROLE_IMAGES)'; the policy's expression '$audit_policy'"; fi
+if helm template infrared "$chart" -n infrared --set runner.codeAudit=true >/dev/null 2>"$out/code-audit-nodigest.err"; then
+  bad "runner.codeAudit rendered without codeAudit.image.digest"
+elif grep -q 'codeAudit.image.digest is empty' "$out/code-audit-nodigest.err"; then ok "runner.codeAudit refuses to render without codeAudit.image.digest"
+else bad "runner.codeAudit without a digest failed for another reason: $(head -c 300 "$out/code-audit-nodigest.err")"; fi
+for key in runner.codeAudit=yes codeAudit.image.tagg=v1; do
+  if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the schema took $key"
+  else ok "the schema refuses $key"; fi
+done
 # Tenant orgs' builds on a workload cluster (builds.cluster, ADR 0104 D4): both
 # values reach the operator; neither renders by default; the registry alone is refused.
 helm template infrared "$chart" -n infrared --set builds.cluster=google-zone-saas-v1 --set builds.clusterRegistry=10.108.0.50:5000 \

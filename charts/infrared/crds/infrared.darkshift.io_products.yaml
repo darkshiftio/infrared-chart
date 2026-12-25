@@ -295,6 +295,13 @@ spec:
                             ships the image of that commit, and starts its build when there is
                             none.
                           properties:
+                            baseImage:
+                              description: |-
+                                BaseImage, when true, hands that Job the image the CommitOf component's
+                                build made, by digest, in the environment variable BASE_IMAGE: for a
+                                Dockerfile built on that image, such as the code audit role's on the
+                                agent's of the same commit (infrared-docs-internal ADR 0127).
+                              type: boolean
                             commitOf:
                               description: |-
                                 CommitOf names the component, built by kpack from the same repo, whose
@@ -1169,6 +1176,13 @@ spec:
                             ships the image of that commit, and starts its build when there is
                             none.
                           properties:
+                            baseImage:
+                              description: |-
+                                BaseImage, when true, hands that Job the image the CommitOf component's
+                                build made, by digest, in the environment variable BASE_IMAGE: for a
+                                Dockerfile built on that image, such as the code audit role's on the
+                                agent's of the same commit (infrared-docs-internal ADR 0127).
+                              type: boolean
                             commitOf:
                               description: |-
                                 CommitOf names the component, built by kpack from the same repo, whose

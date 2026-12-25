@@ -18,7 +18,7 @@ annotations:
   # rules: hack/sync-operator.sh --ref <commit> copies them and writes it, and
   # scripts/verify.sh checks the chart against it (hack/sync-operator.sh
   # --check) wherever a clone of infrared-operator beside this one holds it.
-  infrared.darkshift.io/operator-commit: "b4282a0befb7bfe76f87bf59180bcd0a678fa372"
+  infrared.darkshift.io/operator-commit: "9f290cec28f0658928a718623dbfb0e6520b142b"
 home: https://github.com/darkshiftio/infrared-chart
 sources:
   - https://github.com/darkshiftio/infrared-chart

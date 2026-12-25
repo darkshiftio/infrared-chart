@@ -167,9 +167,13 @@ spec:
               url:
                 description: |-
                   URL is where the index reads the source: the https address of a git
-                  repository, e.g. https://github.com/argoproj/argo-cd.git.
+                  repository, e.g. https://github.com/argoproj/argo-cd.git, with no user
+                  or token before its host. Every member of the org reads it, and the code
+                  index reads an internal source with the install's own credential, which
+                  a Secret holds. The pattern refuses an "@" or a "\" before the first "/"
+                  after https://, where a forge, git or a browser could read userinfo.
                 maxLength: 512
-                pattern: ^https://[^\s]+$
+                pattern: ^https://[^\s/@\\]+(/[^\s]*)?$
                 type: string
               vendored:
                 description: |-

@@ -130,6 +130,23 @@ spec:
                 items:
                   type: string
                 type: array
+              image:
+                description: |-
+                  Image is the runner image the role's steps run their agent on, in
+                  place of the install's agent image, pinned by digest:
+                  <name>@sha256:<64 lowercase hex> (infrared-docs-internal ADR 0127,
+                  decision 7), such as the runner's agent image with a tool the role
+                  needs added. It must be one of the install's role images (the
+                  operator's INFRARED_ROLE_IMAGES, from the install's chart), character
+                  for character: the operator starts no step of a role that names any
+                  other, and its Ready condition says why (reason ImageNotAllowed). The
+                  runner's own container, which holds the step's secrets, keeps the
+                  install's runner image, and such a step never runs on a runner pool.
+                  Empty runs the role on the install's agent image, as every role ran
+                  before.
+                maxLength: 512
+                pattern: ^[^@\s]+@sha256:[0-9a-f]{64}$
+                type: string
               inputs:
                 items:
                   description: AgentInput is a context source an AgentRole reads.

@@ -5,10 +5,12 @@
 # it was passes, so a role whose image has since left the list can still be
 # edited or disabled; the operator holds it Degraded (ImageNotAllowed) and
 # starts none of its steps. The status subresource is not matched, so the
-# operator can say so. Rendered only when runner.roleImages lists an image:
-# with none, the operator alone refuses every role's image. Both objects are
-# cluster-wide, so Argo CD's project for the chart must allow both kinds first.
-{{- if .Values.runner.roleImages }}
+# operator can say so. Rendered only when the list holds an image (runner.roleImages,
+# and the code audit's while runner.codeAudit is on): with none, the operator alone
+# refuses every role's image. Both objects are cluster-wide, so Argo CD's project
+# for the chart must allow both kinds first.
+{{- $roleImages := include "infrared.roleImages" . | fromJsonArray }}
+{{- if $roleImages }}
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -27,10 +29,10 @@ spec:
     - expression: >-
         !has(object.spec.image) || object.spec.image == '' ||
         (oldObject != null && has(oldObject.spec.image) && oldObject.spec.image == object.spec.image) ||
-        object.spec.image in {{ .Values.runner.roleImages | toJson }}
+        object.spec.image in {{ $roleImages | toJson }}
       messageExpression: >-
         "AgentRole " + object.metadata.name + " names the image " + object.spec.image +
-        " in spec.image, which is not one of this install's role images (the chart's runner.roleImages):
+        " in spec.image, which is not one of this install's role images (the chart's runner.roleImages, or codeAudit.image while runner.codeAudit is on):
         a platform admin adds it there, or spec.image is removed to run the role on the install's agent image"
       reason: Forbidden
 ---

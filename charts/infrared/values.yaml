@@ -1615,6 +1615,12 @@ runner:
   # the chart must allow ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding before the list is set. Empty,
   # as by default: nothing is rendered, no role may name an image, and every role runs as before.
   roleImages: []
+  # -- The code audit role (infrared-docs-internal ADR 0127): off by default. On, the operator adds the catalog's
+  # code-audit AgentRole and AgentWorkflow to every org, both disabled, on codeAudit.image, which must then carry a
+  # digest: INFRARED_CATALOG_ROLE_IMAGES on the operator, and the image joins runner.roleImages' list for the operator
+  # and the admission policy. Only an org on the Business or Enterprise plan may run it, and every scan waits for an
+  # org admin's yes to its cost, then spends model tokens. Off: nothing renders, and no org gets the role.
+  codeAudit: false
   image:
     # -- Repository under image.registry.
     repository: infrared-runner
@@ -1703,6 +1709,23 @@ agent:
     # chart appVersion.
     tag: ""
     # -- Digest (sha256:...); when set the image renders as repo:tag@digest.
+    digest: ""
+
+# The code audit role's image (infrared-docs-internal ADR 0127): the agent image of
+# the same runner commit with VVAH, Visa's open source Vulnerability Agentic
+# Harness, beside it, built from infrared-runner's roles/code-audit/Dockerfile.
+# Rendered only while runner.codeAudit is on, and then by digest or not at all:
+# <image.registry>/<repository>:<tag>@<digest>. No tag and no digest here: the
+# platform release pins both (infrared-core.codeAudit.image.tag and .digest in
+# the umbrella chart's values).
+codeAudit:
+  image:
+    # -- Repository under image.registry.
+    repository: infrared-runner-code-audit
+    # -- Tag, the platform release's version; empty beside a digest means the
+    # chart appVersion.
+    tag: ""
+    # -- Digest (sha256:...), which runner.codeAudit requires.
     digest: ""
 
 summaryvideo:

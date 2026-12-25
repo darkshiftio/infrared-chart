@@ -322,10 +322,14 @@ spec:
                       Plan is the tier of the install's price card the org is on: starter,
                       business or enterprise (infrared-docs-internal docs/commerce/pricing.md).
                       infrared-api writes it from the subscription's price, or a platform
-                      admin sets it for a negotiated deal (ADR 0127, decision 2). What a
-                      plan includes, such as the code audit role on Business and Enterprise,
-                      is infrared-api's to decide; the operator does nothing with it. Empty
-                      is no plan known, as for every org before plans were written.
+                      admin sets it for a negotiated deal. Business and Enterprise include
+                      the AgentRoles that run on an image of their own, such as the code
+                      audit: infrared-api checks that when a person starts a run, and the
+                      operator checks it again before each such step starts, however its run
+                      was started, so a step of one runs for an org with a plan on record only
+                      on business or enterprise, or while the org is exempt from billing
+                      (infrared-docs-internal ADR 0127, decision 2). Empty is no plan known,
+                      as for every org before plans were written.
                     enum:
                     - starter
                     - business

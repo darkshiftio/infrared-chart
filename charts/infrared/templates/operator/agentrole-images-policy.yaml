@@ -1,0 +1,46 @@
+# The admission side of runner.roleImages (infrared-docs-internal ADR 0127,
+# decision 7): an AgentRole may be written with a spec.image only when it is
+# one of the install's role images, character for character, the list the
+# operator reads as INFRARED_ROLE_IMAGES. A write that leaves a role's image as
+# it was passes, so a role whose image has since left the list can still be
+# edited or disabled; the operator holds it Degraded (ImageNotAllowed) and
+# starts none of its steps. The status subresource is not matched, so the
+# operator can say so. Rendered only when runner.roleImages lists an image:
+# with none, the operator alone refuses every role's image. Both objects are
+# cluster-wide, so Argo CD's project for the chart must allow both kinds first.
+{{- if .Values.runner.roleImages }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "infrared.fullname" . }}-agentrole-images
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["infrared.darkshift.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["agentroles"]
+  validations:
+    - expression: >-
+        !has(object.spec.image) || object.spec.image == '' ||
+        (oldObject != null && has(oldObject.spec.image) && oldObject.spec.image == object.spec.image) ||
+        object.spec.image in {{ .Values.runner.roleImages | toJson }}
+      messageExpression: >-
+        "AgentRole " + object.metadata.name + " names the image " + object.spec.image +
+        " in spec.image, which is not one of this install's role images (the chart's runner.roleImages):
+        a platform admin adds it there, or spec.image is removed to run the role on the install's agent image"
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "infrared.fullname" . }}-agentrole-images
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+spec:
+  policyName: {{ include "infrared.fullname" . }}-agentrole-images
+  validationActions: ["Deny"]
+{{- end }}

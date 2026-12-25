@@ -1605,6 +1605,16 @@ runner:
   goCache:
     enabled: false
     maxSize: ""
+  # -- The runner images an AgentRole may name in spec.image (INFRARED_ROLE_IMAGES, operator, comma-separated, rendered
+  # only when set; infrared-docs-internal ADR 0127, decision 7), each a whole reference pinned by digest,
+  # <registry>/<repository>[:<tag>]@sha256:<64 lowercase hex>, matched character for character. A step of a role that
+  # names one runs its agent on it, as a Job and as an actor; the runner's container, which holds the step's secrets,
+  # keeps runner.image, and such a step never runs on a runner pool. With the list set, the ValidatingAdmissionPolicy
+  # infrared-agentrole-images refuses an AgentRole written with any other image (a role whose image left the list may
+  # still be edited); the operator starts no step of a role that names one. Both are cluster-wide: Argo CD's project for
+  # the chart must allow ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding before the list is set. Empty,
+  # as by default: nothing is rendered, no role may name an image, and every role runs as before.
+  roleImages: []
   image:
     # -- Repository under image.registry.
     repository: infrared-runner

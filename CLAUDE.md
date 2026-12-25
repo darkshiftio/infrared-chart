@@ -192,6 +192,17 @@ The Helm chart for Infrared (`charts/infrared`), published to
   default, every container runs `runner.image`. Outside an umbrella a set pin
   is handed in `INFRARED_IMAGES` as `agent`, and an unset one never is: unset
   is `runner.image`, not the appVersion. The chart renders nothing else for it.
+- infrared-docs-internal ADR 0127, decision 7, a role's own image (infrared-operator
+  #265): env `INFRARED_ROLE_IMAGES` (`runner.roleImages`, the runner images an
+  AgentRole may name in `spec.image`, each a whole reference pinned by digest,
+  comma-joined) on the operator, and `templates/operator/agentrole-images-policy.yaml`,
+  the ValidatingAdmissionPolicy `<fullname>-agentrole-images` and its binding, which
+  deny an AgentRole written with any other image and let a write that leaves a
+  role's image as it was pass; all rendered only when the list is set. The gitops
+  template's AppProject `infrared` allows neither kind yet, so an install lists an
+  image only once its project allows both. The chart renders nothing else for it:
+  `spec.image`, the gate `spend` and `Organization.spec.billing.plan` come with the
+  CRDs from `make sync-operator`, and no ClusterRole rule changed.
 - infrared-docs-internal ADR 0106, the Anthropic API by each org's federation, keyless:
   env `INFRARED_ANTHROPIC_FEDERATION` and `INFRARED_ANTHROPIC_ORGANIZATION_ID`
   (`runner.anthropicFederation.enabled` and `.organizationID`) on the operator,

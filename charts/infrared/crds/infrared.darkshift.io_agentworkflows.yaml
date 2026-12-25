@@ -174,7 +174,8 @@ spec:
                         infrared-docs-internal ADR 0115). Human steps only, and only on one that
                         names a gate. The step passes by itself, approved by the named step's
                         AgentRole, only when all six hold:
-                        1. this step's gate is off for the run's Product;
+                        1. this step's gate is off for the run's Product, which a spend gate
+                        never is;
                         2. the operator's agent gate is on (INFRARED_AGENT_GATE, the chart's
                         operator.agentGate, off by default);
                         3. the named step Succeeded with the verdict APPROVED;
@@ -213,13 +214,19 @@ spec:
                       type: string
                     gate:
                       description: |-
-                        Gate is the Product gate a human step is (ADR 0084, D3): plan or work.
-                        With that gate off for the Product, the step approves itself, unless it
-                        names an agent, whose rule is stricter (agent). Empty means the step
-                        stops for a person unless every gate is off.
+                        Gate is the gate a human step is: a Product gate (ADR 0084, D3), plan
+                        or work, or spend (infrared-docs-internal ADR 0127, decision 4). With
+                        its Product gate off for the Product, the step approves itself, unless
+                        it names an agent, whose rule is stricter (agent). Empty means the step
+                        stops for a person unless every gate is off. spend is a person's yes to
+                        a run's spend, such as a scan after its estimate: it never approves
+                        itself, whatever the Product's gates, no agent passes it, even one it
+                        names, whose verdict is advice there, and no merge on the forge does.
+                        Only a person's approval passes it.
                       enum:
                       - plan
                       - work
+                      - spend
                       type: string
                     independent:
                       description: |-

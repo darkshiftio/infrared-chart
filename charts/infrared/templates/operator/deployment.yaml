@@ -747,6 +747,12 @@ spec:
               value: {{ include "infrared.image" (dict "root" $ "image" .) | quote }}
             {{- end }}
             {{- end }}
+            {{- with .Values.runner.roleImages }}
+            # The images an AgentRole may name in spec.image (runner.roleImages, ADR 0127):
+            # its steps' agent runs on it; their runner container keeps INFRARED_RUNNER_IMAGE.
+            - name: INFRARED_ROLE_IMAGES
+              value: {{ join "," . | quote }}
+            {{- end }}
             - name: INFRARED_GO_TOOLCHAIN_IMAGE
               value: {{ .Values.runner.goToolchainImage | quote }}
             - name: INFRARED_HELM_IMAGE

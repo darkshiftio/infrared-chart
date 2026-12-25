@@ -3191,6 +3191,32 @@ for key in runner.sandbox.runtimeClassName=G_Visor runner.sandbox.resources.limi
   if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the schema took $key"
   else ok "the schema refuses $key"; fi
 done
+# A role's own image (runner.roleImages, infrared-docs-internal ADR 0127, decision
+# 7): the list reaches the operator comma-joined, and the ValidatingAdmissionPolicy
+# that refuses any other image renders with it, bound to deny. Neither renders by
+# default: the gitops template's infrared AppProject allows neither kind until an
+# install that lists an image allows them. The schema takes whole references
+# pinned by digest, each once.
+hex64=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+role_a="registry.example/infrared-runner-agent:v1@sha256:$hex64"
+role_b="registry.example/code-audit@sha256:$hex64"
+helm template infrared "$chart" -n infrared --set-json "runner.roleImages=[\"$role_a\",\"$role_b\"]" >"$out/role-images.yaml"
+role_policy="$(yq -N -r 'select(.kind == "ValidatingAdmissionPolicy" and .metadata.name == "infrared-agentrole-images")
+  | .spec.validations[0].expression' "$out/role-images.yaml")"
+role_binding="$(yq -N -r 'select(.kind == "ValidatingAdmissionPolicyBinding" and .metadata.name == "infrared-agentrole-images")
+  | .spec.policyName + " " + (.spec.validationActions | join(","))' "$out/role-images.yaml")"
+if [[ "$(openv role-images INFRARED_ROLE_IMAGES)" == "$role_a,$role_b" ]] \
+  && [[ "$role_policy" == *"object.spec.image in [\"$role_a\",\"$role_b\"]" ]] \
+  && [[ "$role_binding" == "infrared-agentrole-images Deny" ]] \
+  && [[ -z "$(openv defaults INFRARED_ROLE_IMAGES)" ]] \
+  && [[ -z "$(yq -N -r 'select(.kind == "ValidatingAdmissionPolicy" or .kind == "ValidatingAdmissionPolicyBinding") | .metadata.name' "$out/defaults.yaml")" ]]; then
+  ok "runner.roleImages reaches the operator and an admission policy bound to deny, and neither renders by default"
+else bad "INFRARED_ROLE_IMAGES is '$(openv role-images INFRARED_ROLE_IMAGES)', by default '$(openv defaults INFRARED_ROLE_IMAGES)'; the policy's expression '$role_policy'; its binding '$role_binding'"; fi
+for v in '["registry.example/agent:latest"]' "[\"registry.example/agent@sha256:0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef\"]" \
+  "[\"$role_a\",\"$role_a\"]" "\"$role_a\"" "[\"$role_a \"]"; do
+  if helm template infrared "$chart" -n infrared --set-json "runner.roleImages=$v" >/dev/null 2>&1; then bad "the schema took runner.roleImages=$v"
+  else ok "the schema refuses runner.roleImages=$v"; fi
+done
 # Tenant orgs' builds on a workload cluster (builds.cluster, ADR 0104 D4): both
 # values reach the operator; neither renders by default; the registry alone is refused.
 helm template infrared "$chart" -n infrared --set builds.cluster=google-zone-saas-v1 --set builds.clusterRegistry=10.108.0.50:5000 \
@@ -3990,7 +4016,7 @@ refuse "a key of agent.image the chart does not read fails" "at '/agent/image'" 
 refuse "a key of agent the chart does not read fails" "at '/agent'" --set agent.enabled=true
 
 step "kubeconform"
-for f in defaults digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry valkey agent-image agent-image-ghcr umbrella-agent; do
+for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry valkey agent-image agent-image-ghcr umbrella-agent; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

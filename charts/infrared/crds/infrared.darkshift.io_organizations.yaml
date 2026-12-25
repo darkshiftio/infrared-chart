@@ -317,6 +317,20 @@ spec:
                       invoice is made.
                     format: date-time
                     type: string
+                  plan:
+                    description: |-
+                      Plan is the tier of the install's price card the org is on: starter,
+                      business or enterprise (infrared-docs-internal docs/commerce/pricing.md).
+                      infrared-api writes it from the subscription's price, or a platform
+                      admin sets it for a negotiated deal (ADR 0127, decision 2). What a
+                      plan includes, such as the code audit role on Business and Enterprise,
+                      is infrared-api's to decide; the operator does nothing with it. Empty
+                      is no plan known, as for every org before plans were written.
+                    enum:
+                    - starter
+                    - business
+                    - enterprise
+                    type: string
                   provider:
                     description: Provider is the payment provider that holds the plan.
                     enum:

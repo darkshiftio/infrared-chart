@@ -311,8 +311,11 @@ spec:
                     type: object
                   prices:
                     description: |-
-                      Prices replace DefaultModelPrices for cost estimates when set. Spend
-                      itself is what the Agent SDK reports for each step.
+                      Prices replace DefaultModelPrices when set: for cost estimates, and
+                      for the runner's model proxy, which counts what an attempt of a step
+                      with a budget (maxBudgetUSD) spends at them and refuses its model calls
+                      once that reaches the budget. Spend itself is what the Agent SDK
+                      reports for each step.
                     items:
                       description: |-
                         ModelPrice is a model's list price in USD per million tokens, as decimal

@@ -1,0 +1,318 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: workstations.infrared.darkshift.io
+spec:
+  group: infrared.darkshift.io
+  names:
+    kind: Workstation
+    listKind: WorkstationList
+    plural: workstations
+    shortNames:
+    - irws
+    singular: workstation
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.reporter
+      name: Reporter
+      type: string
+    - jsonPath: .spec.user
+      name: User
+      type: string
+    - jsonPath: .status.place
+      name: Place
+      type: string
+    - jsonPath: .status.lastReport.receivedAt
+      name: Reported
+      type: date
+    - jsonPath: .spec.source
+      name: Source
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          Workstation is one workstation that reports what waits on a person: who
+          reports it, where it runs, and its open and recent notices.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              WorkstationSpec is who reports a workstation: set by infrared-api at its
+              first report, and fixed after it.
+            properties:
+              reporter:
+                description: |-
+                  Reporter is who reports the workstation, as records name people (a
+                  GitHub login, a Human's name, token:<name>): the byline of the caller of
+                  its first report, never an address. Only they report it after.
+                maxLength: 253
+                minLength: 1
+                type: string
+              source:
+                default: reported
+                description: |-
+                  Source is who runs the workstation: reported, one that reports itself;
+                  managed is kept for one Infrared runs itself.
+                enum:
+                - reported
+                - managed
+                type: string
+              user:
+                description: User is the Linux user the workstation's desktop runs
+                  as.
+                maxLength: 32
+                minLength: 1
+                pattern: ^[A-Za-z0-9_][A-Za-z0-9_.-]*$
+                type: string
+            required:
+            - reporter
+            - user
+            type: object
+          status:
+            description: |-
+              WorkstationStatus is the workstation's notice state, as its last report
+              gave it and the org's admins changed it.
+            properties:
+              desktop:
+                description: |-
+                  Desktop is the address the workstation's desktop opens at, as it last
+                  reported: https on a darkshift.io host, or http on loopback.
+                maxLength: 300
+                type: string
+              dismissed:
+                description: |-
+                  Dismissed are the IDs of the notices a person cleared that the
+                  workstation still reports open: they stay closed, and each leaves this
+                  list once a report no longer carries it.
+                items:
+                  maxLength: 64
+                  type: string
+                maxItems: 20
+                type: array
+                x-kubernetes-list-type: set
+              lastReport:
+                description: LastReport is the last report infrared-api took.
+                properties:
+                  at:
+                    description: At is when the workstation made the report, by its
+                      own clock.
+                    format: date-time
+                    type: string
+                  epoch:
+                    description: 'Epoch names the workstation''s home: a new home
+                      starts a new epoch.'
+                    maxLength: 32
+                    minLength: 6
+                    pattern: ^[a-z0-9]+$
+                    type: string
+                  receivedAt:
+                    description: |-
+                      ReceivedAt is when infrared-api took it, by the API's clock: what
+                      whether the workstation is reporting is read from.
+                    format: date-time
+                    type: string
+                  seq:
+                    description: |-
+                      Seq is the report's number within its epoch, one more each report. A
+                      report of the same epoch with no higher seq is stale and changes nothing.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                required:
+                - at
+                - epoch
+                - receivedAt
+                - seq
+                type: object
+              open:
+                description: Open are the notices that wait on a person, oldest first.
+                items:
+                  description: |-
+                    WorkstationNotice is one notice of a workstation: open while it needs a
+                    person, recent once it no longer does, or news.
+                  properties:
+                    claudeSessionID:
+                      description: |-
+                        ClaudeSessionID is the Claude Code session the notice came from, by
+                        Claude Code's own ID.
+                      maxLength: 128
+                      type: string
+                    clearedAt:
+                      description: |-
+                        ClearedAt is when the notice left the open set: when infrared-api took
+                        the first report without it, or a person cleared it. Recent notices
+                        alone; news has none.
+                      format: date-time
+                      type: string
+                    clearedBy:
+                      description: |-
+                        ClearedBy is the person who cleared the notice, as records name people.
+                        Empty when the workstation's own report cleared it.
+                      maxLength: 253
+                      type: string
+                    id:
+                      description: |-
+                        ID is the notice's stable ID, a hash of the workstation, the kind, the
+                        Claude Code session and when it opened, so a repeat is the same notice.
+                      maxLength: 64
+                      minLength: 1
+                      type: string
+                    kind:
+                      description: Kind is what the notice is about.
+                      enum:
+                      - permission_prompt
+                      - idle_prompt
+                      - elicitation_dialog
+                      - agent_needs_input
+                      - stop_failure
+                      - limit_reached
+                      - login_expiring
+                      - move_failed
+                      - move_done
+                      - tailnet_down
+                      type: string
+                    message:
+                      description: |-
+                        Message is Claude Code's own notification text or a fixed phrase for
+                        the kind, never a tool's input or a prompt.
+                      maxLength: 200
+                      type: string
+                    session:
+                      description: |-
+                        Session is the Infrared Session the notice came from, when ir session
+                        start recorded one for that Claude Code session.
+                      maxLength: 63
+                      type: string
+                    since:
+                      description: |-
+                        Since is when the notice opened, or, for news, when it happened, by
+                        the workstation's clock.
+                      format: date-time
+                      type: string
+                  required:
+                  - id
+                  - kind
+                  - since
+                  type: object
+                maxItems: 20
+                type: array
+                x-kubernetes-list-map-keys:
+                - id
+                x-kubernetes-list-type: map
+              place:
+                description: |-
+                  Place is where the workstation runs, as it last reported: cloud,
+                  laptop or home.
+                maxLength: 31
+                pattern: ^[a-z][a-z0-9-]*$
+                type: string
+              recent:
+                description: |-
+                  Recent are the notices that left the open set and the news, newest
+                  first.
+                items:
+                  description: |-
+                    WorkstationNotice is one notice of a workstation: open while it needs a
+                    person, recent once it no longer does, or news.
+                  properties:
+                    claudeSessionID:
+                      description: |-
+                        ClaudeSessionID is the Claude Code session the notice came from, by
+                        Claude Code's own ID.
+                      maxLength: 128
+                      type: string
+                    clearedAt:
+                      description: |-
+                        ClearedAt is when the notice left the open set: when infrared-api took
+                        the first report without it, or a person cleared it. Recent notices
+                        alone; news has none.
+                      format: date-time
+                      type: string
+                    clearedBy:
+                      description: |-
+                        ClearedBy is the person who cleared the notice, as records name people.
+                        Empty when the workstation's own report cleared it.
+                      maxLength: 253
+                      type: string
+                    id:
+                      description: |-
+                        ID is the notice's stable ID, a hash of the workstation, the kind, the
+                        Claude Code session and when it opened, so a repeat is the same notice.
+                      maxLength: 64
+                      minLength: 1
+                      type: string
+                    kind:
+                      description: Kind is what the notice is about.
+                      enum:
+                      - permission_prompt
+                      - idle_prompt
+                      - elicitation_dialog
+                      - agent_needs_input
+                      - stop_failure
+                      - limit_reached
+                      - login_expiring
+                      - move_failed
+                      - move_done
+                      - tailnet_down
+                      type: string
+                    message:
+                      description: |-
+                        Message is Claude Code's own notification text or a fixed phrase for
+                        the kind, never a tool's input or a prompt.
+                      maxLength: 200
+                      type: string
+                    session:
+                      description: |-
+                        Session is the Infrared Session the notice came from, when ir session
+                        start recorded one for that Claude Code session.
+                      maxLength: 63
+                      type: string
+                    since:
+                      description: |-
+                        Since is when the notice opened, or, for news, when it happened, by
+                        the workstation's clock.
+                      format: date-time
+                      type: string
+                  required:
+                  - id
+                  - kind
+                  - since
+                  type: object
+                maxItems: 20
+                type: array
+                x-kubernetes-list-map-keys:
+                - id
+                x-kubernetes-list-type: map
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

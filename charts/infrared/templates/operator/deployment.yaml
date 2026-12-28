@@ -375,6 +375,23 @@ spec:
             {{- end }}
             {{- end }}
             {{- with (.Values.operator.teamSync | default dict).adopt }}
+            {{- /* The operator's own refusals at start, said at render: a team
+            handed to two access groups, or an access group handed two teams
+            on a forge (ParseTeamSyncAdopt). */}}
+            {{- $teams := dict }}
+            {{- $groups := dict }}
+            {{- range $i, $a := . }}
+            {{- $team := printf "%s/%s/%s" $a.forge (lower $a.owner) $a.team }}
+            {{- $group := printf "%s/%s/%s" $a.org $a.accessGroup $a.forge }}
+            {{- if hasKey $teams $team }}
+            {{- fail (printf "operator.teamSync.adopt[%d]: the team %s/%s is handed to %s already: hand each team to one access group" $i $a.owner $a.team (get $teams $team)) }}
+            {{- end }}
+            {{- if hasKey $groups $group }}
+            {{- fail (printf "operator.teamSync.adopt[%d]: access group %s of org %s is handed %s already: an access group keeps one team on %s" $i $a.accessGroup $a.org (get $groups $group) $a.forge) }}
+            {{- end }}
+            {{- $_ := set $teams $team (printf "access group %s of org %s" $a.accessGroup $a.org) }}
+            {{- $_ := set $groups $group (printf "%s/%s" $a.owner $a.team) }}
+            {{- end }}
             # Teams Infrared did not make that the install hands to an access
             # group: the GitHub team sync adds to each and removes no one, and
             # adds no one to any other team it did not make (workspace TODO

@@ -177,8 +177,9 @@ The Helm chart for Infrared (`charts/infrared`), published to
   (`operator.teamSync.adopt`, a compact JSON array of `{"org", "accessGroup",
   "forge", "owner", "team"}`) on the operator, rendered only when the list is
   not empty. The schema takes `forge` `github` alone and the names as the
-  operator does; the operator stops at start on a team handed to two access
-  groups, or an access group handed two teams on a forge. Empty, the sync adds
+  operator does; a team handed to two access groups, or an access group handed
+  two teams on a forge, fails the render through a `fail`, as the operator
+  stops at start on it. Empty, the sync adds
   people only to the teams it made, each for the access group its mark names.
   The chart renders nothing else for it: the operator records each change as an
   Event, under the ClusterRole's `events.k8s.io` rule it already had. No

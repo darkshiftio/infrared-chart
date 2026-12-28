@@ -1922,9 +1922,12 @@ operator:
     # group. Each entry here hands one such team to one access group, {org, accessGroup, forge:
     # github, owner, team}, the owner being the GitHub organization and the team its slug: the sync
     # then adds the access group's people to it and removes no one. A team is handed to one access
-    # group, and an access group one team on a forge; the operator stops at start on anything else.
-    # Only this value hands a team over, never the API. Empty: no team Infrared did not make gains
-    # anyone.
+    # group, and an access group one team on a forge: the render fails on anything else, as the
+    # operator stops at start. Only this value hands a team over, never the API, and it cannot hand
+    # over a team that carries the mark: editing or removing the mark in the team's description on
+    # GitHub is how its owners take a team back from Infrared, and the only fix after an access group
+    # is renamed (the team is kept again once its mark names the new name). Empty: no team Infrared
+    # did not make gains anyone.
     adopt: []
   # -- End a request the org's policy forbids as Declined (INFRARED_DECLINED_OUTCOMES, operator;
   # infrared-docs-internal ADR 0076, item 8): a step whose agent answers DECLINE (hydration, the

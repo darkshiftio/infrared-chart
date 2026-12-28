@@ -1333,7 +1333,7 @@ observability:
 # The telemetry plane (infrared-docs-internal ADR 0069 T1 and T3): the Infrared
 # whose VictoriaMetrics every install's series go to, and whose API an install
 # registers with (POST /v1/telemetry/installs) when `ir install` or Settings
-# turns its telemetry on, behind the rollout flag installTelemetry.
+# turns its telemetry on.
 telemetry:
   # -- The plane's address, https, no path (INFRARED_TELEMETRY_PLANE, api; a trailing
   # slash trimmed): the home, infrared-cp-google, at the name of its own that answers the
@@ -1347,8 +1347,9 @@ telemetry:
   # (INFRARED_TELEMETRY_PUBLIC_URL, api; a trailing slash trimmed; rendered only when
   # set): the base of every write path it hands out, to installs that register with it
   # and to stacks it vouches for, so a stack connected over a private name still writes
-  # to one it can reach. The home sets https://telemetry.darkshift.io. Empty: the
-  # address each request came to.
+  # to one it can reach. The home sets https://telemetry.darkshift.io. Empty: this install
+  # takes no other install's registration, and a stack writes to the address its request
+  # came to.
   publicURL: ""
   # -- On a plane, how many installs it registers (INFRARED_TELEMETRY_INSTALLS_MAX, api;
   # infrared-docs-internal security brief 2026-11-21, F11): past it, a new install's
@@ -1854,10 +1855,10 @@ operator:
   # infrared-operator api/v0.164.0, workspace TODO 948): after its org's
   # spec.runs.deadLetterExpiryDays (7 when unset, never when 0), the run ends Cancelled with the
   # outcome expired and a message naming Infrared, as its cleanup and never a person's cancel, and a
-  # catalog rename it held back goes on. Turn on with the API's rollout flag deadLetterExpiry, which
-  # lets an org choose its days. Off, a dead-lettered run waits for ever, as before.
-  # Until the operator reads rollout flags (ADR 0061 decision 9).
-  deadLetterExpiry: false
+  # catalog rename it held back goes on. An org admin chooses the days in Settings, Models and runs,
+  # Stopped requests. On by default; false keeps a dead-lettered run waiting for ever, for now.
+  # Deprecated: the key goes in a later release, once no install sets it.
+  deadLetterExpiry: true
   # -- Lend a Product's build the secret variables it names (INFRARED_BUILD_SECRETS, operator;
   # infrared-docs-internal ADR 0105, workspace TODO 953): the operator copies them from the zone,
   # pre-production by default, into a Secret in the org's own builds namespace (the shared builds

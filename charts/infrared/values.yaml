@@ -1333,7 +1333,7 @@ observability:
 # The telemetry plane (infrared-docs-internal ADR 0069 T1 and T3): the Infrared
 # whose VictoriaMetrics every install's series go to, and whose API an install
 # registers with (POST /v1/telemetry/installs) when `ir install` or Settings
-# turns its telemetry on, behind the rollout flag installTelemetry.
+# turns its telemetry on.
 telemetry:
   # -- The plane's address, https, no path (INFRARED_TELEMETRY_PLANE, api; a trailing
   # slash trimmed): the home, infrared-cp-google, at the name of its own that answers the
@@ -1347,8 +1347,9 @@ telemetry:
   # (INFRARED_TELEMETRY_PUBLIC_URL, api; a trailing slash trimmed; rendered only when
   # set): the base of every write path it hands out, to installs that register with it
   # and to stacks it vouches for, so a stack connected over a private name still writes
-  # to one it can reach. The home sets https://telemetry.darkshift.io. Empty: the
-  # address each request came to.
+  # to one it can reach. The home sets https://telemetry.darkshift.io. Empty: this install
+  # takes no other install's registration, and a stack writes to the address its request
+  # came to.
   publicURL: ""
   # -- On a plane, how many installs it registers (INFRARED_TELEMETRY_INSTALLS_MAX, api;
   # infrared-docs-internal security brief 2026-11-21, F11): past it, a new install's
@@ -1854,10 +1855,10 @@ operator:
   # infrared-operator api/v0.164.0, workspace TODO 948): after its org's
   # spec.runs.deadLetterExpiryDays (7 when unset, never when 0), the run ends Cancelled with the
   # outcome expired and a message naming Infrared, as its cleanup and never a person's cancel, and a
-  # catalog rename it held back goes on. Turn on with the API's rollout flag deadLetterExpiry, which
-  # lets an org choose its days. Off, a dead-lettered run waits for ever, as before.
-  # Until the operator reads rollout flags (ADR 0061 decision 9).
-  deadLetterExpiry: false
+  # catalog rename it held back goes on. An org admin chooses the days in Settings, Models and runs,
+  # Stopped requests. On by default; false keeps a dead-lettered run waiting for ever, for now.
+  # Deprecated: the key goes in a later release, once no install sets it.
+  deadLetterExpiry: true
   # -- Lend a Product's build the secret variables it names (INFRARED_BUILD_SECRETS, operator;
   # infrared-docs-internal ADR 0105, workspace TODO 953): the operator copies them from the zone,
   # pre-production by default, into a Secret in the org's own builds namespace (the shared builds
@@ -1913,6 +1914,22 @@ operator:
     registries: []
     buildkitImage: ""
     craneImage: ""
+  teamSync:
+    # -- Teams Infrared did not make that the install hands to an access group
+    # (INFRARED_TEAM_SYNC_ADOPT, operator, as compact JSON; workspace TODO 1361). The GitHub team
+    # sync (ADR 0042) adds an access group's people only to a team whose description carries the mark
+    # Infrared wrote when it made the team for that access group, "Kept by Infrared: team <access
+    # group> of org <org>.", and refuses every other team, adding no one and saying why on the access
+    # group. Each entry here hands one such team to one access group, {org, accessGroup, forge:
+    # github, owner, team}, the owner being the GitHub organization and the team its slug: the sync
+    # then adds the access group's people to it and removes no one. A team is handed to one access
+    # group, and an access group one team on a forge: the render fails on anything else, as the
+    # operator stops at start. Only this value hands a team over, never the API, and it cannot hand
+    # over a team that carries the mark: editing or removing the mark in the team's description on
+    # GitHub is how its owners take a team back from Infrared, and the only fix after an access group
+    # is renamed (the team is kept again once its mark names the new name). Empty: no team Infrared
+    # did not make gains anyone.
+    adopt: []
   # -- End a request the org's policy forbids as Declined (INFRARED_DECLINED_OUTCOMES, operator;
   # infrared-docs-internal ADR 0076, item 8): a step whose agent answers DECLINE (hydration, the
   # policy and security reviewers) ends itself and the run Failed, with a finish time and the

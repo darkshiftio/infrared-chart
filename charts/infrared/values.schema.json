@@ -619,7 +619,7 @@
         },
         "deadLetterExpiry": {
           "type": "boolean",
-          "description": "Expire a dead-lettered run nobody retried within its org's spec.runs.deadLetterExpiryDays (7 when unset, never when 0): it ends Cancelled with the outcome expired, as Infrared's cleanup (INFRARED_DEAD_LETTER_EXPIRY). Off by default: a dead-lettered run waits for ever."
+          "description": "Expire a dead-lettered run nobody retried within its org's spec.runs.deadLetterExpiryDays (7 when unset, never when 0): it ends Cancelled with the outcome expired, as Infrared's cleanup (INFRARED_DEAD_LETTER_EXPIRY). On by default; false keeps a dead-lettered run waiting for ever. Deprecated: the key goes in a later release."
         },
         "buildSecrets": {
           "type": "boolean",
@@ -662,6 +662,61 @@
               "type": "string",
               "description": "The crane image the push pod runs, pinned by digest; empty is the operator's own pin.",
               "pattern": "^$|^[^\\s@]+@sha256:[a-f0-9]{64}$"
+            }
+          }
+        },
+        "teamSync": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The GitHub team sync (ADR 0042, workspace TODO 1361). It adds an access group's people only to a team Infrared made for that access group, by the mark in the team's description, or to a team listed here.",
+          "properties": {
+            "adopt": {
+              "type": "array",
+              "description": "Teams Infrared did not make that the install hands to one access group of one org (INFRARED_TEAM_SYNC_ADOPT): the sync adds that access group's people to the team and removes no one. A team is handed to one access group, and an access group one team on a forge. Empty by default: no team Infrared did not make gains anyone.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "org",
+                  "accessGroup",
+                  "forge",
+                  "owner",
+                  "team"
+                ],
+                "properties": {
+                  "org": {
+                    "type": "string",
+                    "description": "The Infrared org, by name.",
+                    "maxLength": 63,
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "accessGroup": {
+                    "type": "string",
+                    "description": "The org's access group that keeps the team.",
+                    "maxLength": 63,
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "forge": {
+                    "type": "string",
+                    "description": "Where the team is: github, the one forge whose teams Infrared keeps.",
+                    "enum": [
+                      "github"
+                    ]
+                  },
+                  "owner": {
+                    "type": "string",
+                    "description": "The GitHub organization the team is in, as the org's GitHub connection names it.",
+                    "maxLength": 40,
+                    "pattern": "^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$"
+                  },
+                  "team": {
+                    "type": "string",
+                    "description": "The team's slug.",
+                    "maxLength": 100,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  }
+                }
+              }
             }
           }
         },
@@ -2827,7 +2882,7 @@
         "publicURL": {
           "type": "string",
           "pattern": "^$|^https://[^/\\s?#@]+/?$|^http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/?$",
-          "description": "INFRARED_TELEMETRY_PUBLIC_URL: on a plane of record, its public write address, https and no path (plain http for localhost alone), a trailing slash trimmed: the base of every write path it hands out. Empty means the address each request came to."
+          "description": "INFRARED_TELEMETRY_PUBLIC_URL: on a plane of record, its public write address, https and no path (plain http for localhost alone), a trailing slash trimmed: the base of every write path it hands out. Empty: this install takes no other install's registration, and a stack writes to the address its request came to."
         },
         "installsMax": {
           "type": "integer",

@@ -176,6 +176,19 @@ The Helm chart for Infrared (`charts/infrared`), published to
   for it: the operator makes each build's volume, pods, push credential and
   the NetworkPolicy `infrared-dockerfile-build` in the builds namespace, under
   the ClusterRole rules `make sync-operator` copies.
+- The GitHub team sync's handed-over teams (infrared-docs-internal ADR 0042,
+  workspace TODO 1361): env `INFRARED_TEAM_SYNC_ADOPT`
+  (`operator.teamSync.adopt`, a compact JSON array of `{"org", "accessGroup",
+  "forge", "owner", "team"}`) on the operator, rendered only when the list is
+  not empty. The schema takes `forge` `github` alone and the names as the
+  operator does; a team handed to two access groups, or an access group handed
+  two teams on a forge, fails the render through a `fail`, as the operator
+  stops at start on it. Empty, the sync adds
+  people only to the teams it made, each for the access group its mark names.
+  The chart renders nothing else for it: the operator records each change as an
+  Event, under the ClusterRole's `events.k8s.io` rule it already had. No
+  rollout flag: it is a security fix, and only an install's own values hand a
+  team over.
 - Agent steps' runner Jobs in a sandbox (the owner, 2026-12-19): env
   `INFRARED_RUNNER_SANDBOX` (`runner.sandbox`, JSON `{"runtimeClassName",
   "nodeSelector", "tolerations"}`) on the operator, rendered only when

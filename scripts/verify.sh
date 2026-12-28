@@ -3343,6 +3343,27 @@ if [[ "$(rules_on defaults networking.k8s.io)" == *networkpolicies* ]] && [[ "$(
   ok "the operator may write the build's fence and read the edge's addresses"
 else bad "the operator's ClusterRole lacks the Dockerfile builds' rules: $(rules_on defaults networking.k8s.io) $(rules_on defaults gateway.networking.k8s.io)"; fi
 
+step "the GitHub team sync's handed-over teams (operator.teamSync.adopt; workspace TODO 1361)"
+# Empty by default: nothing handed to the operator, so the sync adds no one to a
+# team Infrared did not make. Listed: one variable, the compact JSON the
+# operator reads, and no object of its own. A key, a forge or a slug the
+# operator does not read, or an entry without one it needs, the schema refuses.
+adopt='[{"org":"acme","accessGroup":"platform","forge":"github","owner":"acme-corp","team":"platform"}]'
+helm template infrared "$chart" -n infrared --include-crds --set-json "operator.teamSync.adopt=$adopt" >"$out/team-sync-adopt.yaml"
+check defaults.yaml "INFRARED_TEAM_SYNC_ADOPT handed to nobody by default" INFRARED_TEAM_SYNC_ADOPT 0
+if [[ "$(openv team-sync-adopt INFRARED_TEAM_SYNC_ADOPT)" == '[{"accessGroup":"platform","forge":"github","org":"acme","owner":"acme-corp","team":"platform"}]' ]]; then
+  ok "the handed-over teams reach the operator as the JSON it reads"
+else bad "INFRARED_TEAM_SYNC_ADOPT is '$(openv team-sync-adopt INFRARED_TEAM_SYNC_ADOPT)'"; fi
+if [[ "$(objects team-sync-adopt)" == "$(objects defaults)" ]]; then ok "the handed-over teams render no object of their own"
+else bad "the handed-over teams render objects of their own: $(diff <(objects defaults) <(objects team-sync-adopt) | tr '\n' ' ')"; fi
+for json in '[{"org":"acme","accessGroup":"platform","forge":"gitea","owner":"acme-corp","team":"platform"}]' \
+  '[{"org":"acme","accessGroup":"platform","forge":"github","owner":"acme-corp","team":"platform","role":"admin"}]' \
+  '[{"org":"acme","accessGroup":"platform","forge":"github","owner":"acme-corp","team":"Platform Team"}]' \
+  '[{"org":"acme","accessGroup":"platform","forge":"github","team":"platform"}]'; do
+  if helm template infrared "$chart" -n infrared --set-json "operator.teamSync.adopt=$json" >/dev/null 2>&1; then bad "the schema took operator.teamSync.adopt=$json"
+  else ok "the schema refuses operator.teamSync.adopt=$json"; fi
+done
+
 step "the chat with the install's support desk (supportChat; workspace TODO 668)"
 # Empty by default: no variable, volume or mount, so an install that sets nothing
 # renders as before. Set: one variable each for the API alone, the address's

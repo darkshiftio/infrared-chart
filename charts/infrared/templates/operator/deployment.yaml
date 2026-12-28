@@ -374,6 +374,14 @@ spec:
               value: {{ $d | toJson | quote }}
             {{- end }}
             {{- end }}
+            {{- with (.Values.operator.teamSync | default dict).adopt }}
+            # Teams Infrared did not make that the install hands to an access
+            # group: the GitHub team sync adds to each and removes no one, and
+            # adds no one to any other team it did not make (workspace TODO
+            # 1361). The operator stops at start on a list it cannot keep.
+            - name: INFRARED_TEAM_SYNC_ADOPT
+              value: {{ . | toJson | quote }}
+            {{- end }}
             {{- if .Values.operator.declinedOutcomes }}
             # A request the org's policy forbids ends Declined, never
             # dead-lettered, and its issue is closed as not planned (ADR 0076).

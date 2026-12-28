@@ -3972,8 +3972,8 @@ edge_gke=(--set edgeNodes.tailnetLoginServer=https://headscale.example.com --set
   --set edgeNodes.gkeBundle=us-central1-docker.pkg.dev/darkshift-edge-nodes/edge/bootstrap:v1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)
 helm template infrared "$chart" -n infrared "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" >"$out/edge-nodes-gke.yaml"
 helm template infrared "$chart" -n infrared "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" \
-  --set-string edgeNodes.gkeVariables.bundle_read_grant=false \
-  --set edgeNodes.gkeVariables.node_service_account=edge-node@darkshift-edge-nodes.iam.gserviceaccount.com >"$out/edge-nodes-gke-vars.yaml"
+  --set edgeNodes.gkeVariables.release_channel=STABLE \
+  --set-string edgeNodes.gkeVariables.extra=false >"$out/edge-nodes-gke-vars.yaml"
 envs edge-nodes-gke
 envs edge-nodes-gke-vars
 if helm lint --strict "$chart" "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" >"$out/lint.log" 2>&1; then ok "lint with cluster targets on"
@@ -3985,7 +3985,7 @@ INFRARED_EDGE_NODES_GKE_BUNDLE="us-central1-docker.pkg.dev/darkshift-edge-nodes/
   ok "edgeNodes.gke hands on the switch, the template's tag and the bootstrap, and no inputs unless set"
 else bad "edgeNodes.gke hands on: $(grep -E '^INFRARED_EDGE_NODES_GKE' "$out/edge-nodes-gke.env" | tr '\n' ' ')"; fi
 has edge-nodes-gke-vars.env "edgeNodes.gkeVariables is handed on as one JSON object of strings" \
-  'INFRARED_EDGE_NODES_GKE_VARIABLES="{\"bundle_read_grant\":\"false\",\"node_service_account\":\"edge-node@darkshift-edge-nodes.iam.gserviceaccount.com\"}"'
+  'INFRARED_EDGE_NODES_GKE_VARIABLES="{\"extra\":\"false\",\"release_channel\":\"STABLE\"}"'
 check edge-nodes-gke.yaml "edgeNodes.gke: on the operator alone" '^ +- name: INFRARED_EDGE_NODES_GKE$' 1
 if [[ "$(edge_rules edge-nodes-gke Role)" == "$(edge_rules edge-nodes-registry Role)" &&
       "$(edge_rules edge-nodes-gke ClusterRole)" == "$(edge_rules edge-nodes-registry ClusterRole)" ]]; then
@@ -4003,8 +4003,8 @@ refuse "edgeNodes.gke without the bootstrap fails" "edgeNodes.gke needs edgeNode
 refuse "a template version that is no release's tag fails" "at '/edgeNodes/gkeTemplateVersion'" --set edgeNodes.gkeTemplateVersion=main
 refuse "a bootstrap by tag alone fails" "at '/edgeNodes/gkeBundle'" \
   --set edgeNodes.gkeBundle=us-central1-docker.pkg.dev/darkshift-edge-nodes/edge/bootstrap:v1
-refuse "an input for cluster targets that is not a string fails" "at '/edgeNodes/gkeVariables/bundle_read_grant'" \
-  --set edgeNodes.gkeVariables.bundle_read_grant=false
+refuse "an input for cluster targets that is not a string fails" "at '/edgeNodes/gkeVariables/extra'" \
+  --set edgeNodes.gkeVariables.extra=false
 refuse "an input for cluster targets that is no OpenTofu name fails" "invalid propertyName 'bad name'" \
   --set 'edgeNodes.gkeVariables.bad\ name=x'
 

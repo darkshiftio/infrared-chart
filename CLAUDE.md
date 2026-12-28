@@ -329,6 +329,16 @@ The Helm chart for Infrared (`charts/infrared`), published to
   `spec.steps[].agent`, `status.steps[].commit` and `status.pushRounds` come
   with the CRDs from `make sync-operator`. No rollout flag: it stays off until
   the owner turns it on, install by install.
+- The pass without review, pr-dangerous-approver (infrared-operator #296,
+  workspace TODO 1200): env `INFRARED_APPROVE_WITHOUT_REVIEW`
+  (`operator.approveWithoutReview`) on the operator, rendered only when true.
+  The operator stops at start on any value but `true` or empty, so it is never
+  rendered off. The chart renders nothing else for it: the operator passes a
+  Product's work gate itself, with no model call and no Job, and no ClusterRole
+  rule changed. `Product.spec.approveWithoutReview` (`agents` or `all`) and its
+  rule that the platform Product refuses it come with the CRDs from
+  `make sync-operator`. No rollout flag: a permanent switch, off by default
+  everywhere, and saas1 keeps it off until an org-level control exists.
 - infrared-docs-internal ADR 0100, install conformance and the private edge:
   env `INFRARED_CONFORMANCE_INSTALLS` (`conformance.installs.enabled`),
   `INFRARED_CONFORMANCE_DRILL_IMAGE` (`cli.image`, the platform's own `ir`

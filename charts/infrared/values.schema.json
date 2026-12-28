@@ -637,6 +637,10 @@
           "type": "boolean",
           "description": "Let an approve step's APPROVED stand in for a person at a human step that names it (spec.steps[].agent), only where the run's Product has that step's gate off, at the pull request's head as it is now and with ci passed at it, then merge the commit it judged (INFRARED_AGENT_GATE, infrared-docs-internal ADR 0115). Off by default, until the owner turns it on install by install: every such step waits for a person."
         },
+        "approveWithoutReview": {
+          "type": "boolean",
+          "description": "Let a Product's spec.approveWithoutReview pass its work gate without review: pr-dangerous-approver, the operator itself, with no model call, passes the human step of gate work (agents: its agent Changes; all: a person's pull request too, once a ci step passed at its head), records it as approved without review, skips the Product's approve steps and pins the merge to the head it passed at; never at another gate, after a failed step or on the platform Product (INFRARED_APPROVE_WITHOUT_REVIEW, workspace TODO 1200). Off by default: every work gate that is on waits for a person."
+        },
         "dockerfileBuilds": {
           "type": "object",
           "additionalProperties": false,

@@ -769,8 +769,9 @@ edgeNodes:
   # -- Inputs of gcp/gke-edge the install gives every cluster target beside
   # the operator's own (INFRARED_EDGE_NODES_GKE_VARIABLES, a JSON object,
   # with gke alone and rendered only when set): at most 16, each a string,
-  # e.g. {bundle_read_grant: "false"} where the bundle's repository grants
-  # its readers itself. Never a secret: each value rests in every cluster
+  # e.g. {node_service_account: "edge-node@<project>.iam.gserviceaccount.com"},
+  # the nodes' account, which the edge project makes since gcp/gke-edge
+  # makes no account. Never a secret: each value rests in every cluster
   # target's Cluster. The operator refuses to start with one of its own
   # inputs here (project_id, zone, name, size, labels and the rest).
   gkeVariables: {}

@@ -992,7 +992,7 @@
         "mail": {
           "type": "object",
           "additionalProperties": false,
-          "description": "The mail sender for the emails Infrared sends, today invitations (rollout flag invitePeople); empty addr sends none.",
+          "description": "The mail sender for the emails Infrared sends, today invitations; empty addr sends none.",
           "properties": {
             "addr": {
               "type": "string",

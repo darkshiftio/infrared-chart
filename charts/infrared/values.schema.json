@@ -665,6 +665,61 @@
             }
           }
         },
+        "teamSync": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The GitHub team sync (ADR 0042, workspace TODO 1361). It adds an access group's people only to a team Infrared made for that access group, by the mark in the team's description, or to a team listed here.",
+          "properties": {
+            "adopt": {
+              "type": "array",
+              "description": "Teams Infrared did not make that the install hands to one access group of one org (INFRARED_TEAM_SYNC_ADOPT): the sync adds that access group's people to the team and removes no one. A team is handed to one access group, and an access group one team on a forge. Empty by default: no team Infrared did not make gains anyone.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "org",
+                  "accessGroup",
+                  "forge",
+                  "owner",
+                  "team"
+                ],
+                "properties": {
+                  "org": {
+                    "type": "string",
+                    "description": "The Infrared org, by name.",
+                    "maxLength": 63,
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "accessGroup": {
+                    "type": "string",
+                    "description": "The org's access group that keeps the team.",
+                    "maxLength": 63,
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "forge": {
+                    "type": "string",
+                    "description": "Where the team is: github, the one forge whose teams Infrared keeps.",
+                    "enum": [
+                      "github"
+                    ]
+                  },
+                  "owner": {
+                    "type": "string",
+                    "description": "The GitHub organization the team is in, as the org's GitHub connection names it.",
+                    "maxLength": 40,
+                    "pattern": "^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$"
+                  },
+                  "team": {
+                    "type": "string",
+                    "description": "The team's slug.",
+                    "maxLength": 100,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  }
+                }
+              }
+            }
+          }
+        },
         "previewFallback": {
           "type": "boolean",
           "description": "Replace a zone snapshot of a sign-in or error page, or one mostly one colour, with a card drawn from the Product's assets (INFRARED_PREVIEW_FALLBACK)."

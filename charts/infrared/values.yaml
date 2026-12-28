@@ -740,6 +740,42 @@ edgeNodes:
   # edge_publisher and any login given before are retired. An operator image
   # without it ignores it.
   registry: ""
+  # -- Build cluster targets (INFRARED_EDGE_NODES_GKE, operator;
+  # infrared-docs-internal ADR 0129, workspace TODO 1388): an EdgeNode with
+  # spec.target cluster is one GKE Standard cluster, which OpenTofu builds
+  # from infrared-iac-modules' template gcp/gke-edge through one of the
+  # org's own Verified Google cloud accounts (spec.cloudAccount), in that
+  # account's project, never edgeNodes.project. It pulls as a node's VM
+  # does: Infrared never connects to it, and it is built only once a
+  # platform admin has written the node's tailnet key and the registry has
+  # taken its login. A cluster costs its size's VM and $75.04 a month for
+  # GKE: $106.15 small, $132.61 medium, $186.53 large. Needs enabled,
+  # registry, tailnetLoginServer, gkeTemplateVersion and gkeBundle: the
+  # render fails without them. Off: every cluster target is refused
+  # (TargetNotOffered), nothing is built for one, and VMs are built as
+  # before; deleting a cluster target's EdgeNode still destroys what was
+  # built. An operator image without it ignores it. What people see of
+  # cluster targets is infrared-api's.
+  gke: false
+  # -- The tag of infrared-iac-modules, vX.Y.Z, whose template gcp/gke-edge
+  # builds a cluster target (INFRARED_EDGE_NODES_GKE_TEMPLATE_VERSION, with
+  # gke alone). A built cluster keeps the version it was built with.
+  gkeTemplateVersion: ""
+  # -- The platform's bootstrap every cluster target pulls through Config
+  # Sync (INFRARED_EDGE_NODES_GKE_BUNDLE, with gke alone): an OCI reference
+  # by digest, <registry>/<path>[:tag]@sha256:<64 hex digits>, so every
+  # cluster runs exactly what was built.
+  gkeBundle: ""
+  # -- Inputs of gcp/gke-edge the install gives every cluster target beside
+  # the operator's own (INFRARED_EDGE_NODES_GKE_VARIABLES, a JSON object,
+  # with gke alone and rendered only when set): at most 16, each a string,
+  # e.g. {release_channel: "STABLE"}. The operator gives each target its
+  # own project's nodes' account (node_service_account, edge-node@<project>),
+  # so the install never names one. Never a secret: each value rests in
+  # every cluster target's Cluster. The operator refuses to start with one
+  # of its own inputs here (project_id, zone, name, size, labels, the nodes'
+  # account and the rest).
+  gkeVariables: {}
 
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by

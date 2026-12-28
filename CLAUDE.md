@@ -64,6 +64,10 @@ The Helm chart for Infrared (`charts/infrared`), published to
   location reads both of the check's headers (`$ext_github`, `$ext_user`) and sends both
   (`X-Infrared-Github`, `X-Infrared-User`): an empty value sends no header and replaces
   the browser's own, and infrared-ui's `test/nginx/fixtures` are this ConfigMap's render.
+- Agents' access (workspace TODO 1200): env `INFRARED_AGENT_GROUPS` (`api.agentGroups`, the
+  Workspace groups whose people are agents, workstation identities that hold the agent grant
+  alone, comma-joined, at most five, lower case) on the API alone, rendered only when set. Its
+  rollout flag `agentAccess` is infrared-api's, set in `api.flags` and never here.
 - The router's sign-in (the owner, 2026-12-13: Google sign-in in front of every tool on
   the home's tailnet router): env `INFRARED_SIGN_IN_GATE_HOSTS` (`signInGate.hosts`, the
   install's own tools' host names, comma-joined, lower case) on the API alone, rendered

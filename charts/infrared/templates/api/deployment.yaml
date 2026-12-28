@@ -308,6 +308,14 @@ spec:
             - name: INFRARED_SLOT_GOOGLE_GROUPS
               value: {{ join "," . | quote }}
             {{- end }}
+            {{- with $c.agentGroups }}
+            # The Workspace groups whose people are agents, workstation identities
+            # (api.agentGroups): while the API's rollout flag agentAccess is on (set
+            # in api.flags), each holds the agent grant alone. The directory reads
+            # each. Only when listed.
+            - name: INFRARED_AGENT_GROUPS
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- $extensionRoles := include "infrared.uiExtensionRoles" $ }}
             {{- if ne $extensionRoles "{}" }}
             # Each extension's roles (ui.extensions[].roles): its id to its role

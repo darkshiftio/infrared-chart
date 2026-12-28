@@ -72,7 +72,9 @@ spec:
                     ADR 0042 called a team. It grants a role and nothing else; it is not the
                     Team of ADR 0049, where humans and agents work. A visitor group (ADR 0125)
                     names Emails alone, so no GitHub team or Workspace group gains anything
-                    through it.
+                    through it. An agent group (role agent, workspace TODO 1200) names
+                    workstation identities by a GoogleGroup or Emails alone, never by GitHub
+                    login or team, so no GitHub team is kept in step with one.
                   properties:
                     description:
                       type: string
@@ -93,7 +95,10 @@ spec:
                     githubTeam:
                       description: |-
                         GitHubTeam is the GitHub team, by slug, in the org's GitHub organization (its GitProvider github),
-                        that Infrared keeps in step with this team. Gitea and GitLab teams take sibling fields later.
+                        for this team. Infrared makes a team of that name when none exists and keeps in step only a team
+                        it made for this team; to a team the install hands it (the chart's operator.teamSync.adopt) it
+                        only adds members, and it adds no one to any other team. Gitea and GitLab teams take sibling
+                        fields later.
                       maxLength: 100
                       pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
                       type: string
@@ -125,6 +130,7 @@ spec:
                       - member
                       - viewer
                       - visitor
+                      - agent
                       type: string
                   required:
                   - name
@@ -135,6 +141,9 @@ spec:
                       members, googleGroup or githubTeam (ADR 0125)'
                     rule: self.role != 'visitor' || (!has(self.members) && !has(self.googleGroup)
                       && !has(self.githubTeam))
+                  - message: 'an agent group names its agents by googleGroup or emails
+                      alone: no members or githubTeam (workspace TODO 1200)'
+                    rule: self.role != 'agent' || (!has(self.members) && !has(self.githubTeam))
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -258,6 +267,139 @@ spec:
                       The new-accounts helper suggests social+<platform>@ forms of it.
                     maxLength: 254
                     type: string
+                type: object
+              approvalPolicy:
+                description: |-
+                  ApprovalPolicy is the org's approval policy: the stages of its Products'
+                  work that only a final approver passes, and who passes a merge. Unset,
+                  the policy is off and the Products' human gates work as they always
+                  have. Nothing reads it yet: the checks and the stages that enforce it
+                  come in later releases.
+                properties:
+                  approvers:
+                    description: |-
+                      Approvers names the install approver group whose people are the final
+                      approvers: one of the install's approver groups (the chart's
+                      api.approverGroups), by its name there, never an access group.
+                    maxLength: 63
+                    minLength: 1
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    type: string
+                  exempt:
+                    description: Exempt names the Products a human stage leaves out.
+                    properties:
+                      production:
+                        description: |-
+                          Production names the Products whose promotions to the release
+                          environment need no final approver. all is no Product's name here.
+                        items:
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        maxItems: 100
+                        type: array
+                        x-kubernetes-list-type: set
+                        x-kubernetes-validations:
+                        - message: 'all stands for every Product in products alone:
+                            name each Product production leaves out'
+                          rule: '!(''all'' in self)'
+                    type: object
+                  humanStages:
+                    description: HumanStages are the stages only a final approver
+                      passes.
+                    properties:
+                      announcements:
+                        description: |-
+                          Announcements makes the step that approves a public post's drafts a
+                          human stage.
+                        type: boolean
+                      finalCuts:
+                        description: |-
+                          FinalCuts makes a release cut, which tags a final version, a human
+                          stage. A build or an rc version needs no final approver.
+                        type: boolean
+                      production:
+                        description: |-
+                          Production makes each promotion to a zone of the release environment a
+                          human stage, batched: one approval ships every change since the last
+                          production deploy.
+                        type: boolean
+                      spend:
+                        description: |-
+                          Spend makes a run's spend step, a human step whose gate is spend, a
+                          human stage.
+                        type: boolean
+                      zones:
+                        description: |-
+                          Zones names more zones whose promotions are a human stage, whatever
+                          their environment, such as the control plane zone where a platform
+                          Product upgrades the install itself.
+                        items:
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        maxItems: 50
+                        type: array
+                        x-kubernetes-list-type: set
+                    type: object
+                  merges:
+                    description: Merges says who passes the merge of a covered Product's
+                      Change.
+                    properties:
+                      agent:
+                        description: |-
+                          Agent lets the pr-approver's APPROVED verdict pass a merge, where the
+                          install's agent gate is on (the chart's operator.agentGate). For a
+                          covered Product, this field, rather than Product.spec.gates.work, then
+                          says whether an agent's approval may pass its merges. It is the agent's
+                          approval, never a person's. Off, a person passes the merge.
+                        type: boolean
+                      person:
+                        description: |-
+                          Person names the Products whose merges are a human stage: only a final
+                          approver passes them. all is no Product's name here.
+                        items:
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        maxItems: 100
+                        type: array
+                        x-kubernetes-list-type: set
+                        x-kubernetes-validations:
+                        - message: 'all stands for every Product in products alone:
+                            name each Product whose merges a final approver passes'
+                          rule: '!(''all'' in self)'
+                    type: object
+                  products:
+                    description: |-
+                      Products are the Products the policy covers, by name, or all, alone,
+                      for every Product of the org, those made later included: the policy is
+                      rolled out one Product at a time.
+                    items:
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    maxItems: 100
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-type: set
+                    x-kubernetes-validations:
+                    - message: products is all, alone, or the Products by name
+                      rule: '!(''all'' in self) || size(self) == 1'
+                  selfApproval:
+                    default: allow
+                    description: |-
+                      SelfApproval is allow, where a final approver may pass what they
+                      authored, by linked login, their own sessions' work included, and the
+                      record says self-approved; or forbid, where another final approver
+                      must.
+                    enum:
+                    - allow
+                    - forbid
+                    type: string
+                required:
+                - approvers
+                - products
                 type: object
               billing:
                 description: |-
@@ -1166,7 +1308,9 @@ spec:
                     ADR 0042 called a team. It grants a role and nothing else; it is not the
                     Team of ADR 0049, where humans and agents work. A visitor group (ADR 0125)
                     names Emails alone, so no GitHub team or Workspace group gains anything
-                    through it.
+                    through it. An agent group (role agent, workspace TODO 1200) names
+                    workstation identities by a GoogleGroup or Emails alone, never by GitHub
+                    login or team, so no GitHub team is kept in step with one.
                   properties:
                     description:
                       type: string
@@ -1187,7 +1331,10 @@ spec:
                     githubTeam:
                       description: |-
                         GitHubTeam is the GitHub team, by slug, in the org's GitHub organization (its GitProvider github),
-                        that Infrared keeps in step with this team. Gitea and GitLab teams take sibling fields later.
+                        for this team. Infrared makes a team of that name when none exists and keeps in step only a team
+                        it made for this team; to a team the install hands it (the chart's operator.teamSync.adopt) it
+                        only adds members, and it adds no one to any other team. Gitea and GitLab teams take sibling
+                        fields later.
                       maxLength: 100
                       pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
                       type: string
@@ -1219,6 +1366,7 @@ spec:
                       - member
                       - viewer
                       - visitor
+                      - agent
                       type: string
                   required:
                   - name
@@ -1229,6 +1377,9 @@ spec:
                       members, googleGroup or githubTeam (ADR 0125)'
                     rule: self.role != 'visitor' || (!has(self.members) && !has(self.googleGroup)
                       && !has(self.githubTeam))
+                  - message: 'an agent group names its agents by googleGroup or emails
+                      alone: no members or githubTeam (workspace TODO 1200)'
+                    rule: self.role != 'agent' || (!has(self.members) && !has(self.githubTeam))
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -1309,7 +1460,8 @@ spec:
                         message:
                           description: |-
                             Message says what is wrong when the sync could not run, e.g. that the
-                            App lacks the organization permission Members; empty when it ran.
+                            App lacks the organization permission Members, or why it refused the
+                            team and added no one to it, with how to fix that; empty when it ran.
                           type: string
                         skipped:
                           description: |-
@@ -1850,7 +2002,8 @@ spec:
                         message:
                           description: |-
                             Message says what is wrong when the sync could not run, e.g. that the
-                            App lacks the organization permission Members; empty when it ran.
+                            App lacks the organization permission Members, or why it refused the
+                            team and added no one to it, with how to fix that; empty when it ran.
                           type: string
                         skipped:
                           description: |-

@@ -271,6 +271,8 @@ helm template infrared "$chart" -n infrared --set operator.supersedeWaitingRuns=
 helm template infrared "$chart" -n infrared --set operator.agentIssuesSkipTriage=true >"$out/agent-issues-skip-triage.yaml"
 # An agent's APPROVED stands in for a person at a human step that names it, its gate off (operator.agentGate, ADR 0115).
 helm template infrared "$chart" -n infrared --set operator.agentGate=true >"$out/agent-gate.yaml"
+# A Product's work gate passes without review where it asks for it (operator.approveWithoutReview, TODO 1200).
+helm template infrared "$chart" -n infrared --set operator.approveWithoutReview=true >"$out/approve-without-review.yaml"
 # Valkey, the API's shared cache, which the gitops template runs (cache.valkey.enabled, ADR 0122), with the
 # CRDs as defaults has them, so the two hold the same objects.
 helm template infrared "$chart" -n infrared --include-crds --set cache.valkey.enabled=true >"$out/valkey.yaml"
@@ -327,7 +329,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -336,7 +338,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -737,6 +739,14 @@ check install.env "every human step that names an agent waits for a person unles
 check agent-issues-skip-triage.env "skipping triage does not let an agent stand in for a person" '^INFRARED_AGENT_GATE=' 0
 check agent-gate.env "the agent gate does not skip triage" '^INFRARED_AGENT_ISSUES_SKIP_TRIAGE=' 0
 has agent-gate.env "an agent's APPROVED may stand in for a person where the step's gate is off" 'INFRARED_AGENT_GATE="true"'
+# The pass without review (TODO 1200): rendered only when true, and the operator stops at start
+# on any value but "true" or empty, so it is never rendered off.
+check defaults.env "every work gate that is on waits for a person by default" '^INFRARED_APPROVE_WITHOUT_REVIEW=' 0
+check install.env "every work gate that is on waits for a person unless approveWithoutReview is set" '^INFRARED_APPROVE_WITHOUT_REVIEW=' 0
+check agent-gate.env "the agent gate passes no work gate without review" '^INFRARED_APPROVE_WITHOUT_REVIEW=' 0
+check approve-without-review.env "passing a work gate without review does not turn the agent gate on" '^INFRARED_AGENT_GATE=' 0
+has approve-without-review.env "a Product's work gate may pass without review where the Product asks for it" 'INFRARED_APPROVE_WITHOUT_REVIEW="true"'
+check approve-without-review.yaml "operator.approveWithoutReview: on the operator alone" '^ +- name: INFRARED_APPROVE_WITHOUT_REVIEW$' 1
 # Valkey, the API's shared cache (cache.valkey.enabled, ADR 0122): nothing by default; on, "true" for
 # the operator alone, which hands it to the gitops template, and nothing else rendered. The operator
 # stops at start on any value but "true" or empty, so it is never rendered off.
@@ -1927,6 +1937,7 @@ refuse "operator.supersedeWaitingRuns as a string fails" "at '/operator/supersed
 refuse "operator.deadLetterExpiry as a string fails" "at '/operator/deadLetterExpiry'" --set-string operator.deadLetterExpiry=true
 refuse "operator.agentIssuesSkipTriage as a string fails" "at '/operator/agentIssuesSkipTriage'" --set-string operator.agentIssuesSkipTriage=true
 refuse "operator.agentGate as a string fails" "at '/operator/agentGate'" --set-string operator.agentGate=true
+refuse "operator.approveWithoutReview as a string fails" "at '/operator/approveWithoutReview'" --set-string operator.approveWithoutReview=true
 refuse "stores.orgLayout.enabled as a string fails" "at '/stores/orgLayout/enabled'" --set-string stores.orgLayout.enabled=true
 refuse "a window that is not a time in RFC 3339 fails" "at '/stores/orgLayout/window'" --set stores.orgLayout.window=tonight
 refuse "a window without its offset fails" "at '/stores/orgLayout/window'" --set stores.orgLayout.window=2026-11-20T03:00:00
@@ -3991,6 +4002,56 @@ refuse "edgeNodes.registry where the registry reads for anyone fails" "edgeNodes
 refuse "a registry for edge nodes with a scheme fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=https://registry.example.com
 refuse "a registry for edge nodes with a path fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=registry.example.com/v2
 
+# Cluster targets (edgeNodes.gke, infrared-docs-internal ADR 0129, workspace
+# TODO 1388): off by default and with edge nodes on, no variable. On, the
+# switch, the template's tag and the bootstrap by digest, and the install's own
+# inputs as one JSON object only when set, on the operator alone, and no right
+# beside the edge nodes' (the operator builds through the org's cloud account,
+# as for any org's Cluster). On without edge nodes, a registry and a login
+# server for nodes, the tag or the bundle fails; so do a tag that is no
+# release's, a bundle by tag alone and an input that is not a string.
+step "edge nodes: cluster targets"
+edge_gke=(--set edgeNodes.tailnetLoginServer=https://headscale.example.com --set edgeNodes.gke=true
+  --set edgeNodes.gkeTemplateVersion=v0.29.0
+  --set edgeNodes.gkeBundle=us-central1-docker.pkg.dev/darkshift-edge-nodes/edge/bootstrap:v1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)
+helm template infrared "$chart" -n infrared "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" >"$out/edge-nodes-gke.yaml"
+helm template infrared "$chart" -n infrared "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" \
+  --set edgeNodes.gkeVariables.release_channel=STABLE \
+  --set-string edgeNodes.gkeVariables.extra=false >"$out/edge-nodes-gke-vars.yaml"
+envs edge-nodes-gke
+envs edge-nodes-gke-vars
+if helm lint --strict "$chart" "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" >"$out/lint.log" 2>&1; then ok "lint with cluster targets on"
+else cat "$out/lint.log"; bad "lint with cluster targets on"; fi
+check edge-nodes-registry.env "no cluster targets with edge nodes on unless set: no variable" '^INFRARED_EDGE_NODES_GKE' 0
+if [[ "$(grep -E '^INFRARED_EDGE_NODES_GKE' "$out/edge-nodes-gke.env")" == 'INFRARED_EDGE_NODES_GKE="true"
+INFRARED_EDGE_NODES_GKE_TEMPLATE_VERSION="v0.29.0"
+INFRARED_EDGE_NODES_GKE_BUNDLE="us-central1-docker.pkg.dev/darkshift-edge-nodes/edge/bootstrap:v1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' ]]; then
+  ok "edgeNodes.gke hands on the switch, the template's tag and the bootstrap, and no inputs unless set"
+else bad "edgeNodes.gke hands on: $(grep -E '^INFRARED_EDGE_NODES_GKE' "$out/edge-nodes-gke.env" | tr '\n' ' ')"; fi
+has edge-nodes-gke-vars.env "edgeNodes.gkeVariables is handed on as one JSON object of strings" \
+  'INFRARED_EDGE_NODES_GKE_VARIABLES="{\"extra\":\"false\",\"release_channel\":\"STABLE\"}"'
+check edge-nodes-gke.yaml "edgeNodes.gke: on the operator alone" '^ +- name: INFRARED_EDGE_NODES_GKE$' 1
+if [[ "$(edge_rules edge-nodes-gke Role)" == "$(edge_rules edge-nodes-registry Role)" &&
+      "$(edge_rules edge-nodes-gke ClusterRole)" == "$(edge_rules edge-nodes-registry ClusterRole)" ]]; then
+  ok "edgeNodes.gke adds no right to the edge nodes'"
+else bad "edgeNodes.gke changes the edge nodes' rights"; fi
+refuse "edgeNodes.gke without edge nodes fails" "edgeNodes.gke needs edgeNodes.enabled" "${edge_gke[@]}"
+refuse "edgeNodes.gke without a registry for nodes fails" "edgeNodes.gke needs edgeNodes.registry and edgeNodes.tailnetLoginServer" \
+  "${edge_on[@]}" "${edge_gke[@]}"
+refuse "edgeNodes.gke without a login server fails" "edgeNodes.gke needs edgeNodes.registry and edgeNodes.tailnetLoginServer" \
+  "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" --set edgeNodes.tailnetLoginServer=
+refuse "edgeNodes.gke without the template's tag fails" "edgeNodes.gke needs edgeNodes.gkeTemplateVersion and edgeNodes.gkeBundle" \
+  "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" --set edgeNodes.gkeTemplateVersion=
+refuse "edgeNodes.gke without the bootstrap fails" "edgeNodes.gke needs edgeNodes.gkeTemplateVersion and edgeNodes.gkeBundle" \
+  "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" --set edgeNodes.gkeBundle=
+refuse "a template version that is no release's tag fails" "at '/edgeNodes/gkeTemplateVersion'" --set edgeNodes.gkeTemplateVersion=main
+refuse "a bootstrap by tag alone fails" "at '/edgeNodes/gkeBundle'" \
+  --set edgeNodes.gkeBundle=us-central1-docker.pkg.dev/darkshift-edge-nodes/edge/bootstrap:v1
+refuse "an input for cluster targets that is not a string fails" "at '/edgeNodes/gkeVariables/extra'" \
+  --set edgeNodes.gkeVariables.extra=false
+refuse "an input for cluster targets that is no OpenTofu name fails" "invalid propertyName 'bad name'" \
+  --set 'edgeNodes.gkeVariables.bad\ name=x'
+
 step "the approvals role (operator.agentGate; infrared-docs-internal ADR 0115, workspace TODO 1027)"
 # The CRDs, from the operator that reads them (infrared-operator api/v0.183.0): without these
 # fields the API server would drop what the catalog, the API and the operator write. The agent
@@ -4013,6 +4074,15 @@ else bad "the AgentWorkflowRun CRD lacks status.steps[].commit or its rounds' (r
 if [[ "$(crd_at agentworkflowruns '.properties.status.properties.pushRounds.type')" == '"integer"' ]]; then
   ok "the AgentWorkflowRun CRD has status.pushRounds"
 else bad "the AgentWorkflowRun CRD lacks status.pushRounds (run hack/sync-operator.sh)"; fi
+
+step "the pass without review (operator.approveWithoutReview; workspace TODO 1200)"
+# The CRD, from the operator that reads it (infrared-operator #296): without the field the API
+# server would drop a Product's spec.approveWithoutReview, and its rule refuses it on the platform
+# Product. The operator's variable is asserted beside its other switches, under "assertions".
+if [[ "$(crd_at products '.properties.spec.properties.approveWithoutReview.enum')" == '["agents","all"]' ]] &&
+   [[ "$(crd_at products '[.properties.spec["x-kubernetes-validations"][].message] | any_c(. == "the platform Product (kind platform, or a zone whose target is controlPlane) takes no approveWithoutReview: its work gate always waits for a person")')" == true ]]; then
+  ok "the Product CRD has spec.approveWithoutReview, agents or all, which the platform Product refuses"
+else bad "the Product CRD lacks spec.approveWithoutReview or its rule (run hack/sync-operator.sh)"; fi
 
 step "the agent's own image (agent.image; infrared-docs-internal docs/runner-sandbox-and-image-split.md, phase 2)"
 # The agent's side of every agent step on an image of its own: the runner's

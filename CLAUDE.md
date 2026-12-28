@@ -333,6 +333,16 @@ The Helm chart for Infrared (`charts/infrared`), published to
   `spec.steps[].agent`, `status.steps[].commit` and `status.pushRounds` come
   with the CRDs from `make sync-operator`. No rollout flag: it stays off until
   the owner turns it on, install by install.
+- The pass without review, pr-dangerous-approver (infrared-operator #296,
+  workspace TODO 1200): env `INFRARED_APPROVE_WITHOUT_REVIEW`
+  (`operator.approveWithoutReview`) on the operator, rendered only when true.
+  The operator stops at start on any value but `true` or empty, so it is never
+  rendered off. The chart renders nothing else for it: the operator passes a
+  Product's work gate itself, with no model call and no Job, and no ClusterRole
+  rule changed. `Product.spec.approveWithoutReview` (`agents` or `all`) and its
+  rule that the platform Product refuses it come with the CRDs from
+  `make sync-operator`. No rollout flag: a permanent switch, off by default
+  everywhere, and saas1 keeps it off until an org-level control exists.
 - infrared-docs-internal ADR 0100, install conformance and the private edge:
   env `INFRARED_CONFORMANCE_INSTALLS` (`conformance.installs.enabled`),
   `INFRARED_CONFORMANCE_DRILL_IMAGE` (`cli.image`, the platform's own `ir`
@@ -387,6 +397,17 @@ The Helm chart for Infrared (`charts/infrared`), published to
   chart never makes that namespace, which Config Connector's setup owns, nor a
   node's tailnet Secret. The CRD comes with `make sync-operator`. The rollout
   flag `edgeNodes` is infrared-api's, set in `api.flags` and never here.
+- infrared-docs-internal ADR 0129, cluster targets (workspace TODO 1388): env
+  `INFRARED_EDGE_NODES_GKE` (`edgeNodes.gke`), `INFRARED_EDGE_NODES_GKE_TEMPLATE_VERSION`
+  and `INFRARED_EDGE_NODES_GKE_BUNDLE` on the operator, only when edge nodes
+  and `gke` are on, and `INFRARED_EDGE_NODES_GKE_VARIABLES` (`edgeNodes.gkeVariables`,
+  `toJson`) only when set too. `gke` without `enabled`, `registry`,
+  `tailnetLoginServer`, the tag or the bundle fails the render; the schema
+  holds the tag to `vX.Y.Z`, the bundle to a digest and the inputs to strings
+  under OpenTofu names. No right is added: the operator writes each cluster
+  target's Cluster and builds it through the org's cloud account under the
+  generated rules, and reads and retires the node's tailnet key under
+  `edge-nodes-rbac.yaml`'s Role, as for a VM.
 - infrared-docs-internal ADR 0122, Valkey, the API's shared cache, one value
   for both sides, `cache.valkey.enabled`, rendered only when true. On the
   operator, env `INFRARED_CACHE_VALKEY`; the operator stops at start on any

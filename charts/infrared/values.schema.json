@@ -637,6 +637,10 @@
           "type": "boolean",
           "description": "Let an approve step's APPROVED stand in for a person at a human step that names it (spec.steps[].agent), only where the run's Product has that step's gate off, at the pull request's head as it is now and with ci passed at it, then merge the commit it judged (INFRARED_AGENT_GATE, infrared-docs-internal ADR 0115). Off by default, until the owner turns it on install by install: every such step waits for a person."
         },
+        "approveWithoutReview": {
+          "type": "boolean",
+          "description": "Let a Product's spec.approveWithoutReview pass its work gate without review: pr-dangerous-approver, the operator itself, with no model call, passes the human step of gate work (agents: its agent Changes; all: a person's pull request too, once a ci step passed at its head), records it as approved without review, skips the Product's approve steps and pins the merge to the head it passed at; never at another gate, after a failed step or on the platform Product (INFRARED_APPROVE_WITHOUT_REVIEW, workspace TODO 1200). Off by default: every work gate that is on waits for a person."
+        },
         "dockerfileBuilds": {
           "type": "object",
           "additionalProperties": false,
@@ -2091,6 +2095,31 @@
           "type": "string",
           "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?)?$",
           "description": "The install's registry as nodes reach it (INFRARED_EDGE_NODES_REGISTRY), a host with or without a port and no scheme or path: each EdgeNode with action apply gets a read-only login to it and a mirror of registry.address to it (edge-registry-mirror), and the registry user edge_publisher, whose login is the Secret registry-edge-publisher, writes under edge/** alone. Needs registry.address and tenancy.registryPulls.enabled. Empty: no node is given one, and edge_publisher is retired."
+        },
+        "gke": {
+          "type": "boolean",
+          "description": "Build cluster targets (INFRARED_EDGE_NODES_GKE, operator; infrared-docs-internal ADR 0129): an EdgeNode with spec.target cluster is one GKE cluster, built by OpenTofu from gcp/gke-edge through one of the org's Google cloud accounts, never connected to. Needs enabled, registry, tailnetLoginServer, gkeTemplateVersion and gkeBundle. Off: cluster targets are refused, and VMs built as before."
+        },
+        "gkeTemplateVersion": {
+          "type": "string",
+          "pattern": "^(v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?)?$",
+          "description": "The tag of infrared-iac-modules, vX.Y.Z, whose template gcp/gke-edge builds a cluster target (INFRARED_EDGE_NODES_GKE_TEMPLATE_VERSION)."
+        },
+        "gkeBundle": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)+(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?@sha256:[a-f0-9]{64})?$",
+          "description": "The platform's bootstrap every cluster target pulls through Config Sync (INFRARED_EDGE_NODES_GKE_BUNDLE), an OCI reference by digest."
+        },
+        "gkeVariables": {
+          "type": "object",
+          "maxProperties": 16,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_-]{0,63}$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Inputs of gcp/gke-edge the install gives every cluster target beside the operator's own (INFRARED_EDGE_NODES_GKE_VARIABLES, a JSON object of strings, rendered only when set). Never a secret: each value rests in every cluster target's Cluster."
         }
       }
     },

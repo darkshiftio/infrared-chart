@@ -186,7 +186,9 @@ spec:
                         6. the named step's AgentRole exists and is enabled.
                         Then the merge merges the commit the named step judged, pinned.
                         Otherwise the step waits for a person, even with its gate off, and its
-                        message carries the named step's latest verdict.
+                        message carries the named step's latest verdict, unless it is a work
+                        gate its Product lets pass without review, whose named step is skipped
+                        (ProductSpec.ApproveWithoutReview).
                       pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                       type: string
                     agentRole:
@@ -223,7 +225,8 @@ spec:
                         itself, whatever the Product's gates, no agent passes it, even one it
                         names, whose verdict is advice there, and no merge on the forge does.
                         Only a person's approval passes it, so only a human step may name it: a
-                        step of any other type that names spend is refused.
+                        step of any other type that names spend is refused. A work gate that is
+                        on may pass without review (ProductSpec.ApproveWithoutReview).
                       enum:
                       - plan
                       - work

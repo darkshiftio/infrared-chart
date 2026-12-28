@@ -86,9 +86,8 @@ The Helm chart for Infrared (`charts/infrared`), published to
   extension while infrared-api's rollout flag `simpleViewExtensions` is on. The flag is the
   API's, set in `api.flags` and never here, so there is no chart value for it; nginx's
   snippets are the same with `simple` as without, and only the UI's checksum differs.
-- The mail sender (`api.mail`, the API's invitations behind the rollout flag
-  `invitePeople`): env `INFRARED_SMTP_ADDR`, `INFRARED_SMTP_FROM`,
-  `INFRARED_SMTP_USERNAME`, and `INFRARED_SMTP_PASSWORD_FILE` at
+- The mail sender (`api.mail`, the API's invitations): env `INFRARED_SMTP_ADDR`,
+  `INFRARED_SMTP_FROM`, `INFRARED_SMTP_USERNAME`, and `INFRARED_SMTP_PASSWORD_FILE` at
   `/var/run/infrared/mail/password` from `api.mail.passwordSecret`, rendered only
   when `addr` is set; `addr` without `from` fails the render.
 - ADR 0053, Infrared as the OpenID Connect provider of the install's tools: env

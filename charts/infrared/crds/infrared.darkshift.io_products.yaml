@@ -167,6 +167,27 @@ spec:
                     - social
                     x-kubernetes-list-type: map
                 type: object
+              approveWithoutReview:
+                description: |-
+                  ApproveWithoutReview lets the Product's work gate pass with no one
+                  approving: pr-dangerous-approver, which is the operator itself and
+                  calls no model, passes a human step of gate work and records it as
+                  approved without review (verdict APPROVED WITHOUT REVIEW, decidedBy
+                  unreviewed:pr-dangerous-approver). agents passes Infrared's own agent
+                  Changes; all also passes a pull request a person opened, once a ci step
+                  passed at its head. It passes only where the install's
+                  operator.approveWithoutReview is on, while the work gate is on (with it
+                  off, the gate passes as gates.work says), for a Change of one pull
+                  request whose head the merge is then pinned to, with no step before the
+                  gate failed or dead-lettered and ci passed at that head where the
+                  workflow has a ci step; never at a plan, production or spend gate, and
+                  never on the platform Product. Where it applies, approve steps are
+                  skipped: no agent judges the Product's pull requests. Empty, as by
+                  default, is off.
+                enum:
+                - agents
+                - all
+                type: string
               currentRelease:
                 description: CurrentRelease is the release in progress, e.g. "2.4".
                 type: string
@@ -1670,6 +1691,12 @@ spec:
                 name the forge its repos live on; recreate the Product to move it'
               rule: has(oldSelf.providerRef) == has(self.providerRef) && (!has(self.providerRef)
                 || self.providerRef.name == oldSelf.providerRef.name)
+            - message: 'the platform Product (kind platform, or a zone whose target
+                is controlPlane) takes no approveWithoutReview: its work gate always
+                waits for a person'
+              rule: '!has(self.approveWithoutReview) || ((!has(self.kind) || self.kind
+                != ''platform'') && (!has(self.delivery) || !self.delivery.zones.exists(z,
+                has(z.target) && z.target == ''controlPlane'')))'
           status:
             description: ProductStatus is the observed state of a Product.
             properties:

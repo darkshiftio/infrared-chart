@@ -1010,6 +1010,91 @@ spec:
                   settings while the chart's edgeNodes.enabled is on, and clears it while it
                   is off. Nil: the install builds no edge nodes.
                 properties:
+                  cluster:
+                    description: |-
+                      Cluster is what the install offers for a cluster target
+                      (infrared-docs-internal ADR 0129), an EdgeNode with spec.target cluster:
+                      one GKE cluster built through one of the org's cloud accounts, in its
+                      project, from a zone of Zones. Nil while the chart's edgeNodes.gke is
+                      off, when only a VM is built.
+                    properties:
+                      bundle:
+                        description: |-
+                          Bundle is the platform's bootstrap every cluster pulls, an OCI
+                          reference by digest (the chart's edgeNodes.gkeBundle).
+                        type: string
+                      releaseChannel:
+                        description: ReleaseChannel is the GKE release channel a cluster
+                          follows, REGULAR.
+                        type: string
+                      sizes:
+                        description: |-
+                          Sizes are the sizes a cluster may be, small, medium and large in that
+                          order, each with its node's machine and disk and what the cluster costs
+                          a month: the node, its disk, the control plane and Cloud NAT, before
+                          traffic (EdgeNodeClusterMachines).
+                        items:
+                          description: |-
+                            InstallationEdgeNodeSize is one size an edge node may be, and what it is on
+                            Google Cloud.
+                          properties:
+                            diskGB:
+                              description: DiskGB is the boot disk's size, in GB,
+                                a balanced persistent disk.
+                              format: int64
+                              type: integer
+                            machineType:
+                              description: MachineType is the Compute Engine machine
+                                type, such as e2-medium.
+                              type: string
+                            monthlyCost:
+                              description: |-
+                                MonthlyCost is what a node of this size costs a month while it exists, in
+                                US dollars: the VM, its boot disk and its address, before traffic
+                                (infrared-docs-internal docs/edge-nodes/cost.md), such as 31.11.
+                              type: string
+                            name:
+                              description: |-
+                                Name is the size as an EdgeNode's spec.size names it: small, medium or
+                                large.
+                              enum:
+                              - small
+                              - medium
+                              - large
+                              type: string
+                            zones:
+                              description: |-
+                                Zones is how many zones a node of this size holds at most, across every
+                                Product: 2 on small, 4 on medium, 8 on large (EdgeNodeMachine.Zones).
+                                Empty from an operator before it was written.
+                              format: int32
+                              type: integer
+                          required:
+                          - diskGB
+                          - machineType
+                          - monthlyCost
+                          - name
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      template:
+                        description: Template is the cluster template that builds
+                          the cluster, gcp/gke-edge.
+                        type: string
+                      templateVersion:
+                        description: |-
+                          TemplateVersion is its version, the infrared-iac-modules tag vX.Y.Z
+                          (the chart's edgeNodes.gkeTemplateVersion).
+                        type: string
+                    required:
+                    - bundle
+                    - releaseChannel
+                    - sizes
+                    - template
+                    - templateVersion
+                    type: object
                   image:
                     description: |-
                       Image is the base image a node boots from when its EdgeNode names none,

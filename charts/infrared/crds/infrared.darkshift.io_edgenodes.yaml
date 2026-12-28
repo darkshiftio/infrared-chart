@@ -15,6 +15,9 @@ spec:
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
+    - jsonPath: .spec.target
+      name: Target
+      type: string
     - jsonPath: .spec.zone
       name: Zone
       type: string
@@ -52,7 +55,9 @@ spec:
           EdgeNode is one edge node: one VM for an org, in its namespace
           (ir-org-<org>), which the operator builds as one Config Connector
           ComputeInstance in Config Connector's namespace for edge nodes, and deletes
-          with it (infrared-docs-internal ADR 0112). Under plan and apply the
+          with it (infrared-docs-internal ADR 0112); or, as a cluster target (ADR
+          0129), one GKE cluster the node's Cluster builds through the org's cloud
+          account with OpenTofu, and destroys. Under plan and apply the
           operator writes the node's Cluster, edge-node-<name> (EdgeNodeClusterName),
           a Cluster that pulls and that its org places zones on; a node Destroyed
           keeps it only while zones of its org name it, and deleting the EdgeNode
@@ -96,6 +101,15 @@ spec:
                 - apply
                 - destroy
                 type: string
+              cloudAccount:
+                description: |-
+                  CloudAccount is the CloudAccount, in the EdgeNode's own namespace, that
+                  builds a cluster target: a Google Cloud account, Verified, whose
+                  project is project.id. A cluster target needs one; a vm takes none,
+                  since the install's Config Connector builds it.
+                maxLength: 63
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                type: string
               confirmZonesDown:
                 description: |-
                   ConfirmZonesDown, set to this EdgeNode's own name by a person, lets
@@ -124,11 +138,15 @@ spec:
                   project, never by its family, such as
                   edge-node-rke2-v1-37-3-rke2r1-20261214-1. Empty: the install's (the
                   chart's edgeNodes.image). A node takes a new image only by being
-                  replaced: destroy, then apply.
+                  replaced: destroy, then apply. A cluster target names none: its node
+                  boots Google's image, and the bootstrap it pulls is the install's.
                 pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
                 type: string
               project:
-                description: Project is the Google Cloud project the VM is built in.
+                description: |-
+                  Project is the Google Cloud project the VM is built in: the install's
+                  project for edge nodes. A cluster target's is its cloud account's
+                  project, a project of its own, never the install's.
                 properties:
                   id:
                     description: ID is the project's ID, such as darkshift-preprod.
@@ -162,15 +180,40 @@ spec:
                   Size is small (the default, e2-medium with a 30 GB disk, $31.11 a
                   month), medium (e2-standard-2, 50 GB, $57.57) or large (e2-standard-4,
                   100 GB, $111.49), each a balanced disk and an address, before traffic.
+                  A cluster target's one node is of the same machine and disk, and the
+                  cluster costs $106.15, $132.61 or $186.53 a month with its control plane
+                  and Cloud NAT (EdgeNodeSize.ClusterMachine).
                 enum:
                 - small
                 - medium
                 - large
                 type: string
+              target:
+                default: vm
+                description: |-
+                  Target is what the node is (infrared-docs-internal ADR 0129): vm, one
+                  Compute Engine VM that Config Connector builds in the install's project
+                  for edge nodes, the default and what every EdgeNode made before it
+                  meant; or cluster, one GKE Standard cluster with one general node pool
+                  that OpenTofu builds from the template gcp/gke-edge through
+                  cloudAccount, in that account's project, never connected to: it pulls,
+                  as the VM does. The install offers cluster while the chart's
+                  edgeNodes.gke is on (the Installation's status.edgeNodes.cluster). It
+                  is set when the EdgeNode is made: to change it, destroy the node and
+                  make another.
+                enum:
+                - vm
+                - cluster
+                type: string
+                x-kubernetes-validations:
+                - message: 'target cannot change: destroy the node, and make another
+                    EdgeNode'
+                  rule: self == oldSelf
               zone:
                 description: |-
                   Zone is the Compute Engine zone the VM runs in, such as us-central1-a.
-                  It is in the region of the install's subnetwork for edge nodes.
+                  It is in the region of the install's subnetwork for edge nodes. A
+                  cluster target is a zonal cluster in this zone, its location.
                 maxLength: 63
                 pattern: ^[a-z]+-[a-z]+[0-9]+-[a-z]$
                 type: string
@@ -181,6 +224,73 @@ spec:
           status:
             description: EdgeNodeStatus is what the operator last found and did.
             properties:
+              cluster:
+                description: |-
+                  Cluster is the GKE cluster a cluster target is (ADR 0129): set once its
+                  first apply starts, with what the build gave once an apply succeeds,
+                  and gone once its destroy succeeds or its Cluster is deleted. Nil for
+                  a vm.
+                properties:
+                  builtAt:
+                    description: |-
+                      BuiltAt is when this build's first apply succeeded. Once the node has
+                      reported after it, its tailnet key is used, and the operator deletes its
+                      Secret.
+                    format: date-time
+                    type: string
+                  bundle:
+                    description: |-
+                      Bundle is the platform's bootstrap the build gives the cluster to pull,
+                      an OCI reference by digest (the chart's edgeNodes.gkeBundle).
+                    type: string
+                  endOfStandardSupport:
+                    description: |-
+                      EndOfStandardSupport is the day the cluster's minor version leaves GKE's
+                      standard support, YYYY-MM-DD, when the build says.
+                    type: string
+                  fleetMembership:
+                    description: |-
+                      FleetMembership is the cluster's fleet membership, through which Config
+                      Sync pulls the platform's bootstrap.
+                    type: string
+                  issuer:
+                    description: |-
+                      Issuer is the issuer of the cluster's ServiceAccount tokens,
+                      https://container.googleapis.com/v1/projects/<project>/locations/<zone>/clusters/<name>
+                      (EdgeNodeClusterIssuer): the report's other proof.
+                    type: string
+                  kubernetesVersion:
+                    description: |-
+                      KubernetesVersion is the control plane's version, as the last apply
+                      that succeeded read it.
+                    type: string
+                  location:
+                    description: Location is the cluster's zone.
+                    type: string
+                  name:
+                    description: |-
+                      Name is the cluster's name in Google Cloud, edge-node-<the EdgeNode's
+                      name>, which is its Cluster's name too.
+                    type: string
+                  nodeServiceAccount:
+                    description: |-
+                      NodeServiceAccount is the Google service account the cluster's node
+                      runs as, the cluster's own. infrared-api takes the node's report only
+                      with an identity token of this account, from the cluster's project and
+                      zone.
+                    type: string
+                  nodeServiceAccountID:
+                    description: |-
+                      NodeServiceAccountID is that account's unique ID, an identity token's
+                      sub, when the build says.
+                    type: string
+                  releaseChannel:
+                    description: ReleaseChannel is the GKE release channel the cluster
+                      follows, REGULAR.
+                    type: string
+                required:
+                - name
+                type: object
               conditions:
                 description: |-
                   Conditions: Ready mirrors the ComputeInstance's own Ready, which Config
@@ -328,8 +438,9 @@ spec:
                     x-kubernetes-list-type: map
                 type: object
               instance:
-                description: Instance is the ComputeInstance written for the node,
-                  while it exists.
+                description: |-
+                  Instance is the ComputeInstance written for the node, while it exists.
+                  A cluster target has none.
                 properties:
                   id:
                     description: |-
@@ -575,6 +686,19 @@ spec:
             the zones placed on the node down with it
           rule: '!has(self.spec.confirmZonesDown) || self.spec.confirmZonesDown ==
             self.metadata.name'
+        - message: 'a cluster target is built through one of the org''s cloud accounts:
+            set spec.cloudAccount'
+          rule: '!has(self.spec.target) || self.spec.target != ''cluster'' || has(self.spec.cloudAccount)'
+        - message: 'spec.cloudAccount builds a cluster target alone: a vm is built
+            by the install''s Config Connector'
+          rule: (has(self.spec.target) && self.spec.target == 'cluster') || !has(self.spec.cloudAccount)
+        - message: 'a cluster target boots Google''s node image and the install''s
+            bootstrap: it names no spec.image'
+          rule: '!has(self.spec.target) || self.spec.target != ''cluster'' || !has(self.spec.image)'
+        - message: a cluster target's name is at most 30 characters, so edge-node-<name>
+            is a GKE cluster's name
+          rule: '!has(self.spec.target) || self.spec.target != ''cluster'' || size(self.metadata.name)
+            <= 30'
     served: true
     storage: true
     subresources:

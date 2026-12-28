@@ -940,6 +940,11 @@ if [[ "$(obj defaults Deployment infrared-api | grep -A5 -E '^            - name
   grep -cE '^                resourceFieldRef:$|^                  containerName: api$|^                  resource: limits\.memory$|^                  divisor: "1"$')" == 4 ]]; then
   ok "the API reads its container's memory limit (MEMORY_LIMIT, from the downward API, divisor 1)"
 else bad "the API gets no MEMORY_LIMIT from its container's limits.memory with divisor \"1\""; fi
+# The operator's the same, on its own container (workspace TODO 1332).
+if [[ "$(obj defaults Deployment infrared-operator | grep -A5 -E '^            - name: MEMORY_LIMIT$' |
+  grep -cE '^                resourceFieldRef:$|^                  containerName: operator$|^                  resource: limits\.memory$|^                  divisor: "1"$')" == 4 ]]; then
+  ok "the operator reads its container's memory limit (MEMORY_LIMIT, from the downward API, divisor 1)"
+else bad "the operator gets no MEMORY_LIMIT from its container's limits.memory with divisor \"1\""; fi
 # api.strategy Recreate renders no rollingUpdate block: the API server refuses one beside it.
 if [[ "$(objn defaults Deployment infrared-api '^    type: RollingUpdate$|^      maxSurge: 1$|^      maxUnavailable: 0$')" == 3 ]]; then
   ok "the API rolls out by default with one pod surged and none unavailable"
@@ -1428,7 +1433,7 @@ if lines "$rj" '      serviceAccountName: infrared-restore' "          image: $o
   ok "infrared-restore: the operator's restore mode, the identity from a Secret made before the install, read by its group alone"
 else bad "the Job infrared-restore is wrong"; fi
 # The restore container tells Go its memory (workspace TODO 823): GOMEMLIMIT at 90 percent of its
-# 1Gi limit, set in the template since the operator's image reads no MEMORY_LIMIT, so the collector
+# 1Gi limit, set in the template since only the manager reads MEMORY_LIMIT, so the collector
 # works before the kernel kills the pod.
 restore_box="$(awk '/^        - name: restore$/ {p = 1} p' <<<"$rj")"
 if [[ "$(grep -A1 -E '^            - name: GOMEMLIMIT$' <<<"$restore_box" | grep -cxF '              value: "920MiB"')" == 1 ]] \

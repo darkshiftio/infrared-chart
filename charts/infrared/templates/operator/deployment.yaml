@@ -360,6 +360,13 @@ spec:
             - name: INFRARED_AGENT_GATE
               value: "true"
             {{- end }}
+            {{- if .Values.operator.approveWithoutReview }}
+            # A Product's spec.approveWithoutReview lets the operator pass its
+            # work gate without review, with no model call (pr-dangerous-approver).
+            # The operator stops at start on any value but true or empty.
+            - name: INFRARED_APPROVE_WITHOUT_REVIEW
+              value: "true"
+            {{- end }}
             {{- with .Values.operator.dockerfileBuilds }}
             {{- if .enabled }}
             {{- if not ($.Values.builds.placement | default dict).runtimeClassName }}

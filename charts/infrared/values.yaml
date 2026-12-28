@@ -1935,6 +1935,19 @@ operator:
   # the agent's latest verdict. It stays off until the owner turns it on, install by install.
   # Until the operator reads rollout flags (ADR 0061 decision 9).
   agentGate: false
+  # -- Let a Product's work gate pass without review where the Product asks for it
+  # (INFRARED_APPROVE_WITHOUT_REVIEW, operator; infrared-operator #296, workspace TODO 1200):
+  # pr-dangerous-approver, the operator itself, with no model call, passes the human step of gate
+  # work of a Product whose spec.approveWithoutReview is agents (its agent Changes) or all (a pull
+  # request a person opened too, once a ci step passed at its head), records it as approved without
+  # review (verdict APPROVED WITHOUT REVIEW, decidedBy unreviewed:pr-dangerous-approver), skips the
+  # Product's approve steps, and pins the merge to the head it passed at, a line in the squash
+  # commit saying so. Never at a plan, production or spend gate, with the work gate off, after a
+  # failed step, for a Change of several repos, or on the platform Product. Off, the field is read
+  # nowhere: every work gate that is on waits for a person, and approve steps run. A permanent
+  # switch, not a rollout flag: off by default everywhere, and saas1 keeps it off until an org-level
+  # control exists.
+  approveWithoutReview: false
   # -- Build a Product's commit from the Dockerfile at its repo's root (INFRARED_DOCKERFILE_BUILDS,
   # operator, as JSON; infrared-docs-internal ADR 0123, infrared-operator #225): the Release checks
   # the Dockerfile against `registries` (empty: the operator's seven defaults) and refuses one it

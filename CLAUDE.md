@@ -278,10 +278,14 @@ The Helm chart for Infrared (`charts/infrared`), published to
   with `divisor: "1"` spelled out: given none, the API server stores "0",
   which Argo CD, applying server-side, reads as drift. The API sets Go's soft
   limit to 90 percent of it; `GOMEMLIMIT` in `api.extraEnv` wins.
+- Workspace TODO 1332, the operator's memory: the same env `MEMORY_LIMIT` on
+  the operator, of its container `operator`; the manager sets Go's soft limit
+  to 90 percent of it, and `GOMEMLIMIT` in `operator.extraEnv` wins. An
+  operator older than it ignores it.
 - Workspace TODO 823, the restore's memory: env `GOMEMLIMIT` on the Job
   `infrared-restore`'s container `restore`, `920MiB`, 90 percent of its 1Gi
-  limit, set in the template because the operator's image reads no
-  `MEMORY_LIMIT`: a change to the limit changes it too.
+  limit, set in the template because only the manager reads
+  `MEMORY_LIMIT`, not the image's restore: a change to the limit changes it too.
 - Catalog v0.55.0, a plan's follow-ups: env `INFRARED_FOLLOW_UPS`
   (`operator.followUps`) on the operator, rendered only when set. The chart
   renders nothing else for it: the operator files the issues and starts them,

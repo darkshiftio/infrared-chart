@@ -76,6 +76,17 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
+            # The container's memory limit in bytes: the operator sets Go's
+            # soft limit to 90 percent of it, as the API does, so it collects
+            # garbage before the kernel kills the pod (workspace TODO 1332).
+            # GOMEMLIMIT in operator.extraEnv wins. The divisor is spelled out,
+            # as the API's is: given none, Argo CD reads drift.
+            - name: MEMORY_LIMIT
+              valueFrom:
+                resourceFieldRef:
+                  containerName: operator
+                  resource: limits.memory
+                  divisor: "1"
             {{- with .Values.license.existingSecret }}
             # The Secret the install's licence is in (license.existingSecret);
             # unset, infrared-license.

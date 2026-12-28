@@ -1048,6 +1048,16 @@
           },
           "description": "INFRARED_SLOT_GOOGLE_GROUPS (api, comma-joined): the Workspace groups, at most five lower-case addresses, whose active people the extension slot passes when they signed in with Google and linked no GitHub login, as X-Infrared-User, while the API's rollout flag slotGoogleIdentity is on. The directory reads each group, mapped by a team or not. Empty, as by default: such a person gets 401, and nothing renders."
         },
+        "agentGroups": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._+-]{0,63}@[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+          },
+          "description": "INFRARED_AGENT_GROUPS (api, comma-joined; workspace TODO 1200): the Workspace groups, at most five lower-case addresses, whose people are agents, workstation identities, while the API's rollout flag agentAccess is on: each holds the agent grant an org's access group of role agent gives it, and nothing else, no role and no platform admin. The directory reads each group, mapped by a team or not. Empty, as by default: nobody is an agent, and nothing renders."
+        },
         "mail": {
           "type": "object",
           "additionalProperties": false,

@@ -2171,6 +2171,20 @@ api:
   # flag off: such a person gets 401, as before. Set it only after the release that
   # carries this value is Synced: an older chart's schema refuses the key.
   slotGoogleGroups: []
+  # -- The Workspace groups whose people are agents, workstation identities with
+  # Google accounts of their own (INFRARED_AGENT_GROUPS, comma-joined; rendered
+  # only when set; workspace TODO 1200), at most five addresses: while the API's
+  # rollout flag agentAccess is on (`api.flags.agentAccess: true`), a person of
+  # one holds the agent grant an org's access group of role agent gives it, and
+  # nothing else: no role and no platform admin, by any group, address, login or
+  # domain. An agent reports its workstation and its sessions, and mints its own
+  # tokens of kind org. The directory (api.directory) reads each group, mapped by
+  # a team or not; with it off (api.directory.serviceAccount empty) the chart
+  # refuses this value, as the API refuses to start, since no read of the groups
+  # could work. Empty (the default), or the flag off: nobody is an agent, as
+  # before. Set it only after the release that carries this value is Synced: an
+  # older chart's schema refuses the key.
+  agentGroups: []
   # -- The monthly agent budget, in US dollars with at most two decimals, that
   # the API gives each org it makes (INFRARED_DEFAULT_MONTHLY_BUDGET_USD;
   # infrared-docs-internal ADR 0107). The operator holds an org's agent steps

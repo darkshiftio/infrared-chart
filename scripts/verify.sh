@@ -2439,6 +2439,48 @@ refuse "a slot group with a comma in it fails, since the list is comma-joined" "
   --set 'api.slotGoogleGroups={a@example.com\,b@example.com}'
 refuse "six slot groups fail" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,b@b.io,c@b.io,d@b.io,e@b.io,f@b.io}'
 refuse "a slot group listed twice fails" "at '/api/slotGoogleGroups'" --set 'api.slotGoogleGroups={a@b.io,a@b.io}'
+# Agents' access (api.agentGroups; workspace TODO 1200): the API's rollout flag agentAccess is infrared-api's, set in
+# api.flags like any flag, so it needs no value here; the groups whose people are agents reach the API alone,
+# comma-joined, only when listed, at most five, each an address.
+# The groups need the directory that reads them (api.directory.serviceAccount): the chart refuses them without it.
+agent_dir=(--set api.directory.serviceAccount=infrared-directory@example-project.iam.gserviceaccount.com)
+helm template infrared "$chart" -n infrared "${agent_dir[@]}" --set 'api.agentGroups={agents@example.com}' \
+  --set api.flags.agentAccess=true >"$out/agent-groups.yaml"
+helm template infrared "$chart" -n infrared "${agent_dir[@]}" --set 'api.agentGroups={agents@example.com,bots@example.com}' \
+  >"$out/agent-groups-two.yaml"
+helm template infrared "$chart" -n infrared --set-json 'api.agentGroups=[]' >"$out/agent-groups-empty.yaml"
+if helm lint --strict "$chart" "${agent_dir[@]}" --set 'api.agentGroups={agents@example.com}' >"$out/lint.log" 2>&1; then
+  ok "lint with an agents' group listed"
+else cat "$out/lint.log"; bad "lint with an agents' group listed"; fi
+envs agent-groups; envs agent-groups-two; envs agent-groups-empty
+check defaults.env "no agents' group is listed by default" '^INFRARED_AGENT_GROUPS=' 0
+check agent-groups-empty.env "emptied, no agents' group is listed" '^INFRARED_AGENT_GROUPS=' 0
+has agent-groups.env "a listed agents' group reaches the API" 'INFRARED_AGENT_GROUPS="agents@example.com"'
+has agent-groups-two.env "a list of agents' groups is comma-joined, in order" 'INFRARED_AGENT_GROUPS="agents@example.com,bots@example.com"'
+agent_env='^            - name: INFRARED_AGENT_GROUPS$'
+if [[ "$(objn agent-groups Deployment infrared-api "$agent_env")" == 1 && "$(grep -cE -- "$agent_env" "$out/agent-groups.yaml")" == 1 ]]; then
+  ok "the agents' groups reach the API alone"
+else bad "the agents' groups reach another container, or not the API"; fi
+check agent-groups.yaml "the rollout flag agentAccess is a flag like any: api.flags renders it, as a string, with no value of its own" \
+  '^  agentAccess: "true"$' 1
+check defaults.yaml "agentAccess is off by default: no ConfigMap key" 'agentAccess' 0
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" "${agent_dir[@]}" >"$out/agent-groups-plain.yaml"
+helm template infrared "$chart" -n infrared "${slot_fixed[@]}" "${agent_dir[@]}" \
+  --set 'api.agentGroups={agents@example.com,bots@example.com}' >"$out/agent-groups-fixed.yaml"
+agent_diff="$(diff "$out/agent-groups-plain.yaml" "$out/agent-groups-fixed.yaml" || true)"
+if [[ "$(grep -c '^<' <<<"$agent_diff" || true)" == 0 && "$(grep -E '^>' <<<"$agent_diff" | grep -vcE '^> +#' || true)" == 2 ]]; then
+  ok "listing agents' groups adds the API's one variable, with its comment, and changes nothing else"
+else bad "listing agents' groups changed more than the API's environment"; fi
+refuse "an agents' group that is no address fails" "at '/api/agentGroups/0'" --set 'api.agentGroups={agents}'
+refuse "an agents' group in capitals fails" "at '/api/agentGroups/0'" --set 'api.agentGroups={Agents@Example.com}'
+refuse "an agents' group with a comma in it fails, since the list is comma-joined" "at '/api/agentGroups/0'" \
+  --set 'api.agentGroups={a@example.com\,b@example.com}'
+refuse "six agents' groups fail" "at '/api/agentGroups'" --set 'api.agentGroups={a@b.io,b@b.io,c@b.io,d@b.io,e@b.io,f@b.io}'
+refuse "an agents' group listed twice fails" "at '/api/agentGroups'" --set 'api.agentGroups={a@b.io,a@b.io}'
+# With the directory off no read of the groups could work, and the API refuses to start: the chart refuses first.
+refuse "agents' groups with the directory off fail" \
+  "api.agentGroups names Workspace groups whose people are agents, and api.directory.serviceAccount is empty" \
+  --set 'api.agentGroups={agents@example.com}'
 # The router's sign-in (signInGate.hosts; darkshiftio/private-access, a route with signIn): the install's own tools'
 # names reach the API alone, comma-joined, only when listed, each a lower-case host name, once. No rollout flag: the
 # list is the switch, and empty, as by default, renders nothing.

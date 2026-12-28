@@ -83,6 +83,11 @@ never a subPath, which the kubelet does not update. */}}
 {{- if and .Values.api.mail.addr (not .Values.api.mail.from) }}
 {{- fail "api.mail.addr names a mail server and api.mail.from is empty: set the address invitations come from, such as Infrared <hello@example.com>" }}
 {{- end }}
+{{- /* Agents' groups need the directory that reads them: with none, no read could work, and the API refuses to
+start (workspace TODO 1200). */}}
+{{- if and .Values.api.agentGroups (not (.Values.api.directory | default dict).serviceAccount) }}
+{{- fail "api.agentGroups names Workspace groups whose people are agents, and api.directory.serviceAccount is empty: with no directory no read of them could work, and the API refuses to start; set api.directory.serviceAccount, or unset api.agentGroups" }}
+{{- end }}
 {{- if include "infrared.metricsClients" . }}
 {{- /* The metrics' door from the stage clients on (observability.metricsAuth):
 the API's own ServiceAccount token, of the door's audience, which it sends with
@@ -306,6 +311,14 @@ spec:
             # as X-Infrared-User, while the API's rollout flag slotGoogleIdentity is on
             # (set in api.flags). The directory reads each. Only when listed.
             - name: INFRARED_SLOT_GOOGLE_GROUPS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with $c.agentGroups }}
+            # The Workspace groups whose people are agents, workstation identities
+            # (api.agentGroups): while the API's rollout flag agentAccess is on (set
+            # in api.flags), each holds the agent grant alone. The directory reads
+            # each. Only when listed.
+            - name: INFRARED_AGENT_GROUPS
               value: {{ join "," . | quote }}
             {{- end }}
             {{- $extensionRoles := include "infrared.uiExtensionRoles" $ }}

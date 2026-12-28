@@ -545,6 +545,29 @@ spec:
             - name: INFRARED_EDGE_NODES_REGISTRY
               value: {{ . | quote }}
             {{- end }}
+            {{- if .gke }}
+            {{- if or (not .registry) (not .tailnetLoginServer) }}
+            {{- fail "edgeNodes.gke needs edgeNodes.registry and edgeNodes.tailnetLoginServer: a cluster target pulls its zones from the install's registry and answers on its tailnet alone" }}
+            {{- end }}
+            {{- if or (not .gkeTemplateVersion) (not .gkeBundle) }}
+            {{- fail "edgeNodes.gke needs edgeNodes.gkeTemplateVersion and edgeNodes.gkeBundle: the tag of gcp/gke-edge's release and the bootstrap by digest" }}
+            {{- end }}
+            # Cluster targets (edgeNodes.gke, ADR 0129, workspace TODO 1388):
+            # an EdgeNode with spec.target cluster is one GKE cluster, which
+            # OpenTofu builds from gcp/gke-edge through the org's cloud account.
+            - name: INFRARED_EDGE_NODES_GKE
+              value: "true"
+            - name: INFRARED_EDGE_NODES_GKE_TEMPLATE_VERSION
+              value: {{ .gkeTemplateVersion | quote }}
+            - name: INFRARED_EDGE_NODES_GKE_BUNDLE
+              value: {{ .gkeBundle | quote }}
+            {{- with .gkeVariables }}
+            - name: INFRARED_EDGE_NODES_GKE_VARIABLES
+              value: {{ toJson . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- else if .gke }}
+            {{- fail "edgeNodes.gke needs edgeNodes.enabled: a cluster target is an edge node" }}
             {{- end }}
             {{- end }}
             {{- if eq .Values.tenancy.controlPlane "closed" }}

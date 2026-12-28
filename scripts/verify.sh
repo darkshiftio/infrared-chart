@@ -3969,6 +3969,56 @@ refuse "edgeNodes.registry where the registry reads for anyone fails" "edgeNodes
 refuse "a registry for edge nodes with a scheme fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=https://registry.example.com
 refuse "a registry for edge nodes with a path fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=registry.example.com/v2
 
+# Cluster targets (edgeNodes.gke, infrared-docs-internal ADR 0129, workspace
+# TODO 1388): off by default and with edge nodes on, no variable. On, the
+# switch, the template's tag and the bootstrap by digest, and the install's own
+# inputs as one JSON object only when set, on the operator alone, and no right
+# beside the edge nodes' (the operator builds through the org's cloud account,
+# as for any org's Cluster). On without edge nodes, a registry and a login
+# server for nodes, the tag or the bundle fails; so do a tag that is no
+# release's, a bundle by tag alone and an input that is not a string.
+step "edge nodes: cluster targets"
+edge_gke=(--set edgeNodes.tailnetLoginServer=https://headscale.example.com --set edgeNodes.gke=true
+  --set edgeNodes.gkeTemplateVersion=v0.29.0
+  --set edgeNodes.gkeBundle=us-central1-docker.pkg.dev/darkshift-edge-nodes/edge/bootstrap:v1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)
+helm template infrared "$chart" -n infrared "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" >"$out/edge-nodes-gke.yaml"
+helm template infrared "$chart" -n infrared "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" \
+  --set edgeNodes.gkeVariables.release_channel=STABLE \
+  --set-string edgeNodes.gkeVariables.extra=false >"$out/edge-nodes-gke-vars.yaml"
+envs edge-nodes-gke
+envs edge-nodes-gke-vars
+if helm lint --strict "$chart" "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" >"$out/lint.log" 2>&1; then ok "lint with cluster targets on"
+else cat "$out/lint.log"; bad "lint with cluster targets on"; fi
+check edge-nodes-registry.env "no cluster targets with edge nodes on unless set: no variable" '^INFRARED_EDGE_NODES_GKE' 0
+if [[ "$(grep -E '^INFRARED_EDGE_NODES_GKE' "$out/edge-nodes-gke.env")" == 'INFRARED_EDGE_NODES_GKE="true"
+INFRARED_EDGE_NODES_GKE_TEMPLATE_VERSION="v0.29.0"
+INFRARED_EDGE_NODES_GKE_BUNDLE="us-central1-docker.pkg.dev/darkshift-edge-nodes/edge/bootstrap:v1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' ]]; then
+  ok "edgeNodes.gke hands on the switch, the template's tag and the bootstrap, and no inputs unless set"
+else bad "edgeNodes.gke hands on: $(grep -E '^INFRARED_EDGE_NODES_GKE' "$out/edge-nodes-gke.env" | tr '\n' ' ')"; fi
+has edge-nodes-gke-vars.env "edgeNodes.gkeVariables is handed on as one JSON object of strings" \
+  'INFRARED_EDGE_NODES_GKE_VARIABLES="{\"extra\":\"false\",\"release_channel\":\"STABLE\"}"'
+check edge-nodes-gke.yaml "edgeNodes.gke: on the operator alone" '^ +- name: INFRARED_EDGE_NODES_GKE$' 1
+if [[ "$(edge_rules edge-nodes-gke Role)" == "$(edge_rules edge-nodes-registry Role)" &&
+      "$(edge_rules edge-nodes-gke ClusterRole)" == "$(edge_rules edge-nodes-registry ClusterRole)" ]]; then
+  ok "edgeNodes.gke adds no right to the edge nodes'"
+else bad "edgeNodes.gke changes the edge nodes' rights"; fi
+refuse "edgeNodes.gke without edge nodes fails" "edgeNodes.gke needs edgeNodes.enabled" "${edge_gke[@]}"
+refuse "edgeNodes.gke without a registry for nodes fails" "edgeNodes.gke needs edgeNodes.registry and edgeNodes.tailnetLoginServer" \
+  "${edge_on[@]}" "${edge_gke[@]}"
+refuse "edgeNodes.gke without a login server fails" "edgeNodes.gke needs edgeNodes.registry and edgeNodes.tailnetLoginServer" \
+  "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" --set edgeNodes.tailnetLoginServer=
+refuse "edgeNodes.gke without the template's tag fails" "edgeNodes.gke needs edgeNodes.gkeTemplateVersion and edgeNodes.gkeBundle" \
+  "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" --set edgeNodes.gkeTemplateVersion=
+refuse "edgeNodes.gke without the bootstrap fails" "edgeNodes.gke needs edgeNodes.gkeTemplateVersion and edgeNodes.gkeBundle" \
+  "${edge_on[@]}" "${edge_registry[@]}" "${edge_gke[@]}" --set edgeNodes.gkeBundle=
+refuse "a template version that is no release's tag fails" "at '/edgeNodes/gkeTemplateVersion'" --set edgeNodes.gkeTemplateVersion=main
+refuse "a bootstrap by tag alone fails" "at '/edgeNodes/gkeBundle'" \
+  --set edgeNodes.gkeBundle=us-central1-docker.pkg.dev/darkshift-edge-nodes/edge/bootstrap:v1
+refuse "an input for cluster targets that is not a string fails" "at '/edgeNodes/gkeVariables/extra'" \
+  --set edgeNodes.gkeVariables.extra=false
+refuse "an input for cluster targets that is no OpenTofu name fails" "invalid propertyName 'bad name'" \
+  --set 'edgeNodes.gkeVariables.bad\ name=x'
+
 step "the approvals role (operator.agentGate; infrared-docs-internal ADR 0115, workspace TODO 1027)"
 # The CRDs, from the operator that reads them (infrared-operator api/v0.183.0): without these
 # fields the API server would drop what the catalog, the API and the operator write. The agent

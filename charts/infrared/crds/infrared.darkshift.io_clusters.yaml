@@ -68,7 +68,8 @@ spec:
               template through one of the org's cloud accounts, never in-cluster, never
               with a server override, a custom module source or a custom OpenTofu image;
               or it is an edge node's, which pulls (connection.pull) and which the
-              operator alone writes.
+              operator alone writes, built, for a cluster target, from the template
+              gcp/gke-edge through one of the org's cloud accounts and never reached.
             properties:
               connection:
                 description: Connection says how Infrared and Argo CD reach a workload
@@ -240,8 +241,10 @@ spec:
                   iac module) that built the cluster.
                 properties:
                   module:
-                    description: 'Module path within infrared-iac-modules: gcp/gke-cluster
-                      or aws/eks-cluster.'
+                    description: |-
+                      Module path within infrared-iac-modules: gcp/gke-cluster or aws/eks-cluster,
+                      or gcp/gke-edge, an edge node's cluster target, which the operator alone
+                      writes on a Cluster that pulls (infrared-docs-internal ADR 0129).
                     type: string
                   version:
                     type: string
@@ -328,11 +331,13 @@ spec:
               rule: has(self.register) == has(oldSelf.register) && (!has(self.register)
                 || self.register == oldSelf.register)
             - message: 'a cluster that pulls is an org''s workload cluster that Infrared
-                neither reaches nor builds: an owner, register false, and no server,
-                template or provision'
+                never reaches: an owner, register false, no server, and built, if
+                at all, only from the template gcp/gke-edge'
               rule: '!has(self.connection) || !has(self.connection.pull) || !self.connection.pull
                 || (self.type == ''workload'' && has(self.owner) && has(self.register)
-                && !self.register && !has(self.server) && !has(self.template) && !has(self.provision))'
+                && !self.register && !has(self.server) && ((!has(self.template) &&
+                !has(self.provision)) || (has(self.template) && self.template.module
+                == ''gcp/gke-edge'')))'
             - message: 'connection.pull cannot change: it is set when the Cluster
                 is made'
               rule: (has(self.connection) && has(self.connection.pull) && self.connection.pull)
@@ -836,6 +841,17 @@ spec:
                     type: string
                   message:
                     type: string
+                  outputs:
+                    additionalProperties:
+                      type: string
+                    description: |-
+                      Outputs are what the last apply that succeeded gave, for a template
+                      whose outputs the operator reads (gcp/gke-edge, an edge node's cluster
+                      target, infrared-docs-internal ADR 0129): its non-secret outputs, by
+                      name, as strings. Kept through the plans and applies after it until an
+                      apply gives new ones; a destroy's run starts without them.
+                    maxProperties: 16
+                    type: object
                   phase:
                     description: Phase is Waiting (for the credentials Secret), Running,
                       Succeeded or Failed.

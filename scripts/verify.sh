@@ -296,6 +296,9 @@ helm template infrared "$chart" -n infrared -f "$chart/ci/media-object-store-val
 # A request the org's policy forbids ends Declined by default; false keeps DECLINE handled as
 # BLOCK (operator.declinedOutcomes, ADR 0076).
 helm template infrared "$chart" -n infrared --set operator.declinedOutcomes=false >"$out/declined-outcomes.yaml"
+# A dead-lettered run nobody retried expires by default; false keeps it waiting for ever
+# (operator.deadLetterExpiry, TODO 948 and 1372).
+helm template infrared "$chart" -n infrared --set operator.deadLetterExpiry=false >"$out/dead-letter-expiry-off.yaml"
 # The operator answers orgs' support desks only when asked (operator.supportDesk, ADR 0082).
 helm template infrared "$chart" -n infrared --set operator.supportDesk=true >"$out/support-desk.yaml"
 # The operator researches support conversations only when asked, beside its desks (operator.supportResearch, TODO 680).
@@ -324,7 +327,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -333,7 +336,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes support-desk support-research support-fixes metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -825,6 +828,9 @@ if [[ "$(yq -r 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "i
 else bad "objectStore: the volume's claim is not kept"; fi
 has defaults.env "a request the policy forbids ends Declined by default" 'INFRARED_DECLINED_OUTCOMES="true"'
 check declined-outcomes.env "DECLINE handled as BLOCK with declinedOutcomes false" '^INFRARED_DECLINED_OUTCOMES=' 0
+has defaults.env "a dead-lettered run nobody retried expires by default" 'INFRARED_DEAD_LETTER_EXPIRY="true"'
+has install.env "a dead-lettered run expires on an install that says nothing about it" 'INFRARED_DEAD_LETTER_EXPIRY="true"'
+check dead-letter-expiry-off.env "a dead-lettered run waits for ever with deadLetterExpiry false" '^INFRARED_DEAD_LETTER_EXPIRY=' 0
 # Support desks only when asked for: off, the operator answers none, so a support run
 # fails before its step and the Installation's condition SupportDesk stays False.
 check defaults.env "the operator answers no support desk by default" '^INFRARED_SUPPORT_DESK=' 0
@@ -1918,6 +1924,7 @@ refuse "stores.singleNode as a string fails" "at '/stores/singleNode'" --set-str
 refuse "operator.followUps as a string fails" "at '/operator/followUps'" --set-string operator.followUps=true
 refuse "operator.readOrgRepos as a string fails" "at '/operator/readOrgRepos'" --set-string operator.readOrgRepos=true
 refuse "operator.supersedeWaitingRuns as a string fails" "at '/operator/supersedeWaitingRuns'" --set-string operator.supersedeWaitingRuns=true
+refuse "operator.deadLetterExpiry as a string fails" "at '/operator/deadLetterExpiry'" --set-string operator.deadLetterExpiry=true
 refuse "operator.agentIssuesSkipTriage as a string fails" "at '/operator/agentIssuesSkipTriage'" --set-string operator.agentIssuesSkipTriage=true
 refuse "operator.agentGate as a string fails" "at '/operator/agentGate'" --set-string operator.agentGate=true
 refuse "stores.orgLayout.enabled as a string fails" "at '/stores/orgLayout/enabled'" --set-string stores.orgLayout.enabled=true

@@ -619,7 +619,7 @@
         },
         "deadLetterExpiry": {
           "type": "boolean",
-          "description": "Expire a dead-lettered run nobody retried within its org's spec.runs.deadLetterExpiryDays (7 when unset, never when 0): it ends Cancelled with the outcome expired, as Infrared's cleanup (INFRARED_DEAD_LETTER_EXPIRY). Off by default: a dead-lettered run waits for ever."
+          "description": "Expire a dead-lettered run nobody retried within its org's spec.runs.deadLetterExpiryDays (7 when unset, never when 0): it ends Cancelled with the outcome expired, as Infrared's cleanup (INFRARED_DEAD_LETTER_EXPIRY). On by default; false keeps a dead-lettered run waiting for ever. Deprecated: the key goes in a later release."
         },
         "buildSecrets": {
           "type": "boolean",
@@ -2817,7 +2817,7 @@
         "publicURL": {
           "type": "string",
           "pattern": "^$|^https://[^/\\s?#@]+/?$|^http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/?$",
-          "description": "INFRARED_TELEMETRY_PUBLIC_URL: on a plane of record, its public write address, https and no path (plain http for localhost alone), a trailing slash trimmed: the base of every write path it hands out. Empty means the address each request came to."
+          "description": "INFRARED_TELEMETRY_PUBLIC_URL: on a plane of record, its public write address, https and no path (plain http for localhost alone), a trailing slash trimmed: the base of every write path it hands out. Empty: this install takes no other install's registration, and a stack writes to the address its request came to."
         },
         "installsMax": {
           "type": "integer",

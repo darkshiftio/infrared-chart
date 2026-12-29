@@ -311,6 +311,9 @@ helm template infrared "$chart" -n infrared --set operator.supportDesk=true,oper
 # The operator asks research for a typed plan only when asked, beside its research (operator.supportFixes, TODO 750).
 helm template infrared "$chart" -n infrared --set operator.supportDesk=true,operator.supportResearch=true,operator.supportFixes=true \
   >"$out/support-fixes.yaml"
+# The operator resolves a settled support conversation only when asked, beside its research (operator.supportSettle).
+helm template infrared "$chart" -n infrared --set operator.supportDesk=true,operator.supportResearch=true,operator.supportSettle=true \
+  >"$out/support-settle.yaml"
 # The size of the install's own metrics store, which the operator hands the
 # gitops template (operator.metricsStorage, ADR 0075, lane H).
 helm template infrared "$chart" -n infrared --set operator.metricsStorage=40Gi >"$out/metrics-storage.yaml"
@@ -341,7 +344,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store media-unmounted \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -870,6 +873,8 @@ check defaults.env "the operator asks research for no plan by default" '^INFRARE
 check support-research.env "research alone asks for no plan" '^INFRARED_SUPPORT_FIXES=' 0
 has support-fixes.env "the operator asks research for a typed plan when asked" 'INFRARED_SUPPORT_FIXES="true"'
 has support-fixes.env "the plan keeps the research it rides on" 'INFRARED_SUPPORT_RESEARCH="true"'
+check support-research.env "research alone resolves no conversation" '^INFRARED_SUPPORT_SETTLE=' 0
+has support-settle.env "the operator resolves a settled conversation when asked" 'INFRARED_SUPPORT_SETTLE="true"'
 check defaults.env "the metrics store keeps the template's own size by default" '^INFRARED_METRICS_STORAGE=' 0
 has metrics-storage.env "the metrics store's size reaches the operator" 'INFRARED_METRICS_STORAGE="40Gi"'
 # Install telemetry (ADR 0069): the seed reaches the operator only when set, the
@@ -1786,6 +1791,8 @@ refuse "operator.supportResearch without operator.supportDesk fails" "operator.s
   --set operator.supportResearch=true
 refuse "operator.supportFixes without operator.supportResearch fails" "operator.supportFixes needs operator.supportResearch" \
   --set operator.supportDesk=true,operator.supportFixes=true
+refuse "operator.supportSettle without operator.supportResearch fails" "operator.supportSettle needs operator.supportResearch" \
+  --set operator.supportDesk=true,operator.supportSettle=true
 
 ext='ui.extensions[0].id=back-office,ui.extensions[0].title=Back Office,ui.extensions[0].upstream=back-office.back-office.svc.cluster.local:8080'
 refuse "an extension with no proxy secret fails" '"back-office" has no proxy secret: name a Secret of its own' --set "$ext"

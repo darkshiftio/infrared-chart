@@ -1940,11 +1940,15 @@
     "edge": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The zones' edge on workload clusters (ADR 0104 D2).",
+      "description": "The zones' edges: the workload clusters' own (ADR 0104 D2), and what a zone behind sign-in asks of a visit.",
       "properties": {
         "workloadClusters": {
           "type": "boolean",
           "description": "INFRARED_EDGE_WORKLOAD_CLUSTERS (operator, rendered only when true): each workload cluster labelled infrared.darkshift.io/edge=tunnel, with its tunnel's UUID in the annotation infrared.darkshift.io/tunnel-id, gets an edge of its own that serves its zones' addresses under the previews domain (gitops template ZoneEdges). Off by default: a zone on a workload cluster has no address."
+        },
+        "checkedVisits": {
+          "type": "boolean",
+          "description": "INFRARED_EDGE_CHECKED_VISITS (operator, rendered only when true): a zone behind sign-in on a Gateway edge answers only a visit the sign-in check let in, by the header X-Infrared-Checked that check's 200 puts on it, and any other with 503. The operator rewrites the generic charts that are still as Infrared wrote them, on and off again. Needs an infrared-api whose check sends the header and gitops template v0.1.78. Off by default."
         }
       }
     },

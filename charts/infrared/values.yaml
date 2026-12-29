@@ -196,8 +196,8 @@ installation:
     # -- The platform label, lowercase letters, digits and hyphens.
     platform: ""
 
-# The zones' edge on workload clusters (infrared-docs-internal ADR 0104 D2,
-# ADR 0068 D11).
+# The zones' edges: the workload clusters' own (infrared-docs-internal ADR 0104
+# D2, ADR 0068 D11), and what a zone behind sign-in asks of a visit.
 edge:
   # -- Give each workload cluster marked for it an edge of its own
   # (INFRARED_EDGE_WORKLOAD_CLUSTERS, operator, rendered only when true): a
@@ -212,6 +212,19 @@ edge:
   # edge with a previews domain and Infrared's own host, not the private edge.
   # Off: a zone on a workload cluster has no address, as before.
   workloadClusters: false
+  # -- A zone behind sign-in answers only a visit the sign-in check let in
+  # (INFRARED_EDGE_CHECKED_VISITS, operator, rendered only when true). It is for
+  # the generic chart Infrared writes for a zone on a Gateway edge: the check's
+  # 200 puts X-Infrared-Checked on the visit, the zone's route sends a visit with
+  # that header to the app, without it, and answers any other with 503. The
+  # operator rewrites each such chart that is still as Infrared wrote it, when
+  # this is turned on and when it is turned off again; one a team has edited it
+  # leaves alone, and its log names it. Turn it on once the install runs an
+  # infrared-api whose check sends the header, without which a signed-in visitor
+  # gets the 503 too, and gitops template v0.1.78, whose edges drop a visitor's
+  # own copy of it: the platform release that brought this value brings both.
+  # Off: a zone's route leaves the check to the edge alone, as before.
+  checkedVisits: false
 # -- The control plane's cloud (ADR 0033): "gcp" or "aws"; empty is "gcp". It
 # picks the default image registry and chart repository: darkshift's Artifact
 # Registry for "gcp" (us-central1-docker.pkg.dev/darkshift-preprod/infrared), its
@@ -224,7 +237,9 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.77: Agent Substrate's
+  # to install from a branch of the template. Here v0.1.78: every gateway edge, a
+  # workload cluster's own too, drops a visitor's own copy of the header the
+  # sign-in check sets (#138, edge.checkedVisits); v0.1.77 before it: Agent Substrate's
   # egress gateway never dials the cloud's metadata server (#134, workspace TODO 1403) and new
   # sandboxes start on gVisor 20261207.3 (#136); v0.1.75 before it: an install writes its
   # metrics to the plane every 15 s from one queue, no longer every second from two
@@ -336,7 +351,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.77
+  templateVersion: v0.1.78
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the

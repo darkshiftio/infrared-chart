@@ -120,8 +120,9 @@ The Helm chart for Infrared (`charts/infrared`), published to
   through a subPath) for the API alone, each rendered only when set. The
   install makes that Secret; no template renders it.
 - ADR 0099, the network service: env `INFRARED_NETWORK_SERVICE`
-  (`networkService.mode`: `loadBalancer`, `nodePort`, or empty) on the operator,
-  rendered only when set. The chart renders nothing else for it: the operator
+  (`networkService.mode`: `loadBalancer`, `nodePort`, or empty) on the operator
+  and the API, which says to each org whether the install has it, rendered only
+  when set. The chart renders nothing else for it: the operator
   writes an org's Gateway, EnvoyProxy, routes, Services and NetworkPolicies
   when that org turns the service on, under the ClusterRole rules
   `hack/sync-operator.sh` copies (gateways, tcproutes, udproutes, envoyproxies).

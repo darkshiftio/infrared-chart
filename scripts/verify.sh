@@ -3015,12 +3015,18 @@ if grep -q 'volumeCopies' "$chart/crds/infrared.darkshift.io_products.yaml" && g
 else bad "the Product CRD has no volume backup or volumeCopies status: run make sync-operator"; fi
 
 step "the network service (networkService.mode, ADR 0099)"
-# Empty by default: nothing handed to the operator. Set: its mode, and the
-# operator may write an org's Gateway, routes and EnvoyProxy.
+# Empty by default: nothing handed to the operator or the API. Set: its mode, to
+# both, and the operator may write an org's Gateway, routes and EnvoyProxy.
 helm template infrared "$chart" -n infrared --set networkService.mode=loadBalancer >"$out/network-service.yaml"
 check defaults.yaml "the network service handed to nobody by default" 'INFRARED_NETWORK_SERVICE' 0
-if [[ "$(envv network-service INFRARED_NETWORK_SERVICE)" == loadBalancer ]]; then ok "the mode handed to the operator (INFRARED_NETWORK_SERVICE)"
-else bad "INFRARED_NETWORK_SERVICE is '$(envv network-service INFRARED_NETWORK_SERVICE)', want loadBalancer"; fi
+opnet() {
+  yq -N -r 'select(.kind == "Deployment" and .metadata.name == "infrared-operator") | .spec.template.spec.containers[]
+    | select(.name == "operator") | .env[] | select(.name == "INFRARED_NETWORK_SERVICE") | .value' "$out/network-service.yaml"
+}
+if [[ "$(opnet)" == loadBalancer ]]; then ok "the mode handed to the operator (INFRARED_NETWORK_SERVICE)"
+else bad "the operator's INFRARED_NETWORK_SERVICE is '$(opnet)', want loadBalancer"; fi
+if [[ "$(apienv network-service INFRARED_NETWORK_SERVICE)" == loadBalancer ]]; then ok "and to the API, which tells each org the install has it"
+else bad "the API's INFRARED_NETWORK_SERVICE is '$(apienv network-service INFRARED_NETWORK_SERVICE)', want loadBalancer"; fi
 if helm template infrared "$chart" -n infrared --set networkService.mode=on >/dev/null 2>&1; then bad "a mode that is neither loadBalancer nor nodePort is accepted"
 else ok "a mode that is neither loadBalancer nor nodePort is refused"; fi
 helm template infrared "$chart" -n infrared --set networkService.mode=loadBalancer --set networkService.maxPortsPerOrg=5 >"$out/network-service-cap.yaml"

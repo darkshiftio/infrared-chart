@@ -353,12 +353,17 @@ spec:
                           install's agent gate is on (the chart's operator.agentGate). For a
                           covered Product, this field, rather than Product.spec.gates.work, then
                           says whether an agent's approval may pass its merges. It is the agent's
-                          approval, never a person's. Off, a person passes the merge.
+                          approval, never a person's. It also lets a Product's
+                          spec.approveWithoutReview pass its merges. Off, a person passes the
+                          merge, and neither the agent nor a pass without review does.
                         type: boolean
                       person:
                         description: |-
                           Person names the Products whose merges are a human stage: only a final
-                          approver passes them. all is no Product's name here.
+                          approver's signed record of the commits a merge takes passes it, and
+                          neither the agent, a pass without review nor a merge on the forge does.
+                          A Product the policy does not cover is not held. all is no Product's
+                          name here.
                         items:
                           maxLength: 63
                           pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$

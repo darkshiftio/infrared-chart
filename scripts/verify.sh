@@ -295,6 +295,9 @@ helm template infrared "$chart" -n infrared -f "$chart/ci/storage-layout-values.
 helm template infrared "$chart" -n infrared --set stores.enabled=true,stores.orgLayout.window=2026-11-20T03:00:00Z >"$out/storage-layout-window-off.yaml"
 helm template infrared "$chart" -n infrared --set stores.enabled=true,summaryvideo.store=both >"$out/media-both.yaml"
 helm template infrared "$chart" -n infrared -f "$chart/ci/media-object-store-values.yaml" >"$out/media-object-store.yaml"
+# ...and with the media volume left out of the API's pod (summaryvideo.storage.mount, workspace TODO 678).
+helm template infrared "$chart" -n infrared -f "$chart/ci/media-object-store-values.yaml" \
+  --set summaryvideo.storage.mount=false >"$out/media-unmounted.yaml"
 # A request the org's policy forbids ends Declined by default; false keeps DECLINE handled as
 # BLOCK (operator.declinedOutcomes, ADR 0076).
 helm template infrared "$chart" -n infrared --set operator.declinedOutcomes=false >"$out/declined-outcomes.yaml"
@@ -329,7 +332,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, media-unmounted, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -339,7 +342,7 @@ envs() {
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
     test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes metrics-storage \
-    storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store \
+    storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store media-unmounted \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
 secret() {
@@ -836,6 +839,18 @@ done
 if [[ "$(yq -r 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "infrared-media") | .metadata.annotations["helm.sh/resource-policy"]' "$out/media-object-store.yaml")" == keep ]]; then
   ok "objectStore: the volume's claim is kept until a person deletes it"
 else bad "objectStore: the volume's claim is not kept"; fi
+# summaryvideo.storage.mount false: with no volume of its own nothing holds the API to one
+# node, so a rollout's new pod takes any node with room before the old one stops. The bucket
+# and its keys are the same, and the claim stays.
+if [[ -z "$(media_obj media-unmounted volumes)$(media_obj media-unmounted volumeMounts)" ]] \
+  && [[ -n "$(media_env media-unmounted api)" ]] \
+  && [[ "$(media_env media-unmounted api)" == "$(media_env media-object-store api)" ]]; then
+  ok "storage.mount false: the API has no media volume, and the same bucket and keys"
+else bad "storage.mount false: volume $(media_obj media-unmounted volumes), mount $(media_obj media-unmounted volumeMounts), settings $(media_env media-unmounted api | tr '\n' ' ')"; fi
+check media-unmounted.env "storage.mount false: the API is told of no media folder" '^INFRARED_MEDIA_DIR=' 0
+check media-unmounted.yaml "storage.mount false: the API is placed anywhere" '^            topologyKey: kubernetes\.io/hostname$' 0
+check media-unmounted.yaml "storage.mount false: the API rolls with no pod down" '^      maxUnavailable: 0$' 1
+check media-unmounted.yaml "storage.mount false: the media volume's claim stays" '^  name: infrared-media$' 1
 has defaults.env "a request the policy forbids ends Declined by default" 'INFRARED_DECLINED_OUTCOMES="true"'
 check declined-outcomes.env "DECLINE handled as BLOCK with declinedOutcomes false" '^INFRARED_DECLINED_OUTCOMES=' 0
 has defaults.env "a dead-lettered run nobody retried expires by default" 'INFRARED_DEAD_LETTER_EXPIRY="true"'
@@ -1744,6 +1759,12 @@ else bad "infrared-license's license is not the licence, trimmed"; fi
 check license-existing.yaml "license.existingSecret renders no licence Secret" '^  name: infrared-license$' 0
 check license-existing.yaml "license.existingSecret is handed to the API and the operator" '^            - name: INFRARED_LICENSE_SECRET$' 2
 check license-existing.yaml "as the Secret's name" '^              value: "ci-license"$' 2
+refuse "summaryvideo.storage.mount false fails while the volume keeps the media" \
+  "summaryvideo.storage.mount false leaves the API without its media volume, and summaryvideo.store volume keeps" \
+  --set summaryvideo.storage.mount=false
+refuse "summaryvideo.storage.mount false fails while both keep them" \
+  "summaryvideo.storage.mount false leaves the API without its media volume, and summaryvideo.store both keeps" \
+  --set summaryvideo.storage.mount=false,stores.enabled=true,summaryvideo.store=both
 refuse "license.key with license.existingSecret fails" "license.key and license.existingSecret are two places for the licence" \
   --set-file "license.key=$out/ci-license" --set license.existingSecret=ci-license
 refuse "a license.key that is not a licence fails" "license.key is not an Infrared licence" --set license.key=not-a-licence
@@ -4261,7 +4282,7 @@ refuse "a key of agent.image the chart does not read fails" "at '/agent/image'" 
 refuse "a key of agent the chart does not read fails" "at '/agent'" --set agent.enabled=true
 
 step "kubeconform"
-for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks valkey agent-image agent-image-ghcr umbrella-agent; do
+for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store media-unmounted actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks valkey agent-image agent-image-ghcr umbrella-agent; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

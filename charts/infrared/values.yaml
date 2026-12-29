@@ -1862,8 +1862,9 @@ summaryvideo:
   # once its copy reads back the same size and sha256 (Usage, Storage shows
   # how far it is); objectStore, new files in the bucket alone, the volume
   # mounted read-only and still read for any file not yet verified in the
-  # bucket. Both and objectStore need stores.enabled. Move volume, then both
-  # until the copy is complete, then objectStore; from objectStore, back
+  # bucket, until storage.mount is false. Both and objectStore need
+  # stores.enabled. Move volume, then both until the copy is complete, then
+  # objectStore, then storage.mount false; from objectStore, back
   # through both, which copies what the bucket gained to the volume. Nothing
   # deletes the volume's files: its claim stays until a person deletes it.
   # Volume in every 0.1 release.
@@ -1873,6 +1874,14 @@ summaryvideo:
     size: 5Gi
     # -- Storage class; empty means the cluster's default.
     storageClassName: ""
+    # -- Mount the volume in the API's pod. It is ReadWriteOnce, so while it is mounted
+    # every API pod runs on one node, and a rollout's new pod needs room for a second API
+    # on that node. False leaves it out: the new pod takes any node with room, and the API
+    # rolls out with no gap (see api.strategy). False needs store objectStore: the render
+    # fails without it. Set it once the API's log says "every file on the volume is verified
+    # in the bucket", since a file the bucket lacks is not served any more. The claim and its
+    # files stay until a person deletes the claim, and true mounts it again.
+    mount: true
 
 operator:
   image:
@@ -2115,8 +2124,8 @@ api:
     digest: "sha256:4208afdcd6010405c243707a586a7a42375bcda6cdabf5b1e2870d607e8cc091"
   replicas: 1
   # -- How a new API rolls out. The default starts the new pod beside the old one (on the running
-  # pod's node when the media volume is mounted, see summaryvideo) and stops the old one only once
-  # the new one is ready, so the edge always has a ready pod: it needs a node with room for a
+  # pod's node while the media volume is mounted, see summaryvideo.storage.mount) and stops the old
+  # one only once the new one is ready, so the edge always has a ready pod: it needs a node with room for a
   # second API. On a shape without that room (three e2-highmem-2, as a hosted control plane's),
   # the new pod waits forever as Pending: set `strategy: {type: Recreate}` there (the rollingUpdate
   # block is dropped from the Deployment), and the old pod

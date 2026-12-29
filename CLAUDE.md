@@ -278,7 +278,9 @@ The Helm chart for Infrared (`charts/infrared`), published to
   are (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, each `optional`), which
   the gitops template copies into the release namespace; no template renders
   them. Under `objectStore` the media volume stays mounted, read-only, and its
-  claim kept.
+  claim kept, until `summaryvideo.storage.mount` is false (workspace TODO 678):
+  then no volume, no `INFRARED_MEDIA_DIR` and no node affinity, the claim still
+  rendered, and the render fails under any other store.
 - infrared-docs-internal `docs/home-defense.md` step 5, the metrics' door:
   env `INFRARED_METRICS_AUTH` (`observability.metricsAuth.stage`) and
   `INFRARED_METRICS_TOKEN_AUDIENCE` (`.audience`) on the operator, rendered

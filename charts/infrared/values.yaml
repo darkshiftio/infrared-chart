@@ -237,7 +237,10 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.78: every gateway edge, a
+  # to install from a branch of the template. Here v0.1.80:
+  # KubeContainerWaiting no longer counts a pod that has ended (#140, workspace TODO
+  # 1443); v0.1.79 before it: edge-auth reuses its connections to the API, and a
+  # drain leaves one of its pods (#139); v0.1.78 before it: every gateway edge, a
   # workload cluster's own too, drops a visitor's own copy of the header the
   # sign-in check sets (#138, edge.checkedVisits); v0.1.77 before it: Agent Substrate's
   # egress gateway never dials the cloud's metadata server (#134, workspace TODO 1403) and new
@@ -351,7 +354,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.78
+  templateVersion: v0.1.80
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the

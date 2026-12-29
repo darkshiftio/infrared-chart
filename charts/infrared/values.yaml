@@ -2096,6 +2096,13 @@ operator:
   # it. Off, no plan is asked for and the note is as before. Until the operator reads rollout flags
   # (ADR 0061 decision 9).
   supportFixes: false
+  # -- Resolve a support conversation once it is settled (INFRARED_SUPPORT_SETTLE, operator;
+  # workspace TODO 925): when a customer writes after a person has answered them, the research also
+  # says whether they need anything more, and the operator resolves the conversation when they do
+  # not and nobody has written since, with a private note saying why. The customer is told nothing.
+  # Needs operator.supportResearch: the render fails without it. Off, a conversation stays open
+  # until a person resolves it. Until the operator reads rollout flags (ADR 0061 decision 9).
+  supportSettle: false
   # -- The size of the install's own metrics store (INFRARED_METRICS_STORAGE, operator;
   # infrared-docs-internal ADR 0075, lane H): the gitops template gives it to VMSingle's claim
   # (victoria-metrics-k8s-stack), or on k3s with the stores to the emptyDir VMSingle's data is on.

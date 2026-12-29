@@ -744,6 +744,10 @@
           "type": "boolean",
           "description": "Ask each support research step for a typed plan beside its findings (INFRARED_SUPPORT_FIXES, workspace TODO 750): api, platform, reply and issue actions, each with why, its read, its undo and whether the customer could do it, which the operator lists in the research note under Plan:. Nothing applies them. Needs operator.supportResearch. Off by default: no plan is asked for."
         },
+        "supportSettle": {
+          "type": "boolean",
+          "description": "Resolve a support conversation once it is settled (INFRARED_SUPPORT_SETTLE, workspace TODO 925): after a person has answered the customer, the research also says whether they need anything more, and the operator resolves the conversation when they do not and nobody has written since, with a private note saying why. The customer is told nothing. Needs operator.supportResearch. Off by default: a conversation stays open until a person resolves it."
+        },
         "metricsStorage": {
           "type": "string",
           "pattern": "^$|^[1-9][0-9]*(Mi|Gi|Ti)$",

@@ -570,6 +570,29 @@ spec:
             {{- fail "edgeNodes.gke needs edgeNodes.enabled: a cluster target is an edge node" }}
             {{- end }}
             {{- end }}
+            {{- with .Values.addressBlocks }}
+            {{- if .enabled }}
+            {{- if not .cloudflare.accountID }}
+            {{- fail "addressBlocks.enabled needs addressBlocks.cloudflare.accountID: the Cloudflare account whose rules block an address" }}
+            {{- end }}
+            # Addresses blocked at Cloudflare (addressBlocks, ADR 0133): each
+            # AddressBlock one IP Access rule on this account, written with the
+            # token of this Secret, which is read at each use, and with the
+            # rights of address-blocks-rbac.yaml.
+            - name: INFRARED_ADDRESS_BLOCKS
+              value: "true"
+            - name: INFRARED_ADDRESS_BLOCKS_CLOUDFLARE_ACCOUNT
+              value: {{ .cloudflare.accountID | quote }}
+            - name: INFRARED_ADDRESS_BLOCKS_TOKEN_SECRET
+              value: {{ .cloudflare.tokenSecret | quote }}
+            - name: INFRARED_ADDRESS_BLOCKS_TOKEN_KEY
+              value: {{ .cloudflare.tokenKey | quote }}
+            {{- with .neverBlock }}
+            - name: INFRARED_ADDRESS_BLOCKS_NEVER_BLOCK
+              value: {{ toJson . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
             {{- if eq .Values.tenancy.controlPlane "closed" }}
             {{- if not .Values.tenancy.defaultCluster }}
             {{- fail "tenancy.controlPlane: closed needs tenancy.defaultCluster, the shared workload Cluster tenants' zones move to" }}

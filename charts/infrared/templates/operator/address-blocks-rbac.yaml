@@ -1,0 +1,42 @@
+{{- /*
+Addresses blocked at Cloudflare (addressBlocks.enabled, infrared-docs-internal
+ADR 0133): the operator's rights on AddressBlocks, which are cluster-scoped,
+rendered only while it is on. It deletes an AddressBlock some time after its
+block ended, a verb the bootstrap rule of its ClusterRole never grants. The
+Cloudflare token's Secret is in the release namespace, which the generated
+rules already let it read.
+*/}}
+{{- if .Values.addressBlocks.enabled }}
+{{- $operator := include "infrared.componentName" (dict "root" . "component" "operator") }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $operator }}-address-blocks
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+rules:
+  - apiGroups: [infrared.darkshift.io]
+    resources: [addressblocks]
+    verbs: [get, list, watch, update, patch, delete]
+  - apiGroups: [infrared.darkshift.io]
+    resources: [addressblocks/status]
+    verbs: [get, update, patch]
+  - apiGroups: [infrared.darkshift.io]
+    resources: [addressblocks/finalizers]
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $operator }}-address-blocks
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $operator }}-address-blocks
+subjects:
+  - kind: ServiceAccount
+    name: {{ $operator }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

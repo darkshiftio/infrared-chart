@@ -1,0 +1,12 @@
+# Blocking an attacking address at Cloudflare (infrared-docs-internal ADR
+# 0133): the switch, the account the rules are written on, and the install's
+# own addresses, never blocked.
+addressBlocks:
+  enabled: true
+  cloudflare:
+    accountID: 0123456789abcdef0123456789abcdef
+  neverBlock:
+    - cidr: 198.51.100.0/24
+      name: the office
+    - cidr: 2001:db8:1::/48
+      name: the office's IPv6

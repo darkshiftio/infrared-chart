@@ -817,7 +817,7 @@ spec:
             - name: INFRARED_SUMMARY_VIDEO_GEMINI_SECRET
               value: {{ .Values.summaryvideo.geminiSecret | quote }}
             {{- if .Values.summaryvideo.liveScene }}
-            # A shipped Change's closing scene, Where it's live, replaced as
+            # A shipped Change's closing scene, What's in it, made again as
             # its deployment reaches each new zone (ADR 0084 D7).
             - name: INFRARED_SUMMARY_VIDEO_LIVE_SCENE
               value: "true"

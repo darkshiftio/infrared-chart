@@ -148,6 +148,12 @@ spec:
             - name: INFRARED_EDGE_CHECKED_VISITS
               value: "true"
             {{- end }}
+            {{- with include "infrared.visitorLimit" . }}
+            # How often one visitor may ask at the edge, by the header that holds
+            # a visitor's address (edge.visitorLimit).
+            - name: INFRARED_EDGE_VISITOR_LIMIT
+              value: {{ . | quote }}
+            {{- end }}
             {{- if include "infrared.edgeProofOn" . }}
             # The edge's proof (api.clientAddressProof.enabled, workspace TODO
             # 473, F4): on a Gateway edge with Infrared's own host the operator

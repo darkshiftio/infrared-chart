@@ -319,6 +319,21 @@ request for the API. The API and the operator make it; no template renders it.
 {{- end }}
 
 {{/*
+How often one visitor may ask at a Gateway edge (edge.visitorLimit,
+INFRARED_EDGE_VISITOR_LIMIT): empty without a mode, else the JSON the operator
+reads, with the header that names a visitor, which the render fails without.
+*/}}
+{{- define "infrared.visitorLimit" -}}
+{{- $limit := .Values.edge.visitorLimit }}
+{{- if $limit.mode }}
+{{- if not .Values.api.clientAddressHeader }}
+{{- fail "edge.visitorLimit needs api.clientAddressHeader: the header that names a visitor, which the proxy in front of the edge sets on every request, such as CF-Connecting-IP behind Cloudflare" }}
+{{- end }}
+{{- dict "mode" $limit.mode "header" .Values.api.clientAddressHeader "infrared" (int $limit.infrared) "zones" (int $limit.zones) "spare" (default (list) $limit.spare) | toJson }}
+{{- end }}
+{{- end }}
+
+{{/*
 The private edge (installation.privateEdge, INFRARED_PRIVATE_EDGE;
 infrared-docs-internal ADR 0100 D2): "true" when on, else empty. A Gateway edge
 kept inside the cluster has no tunnel, no public name and no Cloudflare

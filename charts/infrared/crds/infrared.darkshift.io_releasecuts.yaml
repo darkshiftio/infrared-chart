@@ -67,7 +67,10 @@ spec:
           spec:
             description: |-
               ReleaseCutSpec is one release of a Product, as infrared-api writes it when
-              a person cuts it. Every field is set at the cut and never changed.
+              a person cuts it. Every field is set at the cut and never changed. The API
+              server refuses a change to what the cut tags, its productRef, version, bump,
+              deployment and covers, so an approval of the cut's version is an approval
+              of what it tags.
             properties:
               bump:
                 description: |-
@@ -78,6 +81,9 @@ spec:
                 - major
                 - track
                 type: string
+                x-kubernetes-validations:
+                - message: spec.bump is immutable
+                  rule: self == oldSelf
               covers:
                 description: |-
                   Covers are the Releases the cut covers, oldest first: those that
@@ -87,6 +93,9 @@ spec:
                   type: string
                 type: array
                 x-kubernetes-list-type: atomic
+                x-kubernetes-validations:
+                - message: spec.covers is immutable
+                  rule: self == oldSelf
               cutBy:
                 description: |-
                   CutBy is who cut the release, as infrared-api names people (never an
@@ -99,6 +108,9 @@ spec:
                   exactly what runs.
                 minLength: 1
                 type: string
+                x-kubernetes-validations:
+                - message: spec.deployment is immutable
+                  rule: self == oldSelf
               notes:
                 description: |-
                   Notes are the release notes for engineers, Markdown: the forge
@@ -117,6 +129,9 @@ spec:
                 required:
                 - name
                 type: object
+                x-kubernetes-validations:
+                - message: spec.productRef is immutable
+                  rule: self == oldSelf
               title:
                 description: Title is the release's title, as a person edited it.
                 type: string
@@ -139,6 +154,8 @@ spec:
             x-kubernetes-validations:
             - message: a minor or major cut's version is vX.Y.0
               rule: self.bump == 'track' || self.version.endsWith('.0')
+            - message: spec.covers is immutable
+              rule: has(self.covers) == has(oldSelf.covers)
           status:
             description: |-
               ReleaseCutStatus is the observed state of a ReleaseCut. Each step of the

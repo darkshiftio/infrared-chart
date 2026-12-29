@@ -273,8 +273,9 @@ spec:
                   ApprovalPolicy is the org's approval policy: the stages of its Products'
                   work that only a final approver passes, and who passes a merge. Unset,
                   the policy is off and the Products' human gates work as they always
-                  have. Nothing reads it yet: the checks and the stages that enforce it
-                  come in later releases.
+                  have. The operator holds a covered Product's human-stage zones and final
+                  cuts until a final approver's signed record counts; its merges, spend
+                  and announcements come in a later release.
                 properties:
                   approvers:
                     description: |-

@@ -142,6 +142,12 @@ spec:
             - name: INFRARED_EDGE_WORKLOAD_CLUSTERS
               value: "true"
             {{- end }}
+            {{- if .Values.edge.checkedVisits }}
+            # A zone behind sign-in answers only a visit the sign-in check let
+            # in (edge.checkedVisits).
+            - name: INFRARED_EDGE_CHECKED_VISITS
+              value: "true"
+            {{- end }}
             {{- if include "infrared.edgeProofOn" . }}
             # The edge's proof (api.clientAddressProof.enabled, workspace TODO
             # 473, F4): on a Gateway edge with Infrared's own host the operator

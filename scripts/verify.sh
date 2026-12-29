@@ -3833,6 +3833,13 @@ check defaults.env "no workload clusters' edges by default" '^INFRARED_EDGE_WORK
 if [[ "$(added private-edge-off zone-edges)" == 'INFRARED_EDGE_WORKLOAD_CLUSTERS="true"' ]]; then
   ok "edge.workloadClusters adds INFRARED_EDGE_WORKLOAD_CLUSTERS to the operator, and nothing else"
 else bad "edge.workloadClusters adds otherwise: $(added private-edge-off zone-edges | tr '\n' ' ')"; fi
+# A zone behind sign-in answers only a visit the check let in
+# (edge.checkedVisits): off by default, one variable when on.
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${edge_gateway[@]}" --set edge.checkedVisits=true >"$out/checked-visits.yaml"
+check defaults.env "zones leave the sign-in check to the edge by default" '^INFRARED_EDGE_CHECKED_VISITS=' 0
+if [[ "$(added private-edge-off checked-visits)" == 'INFRARED_EDGE_CHECKED_VISITS="true"' ]]; then
+  ok "edge.checkedVisits adds INFRARED_EDGE_CHECKED_VISITS to the operator, and nothing else"
+else bad "edge.checkedVisits adds otherwise: $(added private-edge-off checked-visits | tr '\n' ' ')"; fi
 # The CRDs, from the operator that reads them (infrared-operator api/v0.158.0):
 # the Installation's spec.privateEdge, the Cluster's spec.register, which
 # cannot change, the ConformanceSuite's spec.install with spec.workload

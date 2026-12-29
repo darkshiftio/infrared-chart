@@ -386,7 +386,8 @@ builds:
   # -- Where the kpack builds of every Product run (INFRARED_BUILD_PLACEMENT, operator, as JSON):
   # a node selector, tolerations and resources the operator writes into each kpack Image's
   # spec.build, the Images already in the gitops repos included, so builds keep off the nodes
-  # Infrared runs on, e.g. a node pool of their own. Empty: the scheduler places builds anywhere.
+  # Infrared runs on, e.g. a node pool of their own. The Jobs that fill the steps' Go build caches
+  # (runner.goCache) go there too. Empty: the scheduler places builds anywhere.
   # It also takes `runtimeClassName`, e.g. `gvisor` for GKE Sandbox on a hosted plane (ADR 0066
   # D5), which kpack copies to each build's pod; left out, builds run as before.
   placement:
@@ -1858,6 +1859,12 @@ summaryvideo:
   # -- Secret in the release namespace with the platform Gemini key (key api-key)
   # that voices the narration. Not created by the chart.
   geminiSecret: gemini-api
+  # -- Where the videos' Jobs run (INFRARED_SUMMARY_VIDEO_PLACEMENT, operator, as JSON): a node
+  # selector, tolerations, `runtimeClassName`, and the resources of the two containers that work,
+  # e.g. `{nodeSelector: {pool: agents}, resources: {requests: {cpu: "1"}}}`. A video draws its
+  # frames on one to two CPUs for minutes, so beside Infrared's own services it can starve them.
+  # Not Spot nodes: a video whose node goes fails. Empty: the scheduler places them anywhere.
+  placement: {}
   # -- Replace a shipped Change's closing scene, "Where it's live", each time the
   # deployment carrying it runs Healthy in a new zone, without remaking the video
   # (INFRARED_SUMMARY_VIDEO_LIVE_SCENE, operator; infrared-docs-internal ADR 0084

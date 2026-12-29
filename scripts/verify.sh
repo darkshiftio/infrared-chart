@@ -282,6 +282,10 @@ helm template infrared "$chart" -n infrared --set summaryvideo.liveScene=true,su
 # Up to two list scenes a video open on a picture (summaryvideo.illustrations).
 helm template infrared "$chart" -n infrared --set summaryvideo.illustrations=true >"$out/illustrations.yaml"
 helm template infrared "$chart" -n infrared --set summaryvideo.illustrations=true,summaryvideo.enabled=false >"$out/illustrations-no-videos.yaml"
+# The videos' Jobs on nodes of the install's choice (summaryvideo.placement, workspace TODO 1426).
+video_placement=(--set-json 'summaryvideo.placement={"nodeSelector":{"darkshift.io/pool":"agents"},"tolerations":[{"key":"darkshift.io/pool","operator":"Equal","value":"ci","effect":"NoSchedule"}],"resources":{"requests":{"cpu":"1"}}}')
+helm template infrared "$chart" -n infrared "${video_placement[@]}" >"$out/video-placement.yaml"
+helm template infrared "$chart" -n infrared "${video_placement[@]}" --set summaryvideo.enabled=false >"$out/video-placement-no-videos.yaml"
 # One path per org and kind in every store, and the storage policies
 # (infrared-docs-internal ADR 0087): as an install turns them on, and without
 # the stores. And where the API keeps its videos and pictures
@@ -3246,6 +3250,15 @@ for key in tenancy.tenantPods.placement.resources.limits.memory=1Gi tenancy.quot
   if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the schema took $key"
   else ok "the schema refuses $key"; fi
 done
+# The videos' placement reaches the operator as the JSON it reads, and by
+# default, or with videos off, the operator is told nothing new.
+if [[ "$(openv video-placement INFRARED_SUMMARY_VIDEO_PLACEMENT)" == '{"nodeSelector":{"darkshift.io/pool":"agents"},"resources":{"requests":{"cpu":"1"}},"tolerations":[{"effect":"NoSchedule","key":"darkshift.io/pool","operator":"Equal","value":"ci"}]}' ]] \
+  && ! grep -q INFRARED_SUMMARY_VIDEO_PLACEMENT "$out/defaults.yaml" "$out/video-placement-no-videos.yaml"; then
+  ok "summaryvideo.placement reaches the operator as JSON, and is absent by default and without videos"
+else bad "INFRARED_SUMMARY_VIDEO_PLACEMENT is '$(openv video-placement INFRARED_SUMMARY_VIDEO_PLACEMENT)', or it is there by default or without videos"; fi
+if helm template infrared "$chart" -n infrared --set summaryvideo.placement.runtimeClassName=Not_A_Name >/dev/null 2>&1; then
+  bad "summaryvideo.placement.runtimeClassName=Not_A_Name rendered"
+else ok "the schema refuses a videos' placement whose runtime class is no name"; fi
 # A placement's runtime class (ADR 0066 D5) reaches builds and steps; left
 # out, their placements are what they were.
 helm template infrared "$chart" -n infrared --set builds.placement.runtimeClassName=gvisor --set runner.placement.runtimeClassName=gvisor \

@@ -624,6 +624,15 @@ address to the gitops template, which runs the registry. Empty, the default,
 renders nothing and changes nothing. As with the stores, the gitops repo's
 `infrared` Application has to carry it once Argo CD adopts the release.
 
+A Product's builds keep a cache there, as an image beside the Product's own,
+tagged `cache` or `cache-<something>`. `registry.buildCacheLimit`, such as `2Gi`,
+is how large one may grow: once an hour the operator deletes a cache that is
+larger, and an event on the Organization (`BuildCacheDeleted`) says which. The
+Product's next build makes a new cache and takes longer once. Set it well above
+what a build makes from nothing, or the cache goes after every build. After
+adoption it belongs in the install's values file, as `api.flags` does, since the
+`infrared` Application does not carry it.
+
 ## Backups
 
 Each backup is one artifact, `<prefix>/backups/<stamp>.irbackup`, encrypted with
@@ -1105,6 +1114,7 @@ only after the pin to a chart with `api.flags` is Synced.
 | `builds.placement` | `{nodeSelector: {}, tolerations: [], resources: {}}` | Where every Product's kpack builds run (`INFRARED_BUILD_PLACEMENT`, operator, as JSON): the node selector, tolerations and resources the operator writes into each kpack Image's `spec.build`, and `runtimeClassName` (e.g. `gvisor` for GKE Sandbox, ADR 0066 D5), which kpack copies to each build's pod; left out, builds run as before |
 | `registry.address` | `""` | The install's own registry, host and port with no scheme (`INFRARED_REGISTRY`, operator and API). See "The install's own registry" |
 | `registry.retention.untaggedAfter` / `.keepTags` / `.keepNewest` / `.gcInterval` / `.gcDelay` | `""` / `[]` / `0` / `""` / `""` | Zot's retention and garbage collection (`INFRARED_REGISTRY_RETENTION`, operator, JSON); each empty one keeps the gitops template's: `24h`, `["^v[0-9]"]`, `10`, `1h`, `1h`. See "Backups" |
+| `registry.buildCacheLimit` | `""` | How large a Product's build cache may grow in the install's registry, in `Mi` or `Gi`, such as `2Gi` (`INFRARED_BUILD_CACHE_LIMIT`, operator, rendered only when set): once an hour the operator deletes a larger one, and the next build makes a new one. Needs `registry.address`. Empty: no limit. See "The install's own registry" |
 | `backup.recipients` | `[]` | age recipients (`age1...`, public keys) each backup is encrypted to; empty makes no backup. Seeds `spec.backup` (`INFRARED_COPIES`). See "Backups" |
 | `backup.prefix` | `""` | The path everything is kept under in the backup bucket, with the bucket only; empty: `managementCluster.name` (`INFRARED_BACKUP`). See "Backups" |
 | `backup.schedule` / `.mirror.schedule` | `""` / `""` | A backup, by the operator's CronJob `infrared-backup`, and the buckets' mirror to the backup bucket: five cron fields, UTC; empty: `5 * * * *`, `17 * * * *` (`INFRARED_COPIES`) |

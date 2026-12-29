@@ -1624,6 +1624,11 @@
               "description": "How long after its last use a blob may be collected; empty: 1h."
             }
           }
+        },
+        "buildCacheLimit": {
+          "type": "string",
+          "pattern": "^([1-9][0-9]*(Mi|Gi))?$",
+          "description": "How large a Product's build cache may grow in the registry, a whole number of Mi or Gi such as 2Gi (INFRARED_BUILD_CACHE_LIMIT); a larger one is deleted within the hour and the next build makes a new one. Needs address. Empty: no limit."
         }
       }
     },

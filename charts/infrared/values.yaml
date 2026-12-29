@@ -423,6 +423,13 @@ registry:
     gcInterval: ""
     # -- How long a blob stays after its last use before it may be collected, e.g. `1h`. Empty: `1h`.
     gcDelay: ""
+  # -- How large a Product's build cache may grow in this registry, in Mi or
+  # Gi, e.g. `2Gi` (INFRARED_BUILD_CACHE_LIMIT, operator, rendered only when
+  # set). Once an hour the operator deletes a cache that is larger; the
+  # Product's next build makes a new one and takes longer once. Set it well
+  # above what a build makes from nothing, or the cache goes after every build.
+  # Needs address. Empty: no limit.
+  buildCacheLimit: ""
 
 stores:
   # -- Install the platform's stores through the gitops template: one Postgres

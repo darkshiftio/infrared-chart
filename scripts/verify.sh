@@ -3404,6 +3404,29 @@ if [[ "$(rules_on defaults kpack.io)" == *builds* ]] && [[ "$(rules_on defaults 
   ok "the operator may read kpack's Builds and the volumes"
 else bad "the operator's ClusterRole lacks the caps' rules: $(rules_on defaults kpack.io) $(rules_on defaults '')"; fi
 
+step "a build cache's limit (registry.buildCacheLimit; workspace TODO 1078)"
+# Empty by default: nothing handed to the operator. Set: one variable, the size
+# as given, to the operator alone, and no object of its own. The operator
+# refuses to start on a size it cannot read, or on one under 1Mi, as a number
+# without its unit is, so the schema refuses it first.
+own_registry=(--set registry.address=10.43.0.50:5000)
+helm template infrared "$chart" -n infrared --include-crds "${own_registry[@]}" >"$out/own-registry.yaml"
+helm template infrared "$chart" -n infrared --include-crds "${own_registry[@]}" --set registry.buildCacheLimit=2Gi >"$out/cache-limit.yaml"
+check own-registry.yaml "INFRARED_BUILD_CACHE_LIMIT handed to nobody by default" INFRARED_BUILD_CACHE_LIMIT 0
+check cache-limit.yaml "INFRARED_BUILD_CACHE_LIMIT handed on once" 'name: INFRARED_BUILD_CACHE_LIMIT$' 1
+if [[ "$(openv cache-limit INFRARED_BUILD_CACHE_LIMIT)" == "2Gi" ]]; then ok "the limit handed to the operator as given"
+else bad "INFRARED_BUILD_CACHE_LIMIT is '$(openv cache-limit INFRARED_BUILD_CACHE_LIMIT)'"; fi
+if [[ "$(objects cache-limit)" == "$(objects own-registry)" ]]; then ok "the limit renders no object of its own"
+else bad "the limit renders objects of its own: $(diff <(objects own-registry) <(objects cache-limit) | tr '\n' ' ')"; fi
+if helm lint --strict "$chart" "${install[@]}" "${own_registry[@]}" --set registry.buildCacheLimit=512Mi >"$out/lint.log" 2>&1; then
+  ok "lint install with a build cache's limit"
+else cat "$out/lint.log"; bad "lint install with a build cache's limit"; fi
+refuse "a build cache's limit without the install's registry fails" "registry.buildCacheLimit needs registry.address" \
+  --set registry.buildCacheLimit=2Gi
+for size in 2 0Gi -2Gi 1.5Gi 2GiB 512Ki lots; do
+  refuse "a build cache's limit of $size fails" "at '/registry/buildCacheLimit'" "${own_registry[@]}" --set-string "registry.buildCacheLimit=$size"
+done
+
 step "Dockerfile builds (operator.dockerfileBuilds; infrared-docs-internal ADR 0123)"
 # Off by default: nothing handed to the operator, so a repo with a Dockerfile
 # builds with kpack, as today. On: one variable, the compact JSON the operator

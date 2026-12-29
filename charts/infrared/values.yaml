@@ -777,6 +777,52 @@ edgeNodes:
   # account and the rest).
   gkeVariables: {}
 
+# Blocking an attacking address (infrared-docs-internal ADR 0133): an
+# AddressBlock is one address, or one small range, that the operator blocks at
+# Cloudflare on every site of one account, by one IP Access rule, until a time
+# or until somebody unblocks it. A platform admin writes one in Infrared, or
+# the install's gitops repository holds it. Off: the operator never reads an
+# AddressBlock.
+addressBlocks:
+  # -- Block addresses at Cloudflare (INFRARED_ADDRESS_BLOCKS, operator and
+  # API; an operator image with the AddressBlock reconciler, which an older one
+  # ignores), with the operator's rights of
+  # templates/operator/address-blocks-rbac.yaml, rendered only now. Needs
+  # cloudflare.accountID: the render fails without it. Each rule's note names
+  # the install, managementCluster.name, and the operator changes and deletes
+  # the rules that name its own alone. So two installs that block on one
+  # Cloudflare account need two names, or each removes the other's rules, and a
+  # copy restored beside its original keeps this off. Off: the reconciler is
+  # not registered, no right is rendered, and nothing of it runs; the rules
+  # already written stay at Cloudflare and their AddressBlocks keep their
+  # finalizers, so end every block before turning it off, naming another
+  # account or renaming the install. What people see of it is infrared-api's
+  # rollout flag `addressBlocks` (api.flags), which an AddressBlock applied by
+  # hand does not need.
+  enabled: false
+  cloudflare:
+    # -- The id of the Cloudflare account whose rules block an address
+    # (INFRARED_ADDRESS_BLOCKS_CLOUDFLARE_ACCOUNT, operator and API), the one
+    # the install's sites are on: 32 digits and letters from a to f, in quotes.
+    accountID: ""
+    # -- The Secret in the release namespace that holds the Cloudflare token
+    # (INFRARED_ADDRESS_BLOCKS_TOKEN_SECRET, operator alone), read at each use,
+    # so a new token needs no restart. The install writes it there: no template
+    # does. The token is one of its own, never the DNS one, with one permission
+    # on the account, Account Firewall Access Rules Write.
+    tokenSecret: infrared-platform-tokens
+    # -- The token's key in that Secret (INFRARED_ADDRESS_BLOCKS_TOKEN_KEY,
+    # operator alone).
+    tokenKey: cloudflare-address-blocks-token
+  # -- What this install never blocks (INFRARED_ADDRESS_BLOCKS_NEVER_BLOCK,
+  # operator and API, one JSON list, rendered only when set): each an address
+  # or a range of any size, and whose it is, e.g.
+  # [{cidr: 198.51.100.0/24, name: the office}]. An address or a range that
+  # overlaps one is refused, whichever holds the other, and one that is blocked
+  # already is unblocked. Private, reserved and documentation addresses and
+  # Cloudflare's own are refused everywhere, with no entry here.
+  neverBlock: []
+
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by
 # default, so an install that sets none behaves as before.

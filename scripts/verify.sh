@@ -82,7 +82,7 @@ install_gcs=(-f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/install-values.yaml"
   --set backup.postgres.archive=false)
 
 step "helm lint"
-for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml ci/billing-values.yaml; do
+for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml ci/billing-values.yaml ci/address-blocks-values.yaml; do
   if helm lint --strict "$chart" ${v:+-f "$chart/$v"} >"$out/lint.log" 2>&1; then
     ok "lint ${v:-defaults}"
   else
@@ -4061,6 +4061,73 @@ refuse "an input for cluster targets that is not a string fails" "at '/edgeNodes
 refuse "an input for cluster targets that is no OpenTofu name fails" "invalid propertyName 'bad name'" \
   --set 'edgeNodes.gkeVariables.bad\ name=x'
 
+# Blocking an attacking address (addressBlocks, infrared-docs-internal ADR
+# 0133): off by default, no variable and no right, whatever else is set. On,
+# the switch, the account and the never-block list on the operator and the API,
+# where the Cloudflare token is on the operator alone, and a ClusterRole on
+# AddressBlocks, with delete, bound to the operator's ServiceAccount; nothing
+# else of the render changes. The API needs no right for it: it already writes
+# every Infrared kind, and reads the release namespace's Secrets, the alert
+# webhook's infrared-security-alert-webhook among them (asserted under
+# "identity"). On without the account fails, and so does a setting the operator
+# would stop at start on.
+step "addresses blocked at Cloudflare (addressBlocks; infrared-docs-internal ADR 0133, workspace TODO 1410)"
+blocks_account=0123456789abcdef0123456789abcdef
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" >"$out/address-blocks-off.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" -f "$chart/ci/address-blocks-values.yaml" \
+  --set addressBlocks.enabled=false >"$out/address-blocks-off-set.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" -f "$chart/ci/address-blocks-values.yaml" >"$out/address-blocks.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" --set addressBlocks.enabled=true \
+  --set-string "addressBlocks.cloudflare.accountID=$blocks_account" --set addressBlocks.cloudflare.tokenSecret=ci-cloudflare \
+  --set addressBlocks.cloudflare.tokenKey=ci.token >"$out/address-blocks-bare.yaml"
+check defaults.yaml "no address is blocked by default: no variable and no right" 'INFRARED_ADDRESS_BLOCKS|-address-blocks$' 0
+if cmp -s "$out/address-blocks-off.yaml" "$out/address-blocks-off-set.yaml"; then ok "addressBlocks off renders nothing, whatever else is set"
+else bad "addressBlocks off renders: $(added address-blocks-off address-blocks-off-set | tr '\n' ' ')"; fi
+# block_vars <render> <Deployment>: its variables for address blocks, in order.
+block_vars() { yq -N -r "select(.kind == \"Deployment\" and .metadata.name == \"$2\") | .spec.template.spec.containers[0].env[]
+  | select(.name | test(\"^INFRARED_ADDRESS_BLOCKS\")) | .name + \"=\" + .value" "$out/$1.yaml"; }
+blocks_never='INFRARED_ADDRESS_BLOCKS_NEVER_BLOCK=[{"cidr":"198.51.100.0/24","name":"the office"},{"cidr":"2001:db8:1::/48","name":"the office'"'"'s IPv6"}]'
+if [[ "$(block_vars address-blocks infrared-operator)" == "INFRARED_ADDRESS_BLOCKS=true
+INFRARED_ADDRESS_BLOCKS_CLOUDFLARE_ACCOUNT=$blocks_account
+INFRARED_ADDRESS_BLOCKS_TOKEN_SECRET=infrared-platform-tokens
+INFRARED_ADDRESS_BLOCKS_TOKEN_KEY=cloudflare-address-blocks-token
+$blocks_never" ]]; then ok "on, the operator gets the switch, the account, where the token is and the never-block list as JSON"
+else bad "the operator's variables for address blocks are: $(block_vars address-blocks infrared-operator | tr '\n' ' ')"; fi
+if [[ "$(block_vars address-blocks infrared-api)" == "INFRARED_ADDRESS_BLOCKS=true
+INFRARED_ADDRESS_BLOCKS_CLOUDFLARE_ACCOUNT=$blocks_account
+$blocks_never" ]]; then ok "on, the API gets the same but where the token is"
+else bad "the API's variables for address blocks are: $(block_vars address-blocks infrared-api | tr '\n' ' ')"; fi
+if [[ "$(block_vars address-blocks-bare infrared-operator)" == "INFRARED_ADDRESS_BLOCKS=true
+INFRARED_ADDRESS_BLOCKS_CLOUDFLARE_ACCOUNT=$blocks_account
+INFRARED_ADDRESS_BLOCKS_TOKEN_SECRET=ci-cloudflare
+INFRARED_ADDRESS_BLOCKS_TOKEN_KEY=ci.token" ]]; then ok "another Secret and key are handed on, and no never-block list unless set"
+else bad "with another Secret the operator gets: $(block_vars address-blocks-bare infrared-operator | tr '\n' ' ')"; fi
+if [[ "$(diff <(objects address-blocks-off) <(objects address-blocks) | grep '^[<>]')" == "> ClusterRole//infrared-operator-address-blocks
+> ClusterRoleBinding//infrared-operator-address-blocks" ]]; then ok "on, a ClusterRole and its binding are the only new objects"
+else bad "address blocks change the objects: $(diff <(objects address-blocks-off) <(objects address-blocks) | tr '\n' ' ')"; fi
+if [[ "$(yq -N -r 'select(.kind == "ClusterRole" and .metadata.name == "infrared-operator-address-blocks") | .rules[] |
+    (.apiGroups[0] + "/" + .resources[0] + ": " + (.verbs | join(",")))' "$out/address-blocks.yaml")" == "infrared.darkshift.io/addressblocks: get,list,watch,update,patch,delete
+infrared.darkshift.io/addressblocks/status: get,update,patch
+infrared.darkshift.io/addressblocks/finalizers: update" ]]; then ok "the operator's rights on AddressBlocks, with delete, and on nothing else"
+else bad "the operator's rights for address blocks are: $(yq -N 'select(.kind == "ClusterRole" and .metadata.name == "infrared-operator-address-blocks") | .rules' "$out/address-blocks.yaml" | tr '\n' ' ')"; fi
+if [[ "$(yq -N -r 'select(.kind == "ClusterRoleBinding" and .metadata.name == "infrared-operator-address-blocks") |
+    .roleRef.kind + "/" + .roleRef.name + " to " + .subjects[0].kind + " " + .subjects[0].namespace + "/" + .subjects[0].name + ", " + (.subjects | length | tostring)' \
+    "$out/address-blocks.yaml")" == "ClusterRole/infrared-operator-address-blocks to ServiceAccount infrared/infrared-operator, 1" ]]; then ok "bound to the operator's ServiceAccount alone"
+else bad "the binding for address blocks binds otherwise"; fi
+if [[ "$(crd_at addressblocks '.properties.spec.required')" == '["address","reason"]' ]] &&
+   [[ "$(crd_at addressblocks '.properties.status.properties | keys | sort')" == '["blockedAt","conditions","endedAt","message","observedGeneration","phase","ruleID"]' ]]; then
+  ok "the AddressBlock CRD, from the operator that reads it"
+else bad "the AddressBlock CRD is missing or another operator's (run hack/sync-operator.sh)"; fi
+blocks_on=(--set addressBlocks.enabled=true --set-string "addressBlocks.cloudflare.accountID=$blocks_account")
+refuse "addressBlocks.enabled without the Cloudflare account fails" "addressBlocks.enabled needs addressBlocks.cloudflare.accountID" --set addressBlocks.enabled=true
+refuse "a Cloudflare account by its name, not its id, fails" "at '/addressBlocks/cloudflare/accountID'" --set addressBlocks.cloudflare.accountID=darkshift
+refuse "no Secret for the Cloudflare token fails" "at '/addressBlocks/cloudflare/tokenSecret'" "${blocks_on[@]}" --set addressBlocks.cloudflare.tokenSecret=
+refuse "no key for the Cloudflare token fails" "at '/addressBlocks/cloudflare/tokenKey'" "${blocks_on[@]}" --set addressBlocks.cloudflare.tokenKey=
+refuse "an address never blocked with nobody's name fails" "missing property 'name'" "${blocks_on[@]}" --set 'addressBlocks.neverBlock[0].cidr=198.51.100.0/24'
+refuse "a host name on the never-block list fails" "at '/addressBlocks/neverBlock/0/cidr'" "${blocks_on[@]}" \
+  --set 'addressBlocks.neverBlock[0].cidr=office.example.com,addressBlocks.neverBlock[0].name=the office'
+refuse "the token itself as a value fails" "at '/addressBlocks/cloudflare'" "${blocks_on[@]}" --set addressBlocks.cloudflare.token=ci-token
+
 step "the approvals role (operator.agentGate; infrared-docs-internal ADR 0115, workspace TODO 1027)"
 # The CRDs, from the operator that reads them (infrared-operator api/v0.183.0): without these
 # fields the API server would drop what the catalog, the API and the operator write. The agent
@@ -4194,7 +4261,7 @@ refuse "a key of agent.image the chart does not read fails" "at '/agent/image'" 
 refuse "a key of agent the chart does not read fails" "at '/agent'" --set agent.enabled=true
 
 step "kubeconform"
-for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry valkey agent-image agent-image-ghcr umbrella-agent; do
+for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks valkey agent-image agent-image-ghcr umbrella-agent; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

@@ -522,6 +522,21 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- with .Values.addressBlocks }}
+            {{- if .enabled }}
+            # Addresses blocked at Cloudflare (addressBlocks, ADR 0133): the API
+            # writes AddressBlocks, and refuses first what the operator would.
+            # Only the operator is told where the Cloudflare token is.
+            - name: INFRARED_ADDRESS_BLOCKS
+              value: "true"
+            - name: INFRARED_ADDRESS_BLOCKS_CLOUDFLARE_ACCOUNT
+              value: {{ .cloudflare.accountID | quote }}
+            {{- with .neverBlock }}
+            - name: INFRARED_ADDRESS_BLOCKS_NEVER_BLOCK
+              value: {{ toJson . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.api.requestFiles }}
             # Files on a request (api.requestFiles, ADR 0103): the org's quota and
             # the days a request's files are kept once its Change ends.

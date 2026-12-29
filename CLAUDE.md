@@ -409,6 +409,26 @@ The Helm chart for Infrared (`charts/infrared`), published to
   target's Cluster and builds it through the org's cloud account under the
   generated rules, and reads and retires the node's tailnet key under
   `edge-nodes-rbac.yaml`'s Role, as for a VM.
+- infrared-docs-internal ADR 0133, blocking an attacking address (workspace TODO
+  1410): env `INFRARED_ADDRESS_BLOCKS` (`addressBlocks.enabled`),
+  `INFRARED_ADDRESS_BLOCKS_CLOUDFLARE_ACCOUNT` (`addressBlocks.cloudflare.accountID`)
+  and, only when set too, `INFRARED_ADDRESS_BLOCKS_NEVER_BLOCK`
+  (`addressBlocks.neverBlock`, `toJson`, a list of `{"cidr", "name"}`) on the
+  operator and the API, only when enabled, and on the operator alone
+  `INFRARED_ADDRESS_BLOCKS_TOKEN_SECRET` and `INFRARED_ADDRESS_BLOCKS_TOKEN_KEY`
+  (`addressBlocks.cloudflare.tokenSecret`, `.tokenKey`): the API is never told
+  where the Cloudflare token is. Enabled without the account fails the render. The
+  operator stops at start on a setting it cannot use, so the schema refuses the
+  same shapes first. `templates/operator/address-blocks-rbac.yaml`, rendered only
+  when enabled: a ClusterRole on `addressblocks` (with `delete`, which the
+  operator's bootstrap rule never grants), their status and finalizers, bound to
+  the operator's ServiceAccount; no generated rule, since the reconciler carries no
+  kubebuilder marker. The operator's rules at Cloudflare name the install by
+  `INFRARED_CLUSTER_NAME`. No template writes the token's key, nor the Secret
+  `infrared-security-alert-webhook` (key `token`), the alert webhook's own token,
+  which the API reads under the rule on Secrets it already had. The CRD comes with
+  `make sync-operator`. The rollout flag `addressBlocks` is infrared-api's, set in
+  `api.flags` and never here.
 - infrared-docs-internal ADR 0122, Valkey, the API's shared cache, one value
   for both sides, `cache.valkey.enabled`, rendered only when true. On the
   operator, env `INFRARED_CACHE_VALKEY`; the operator stops at start on any

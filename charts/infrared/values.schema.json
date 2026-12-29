@@ -3290,6 +3290,10 @@
             },
             "storageClassName": {
               "type": "string"
+            },
+            "mount": {
+              "type": "boolean",
+              "description": "Mount the media volume in the API's pod, which holds every API pod to one node (it is ReadWriteOnce). False, only with store objectStore, lets the API roll onto any node; its claim stays."
             }
           }
         }

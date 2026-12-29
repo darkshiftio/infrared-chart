@@ -11,8 +11,14 @@
 {{- if and (ne $store "volume") (not .Values.summaryvideo.enabled) }}
 {{- fail (printf "summaryvideo.store %s copies the API's media volume into the bucket media, and summaryvideo.enabled is false: there is no volume and no video; set summaryvideo.store back to volume" $store) }}
 {{- end }}
+{{- /* Whether the API's pod has the media volume: unless summaryvideo.storage.mount
+is false, which leaves the API's files in the bucket media alone. */}}
+{{- $mountMedia := and .Values.summaryvideo.enabled (ne (toString .Values.summaryvideo.storage.mount) "false") }}
+{{- if and .Values.summaryvideo.enabled (not $mountMedia) (ne $store "objectStore") }}
+{{- fail (printf "summaryvideo.storage.mount false leaves the API without its media volume, and summaryvideo.store %s keeps the videos and pictures on it: move them into the stores' bucket media first, with both until every file is verified there, then objectStore (infrared-docs-internal ADR 0087 D7)" $store) }}
+{{- end }}
 {{- $c := .Values.api }}
-{{- if .Values.summaryvideo.enabled }}
+{{- if $mountMedia }}
 {{- /* The media volume is the disk's own (root's on GKE's persistent disks): an
 fsGroup makes it the pod's group's to write, whatever uid the image runs as. */}}
 {{- $c = deepCopy .Values.api }}
@@ -28,14 +34,14 @@ volume beside it and takes requests before the old pod stops. */}}
 {{- $ctx := dict "root" . "c" $c "component" "api" }}
 {{- $volumes := list }}
 {{- $mounts := list }}
-{{- if .Values.summaryvideo.enabled }}
+{{- if $mountMedia }}
 {{- $volumes = append $volumes (dict "name" "media" "persistentVolumeClaim" (dict "claimName" (include "infrared.componentName" (dict "root" . "component" "media")))) }}
 {{- if eq $store "objectStore" }}
 {{- /* objectStore (infrared-docs-internal ADR 0087 D7): new files go to the
 bucket media alone, and the volume stays mounted, read-only, so the API still
 reads any file whose copy it has not verified in the bucket, and nothing
-writes or deletes there; its claim stays until a person deletes it, after a
-release that stops mounting it. */}}
+writes or deletes there. summaryvideo.storage.mount false stops mounting it once
+every file is verified; its claim stays until a person deletes it. */}}
 {{- $mounts = append $mounts (dict "name" "media" "mountPath" "/var/lib/infrared/media" "readOnly" true) }}
 {{- else }}
 {{- $mounts = append $mounts (dict "name" "media" "mountPath" "/var/lib/infrared/media") }}
@@ -112,8 +118,8 @@ spec:
   replicas: {{ $c.replicas }}
   revisionHistoryLimit: 3
   # By default a rollout starts the new pod and stops the old one only once the
-  # new one is ready, so the edge always has a ready pod (with the media volume,
-  # the new pod goes to the same node: see the affinity above); api.strategy
+  # new one is ready, so the edge always has a ready pod (with the media volume
+  # mounted, the new pod goes to the same node: see the affinity above); api.strategy
   # chooses Recreate where no node has room for a second API (its rollingUpdate
   # block is left out then: the API server refuses one beside Recreate).
   strategy:
@@ -376,8 +382,10 @@ spec:
               value: {{ trimSuffix "/" . | quote }}
             {{- end }}
             {{- if .Values.summaryvideo.enabled }}
+            {{- if $mountMedia }}
             - name: INFRARED_MEDIA_DIR
               value: /var/lib/infrared/media
+            {{- end }}
             # Settings, Install features, says whether this Secret has the Gemini key.
             - name: INFRARED_SUMMARY_VIDEO_GEMINI_SECRET
               value: {{ .Values.summaryvideo.geminiSecret | quote }}

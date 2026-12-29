@@ -579,12 +579,12 @@ substrate:
 # The network service (infrared-docs-internal ADR 0099): TCP and UDP ports for
 # apps that are not websites, through an entry each org has to itself.
 networkService:
-  # -- How traffic reaches an org's entry (INFRARED_NETWORK_SERVICE, operator;
-  # infrared-operator api/v0.160.0): `loadBalancer`, a load balancer the cloud
+  # -- How traffic reaches an org's entry (INFRARED_NETWORK_SERVICE, operator
+  # and API; infrared-operator api/v0.160.0): `loadBalancer`, a load balancer the cloud
   # makes for each org that turns the service on, which bills for as long as
   # that org has a port; or `nodePort`, ports on the nodes, for an install
   # whose nodes can be reached. Empty: the install does not have the service,
-  # no org's ports are served, and an org that asks is told so. Setting it
+  # no org's ports are served, and Settings offers it to nobody. Setting it
   # makes nothing by itself: an org admin turns the service on for the org
   # (the Organization's spec.networkService.enabled), and its entry is made
   # with the first port one of its zones claims and deleted with the last.
@@ -622,8 +622,8 @@ networkService:
 zoneVolumeBackups:
   # -- Make copies (INFRARED_ZONE_VOLUME_BACKUPS, operator; infrared-operator
   # api/v0.177.0), and give the API their buckets (INFRARED_VOLUME_COPIES).
-  # Needs bucketPrefix and endpoint. What people see of it is the rollout
-  # flag `volumeBackups` (api.flags). What an org may keep, and for how long,
+  # Needs bucketPrefix and endpoint. On, an org's people see the choice on
+  # each volume and the copies kept. What an org may keep, and for how long,
   # is its own limit (the Organization's spec.limits.volumeCopies): unset, no
   # cap and seven days.
   enabled: false

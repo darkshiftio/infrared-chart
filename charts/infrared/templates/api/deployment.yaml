@@ -508,6 +508,12 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- with .Values.networkService.mode }}
+            # The install has the network service (networkService.mode, ADR
+            # 0099), which the API says to each org; the operator serves it.
+            - name: INFRARED_NETWORK_SERVICE
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.zoneVolumeBackups }}
             {{- if .enabled }}
             # The buckets of the copies of zones' volumes, one for each org

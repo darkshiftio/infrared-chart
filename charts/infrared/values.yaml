@@ -224,7 +224,10 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.73: an object whose reconcile
+  # to install from a branch of the template. Here v0.1.75: an install writes its
+  # metrics to the plane every 15 s from one queue, no longer every second from two
+  # for each CPU (#135, workspace TODO 1412), and Argo CD's own image is named by its
+  # digest (#132); v0.1.73 before it: an object whose reconcile
   # has failed for an hour is alerted on (#131, workspace TODO 1348), and the infrared
   # project may create the role images' admission policy (#130, ADR 0127); v0.1.72
   # before it: the infrared Application
@@ -331,7 +334,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.73
+  templateVersion: v0.1.75
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the

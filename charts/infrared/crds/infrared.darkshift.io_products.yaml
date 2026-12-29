@@ -2392,7 +2392,8 @@ spec:
                           certificate:
                             description: |-
                               Certificate is the state of the host's TLS certificate: Ready, Pending,
-                              Failed, or empty when there is none yet.
+                              Failed, or empty when there is none yet. Where a workload cluster's own
+                              edge serves the host, it is Cloudflare's certificate, the only one.
                             type: string
                           checkedAt:
                             description: CheckedAt is when the address was last checked.
@@ -2460,8 +2461,9 @@ spec:
                             type: array
                           serving:
                             description: |-
-                              Serving is the HTTP status an HTTPS request for the host got through
-                              the cluster's ingress; 0 when it got none.
+                              Serving is the HTTP status an HTTPS request for the host got: through
+                              this cluster's ingress, or, where a workload cluster's own edge serves
+                              the host, through Cloudflare as a visitor's does; 0 when it got none.
                             format: int32
                             type: integer
                         required:

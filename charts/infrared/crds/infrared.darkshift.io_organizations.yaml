@@ -123,6 +123,20 @@ spec:
                       maxLength: 63
                       pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                       type: string
+                    products:
+                      description: |-
+                        Products limits a visitor group (ADR 0125) to the signed-in environments of the Products it
+                        names, by name: its people open those and no other site of the org. Empty, the group opens
+                        every signed-in environment of the org. Only a visitor group names products. A name that
+                        matches no Product opens nothing, so a Product deleted and made again under its name is
+                        opened again.
+                      items:
+                        maxLength: 63
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                        type: string
+                      maxItems: 100
+                      type: array
+                      x-kubernetes-list-type: set
                     role:
                       enum:
                       - platform-admin
@@ -144,6 +158,9 @@ spec:
                   - message: 'an agent group names its agents by googleGroup or emails
                       alone: no members or githubTeam (workspace TODO 1200)'
                     rule: self.role != 'agent' || (!has(self.members) && !has(self.githubTeam))
+                  - message: 'only a visitor group names products: a role holds in
+                      the whole org (ADR 0125)'
+                    rule: '!has(self.products) || self.role == ''visitor'''
                 type: array
                 x-kubernetes-list-map-keys:
                 - name
@@ -1365,6 +1382,20 @@ spec:
                       maxLength: 63
                       pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                       type: string
+                    products:
+                      description: |-
+                        Products limits a visitor group (ADR 0125) to the signed-in environments of the Products it
+                        names, by name: its people open those and no other site of the org. Empty, the group opens
+                        every signed-in environment of the org. Only a visitor group names products. A name that
+                        matches no Product opens nothing, so a Product deleted and made again under its name is
+                        opened again.
+                      items:
+                        maxLength: 63
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                        type: string
+                      maxItems: 100
+                      type: array
+                      x-kubernetes-list-type: set
                     role:
                       enum:
                       - platform-admin
@@ -1386,6 +1417,9 @@ spec:
                   - message: 'an agent group names its agents by googleGroup or emails
                       alone: no members or githubTeam (workspace TODO 1200)'
                     rule: self.role != 'agent' || (!has(self.members) && !has(self.githubTeam))
+                  - message: 'only a visitor group names products: a role holds in
+                      the whole org (ADR 0125)'
+                    rule: '!has(self.products) || self.role == ''visitor'''
                 type: array
                 x-kubernetes-list-map-keys:
                 - name

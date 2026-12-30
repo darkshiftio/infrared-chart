@@ -2766,6 +2766,12 @@ step "Infrared as the OpenID Connect provider of the install's own tools (ADR 00
 oidc=(--set oidc.enabled=true --set oidc.grafanaURL=https://grafana.example.com/ --set gitea.browserURL=https://gitea.example.com
   --set oidc.mcpURL=https://infrared.example.com/mcp/code/ --set oidc.argocdURL=https://argocd.example.com/)
 helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" "${oidc[@]}" >"$out/gitea-oidc.yaml"
+# Gitea's admin group (oidc.giteaAdminGroup): an org's role in place of
+# platform-admin, and none.
+helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" "${oidc[@]}" \
+  --set oidc.giteaAdminGroup=darkshift:org-admin >"$out/gitea-oidc-admin-group.yaml"
+helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" "${oidc[@]}" \
+  --set oidc.giteaAdminGroup= >"$out/gitea-oidc-no-admin-group.yaml"
 # The code tools' address without the provider: the API is told of it, infrared-mcp is not.
 helm template infrared "$chart" -n infrared "${install[@]}" --set oidc.mcpURL=https://infrared.example.com/mcp/code \
   >"$out/mcp-url-off.yaml"
@@ -2818,7 +2824,7 @@ check mcp-url-off.env "...and infrared-mcp serves nothing signed in" '^INFRARED_
 signin_data() {
   yq -o json -I0 'select(.kind == "ConfigMap" and .metadata.name == "infrared-gitea-sign-in") | .data' "$out/$1.yaml" | jq -S -c .
 }
-want_signin='{"ENABLED":"true","DISCOVERY_URL":"https://infrared.example.com/api/v1/oidc/.well-known/openid-configuration",
+want_signin='{"ENABLED":"true","DISCOVERY_URL":"https://infrared.example.com/api/v1/oidc/.well-known/openid-configuration","ADMIN_GROUP":"platform-admin",
   "service.DISABLE_REGISTRATION":"false","service.ALLOW_ONLY_EXTERNAL_REGISTRATION":"true","service.SHOW_REGISTRATION_BUTTON":"false",
   "oauth2_client.ENABLE_AUTO_REGISTRATION":"true","oauth2_client.USERNAME":"nickname","oauth2_client.ACCOUNT_LINKING":"disabled",
   "oauth2_client.UPDATE_AVATAR":"false","openid.ENABLE_OPENID_SIGNIN":"false","openid.ENABLE_OPENID_SIGNUP":"false",
@@ -2826,6 +2832,10 @@ want_signin='{"ENABLED":"true","DISCOVERY_URL":"https://infrared.example.com/api
 if [[ "$(signin_data gitea-oidc)" == "$(jq -S -c . <<<"$want_signin")" ]]; then
   ok "with all three, infrared-gitea-sign-in turns sign-in on at Infrared's discovery, registration through it alone"
 else bad "infrared-gitea-sign-in is $(signin_data gitea-oidc)"; fi
+admin_group() { jq -r 'if has("ADMIN_GROUP") then .ADMIN_GROUP else "absent" end' <<<"$(signin_data "$1")"; }
+if [[ "$(admin_group gitea-oidc-admin-group)" == darkshift:org-admin && "$(admin_group gitea-oidc-no-admin-group)" == "" ]]; then
+  ok "ADMIN_GROUP is oidc.giteaAdminGroup: platform-admin by default, an org's role, or empty for none"
+else bad "ADMIN_GROUP is '$(admin_group gitea-oidc-admin-group)' and '$(admin_group gitea-oidc-no-admin-group)', want darkshift:org-admin and empty"; fi
 for f in gitea gitea-adopted identity backups restore gitea-oidc-no-sign-in-url gitea-localred; do
   if [[ "$(signin_data "$f")" == "{}" ]]; then ok "$f: infrared-gitea-sign-in holds no key, so Gitea keeps its presets"
   else bad "$f: infrared-gitea-sign-in is '$(signin_data "$f")', want {}"; fi
@@ -2855,7 +2865,7 @@ while IFS=' ' read -r name key optional; do
   [[ "$key" == "$section.${rest#*__}" && "$optional" == true ]] || wrong="$wrong $name"
 done < <(jq -r '.[] | "\(.name) \(.valueFrom.configMapKeyRef.key) \(.valueFrom.configMapKeyRef.optional)"' <<<"$settings")
 read_keys="$(jq -r '[.[].valueFrom.configMapKeyRef.key] | sort | join(" ")' <<<"$settings")"
-held_keys="$(jq -r '[keys[] | select(. != "ENABLED" and . != "DISCOVERY_URL")] | sort | join(" ")' <<<"$want_signin")"
+held_keys="$(jq -r '[keys[] | select(. != "ENABLED" and . != "DISCOVERY_URL" and . != "ADMIN_GROUP")] | sort | join(" ")' <<<"$want_signin")"
 if [[ -z "$wrong" && "$read_keys" == "$held_keys" ]]; then
   ok "Gitea reads each of the ConfigMap's $(jq length <<<"$settings") settings, optional, by its section and key"
 else bad "Gitea's settings from infrared-gitea-sign-in are wrong:$wrong (reads '$read_keys', the ConfigMap holds '$held_keys')"; fi
@@ -2888,8 +2898,9 @@ if [[ "$(yq 'select(.kind == "Deployment" and .metadata.name == "gitea") | .spec
 else bad "configure-infrared-sign-in is not Gitea's last init container"; fi
 got="$(gitea_init gitea configure-infrared-sign-in '[.env[] | select(.valueFrom) | .valueFrom.configMapKeyRef + {"env": .name}]')"
 want='[{"env":"INFRARED_SIGN_IN","key":"ENABLED","name":"infrared-gitea-sign-in","optional":true},
-  {"env":"INFRARED_SIGN_IN_DISCOVERY_URL","key":"DISCOVERY_URL","name":"infrared-gitea-sign-in","optional":true}]'
-if [[ "$got" == "$(jq -S -c . <<<"$want")" ]]; then ok "the step reads ENABLED and DISCOVERY_URL from the ConfigMap, optional"
+  {"env":"INFRARED_SIGN_IN_DISCOVERY_URL","key":"DISCOVERY_URL","name":"infrared-gitea-sign-in","optional":true},
+  {"env":"INFRARED_SIGN_IN_ADMIN_GROUP","key":"ADMIN_GROUP","name":"infrared-gitea-sign-in","optional":true}]'
+if [[ "$got" == "$(jq -S -c . <<<"$want")" ]]; then ok "the step reads ENABLED, DISCOVERY_URL and ADMIN_GROUP from the ConfigMap, optional"
 else bad "the step's env from the ConfigMap is $got"; fi
 vol="$(yq -o json -I0 'select(.kind == "Deployment" and .metadata.name == "gitea") | .spec.template.spec.volumes[]
   | select(.name == "infrared-oidc-gitea") | .secret' "$out/gitea.yaml" | jq -S -c .)"
@@ -2953,8 +2964,16 @@ if grep -q "^client=$sign_in/client\$" "$sign_in/step.sh" && grep -q '+ 3 ))' "$
     INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery" STUB_CODE=000
   signin_case "on and ready: it adds the source" 'added the OAuth2 source infrared' \
     INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery"
-  has sign-in/log "...as ADR 0053 names it: openidConnect at the discovery, the client gitea, platform-admin as site admins, a platform-org role required" \
+  has sign-in/log "...as ADR 0053 names it: openidConnect at the discovery, the client gitea, platform-admin as site admins while the ConfigMap names no admin group, a platform-org role required" \
     "gitea admin auth add-oauth --name infrared --provider openidConnect --key gitea --secret ci-client-secret --auto-discover-url $discovery --group-claim-name groups --admin-group platform-admin --required-claim-name infrared_platform_role --scopes openid --scopes email --scopes profile"
+  signin_case "on, with an admin group: it says whose claim makes a site admin" 'site admins: whoever.s claim groups holds darkshift:org-admin' \
+    INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery" INFRARED_SIGN_IN_ADMIN_GROUP=darkshift:org-admin
+  has sign-in/log "...and passes that group as the source's admin group" \
+    "gitea admin auth add-oauth --name infrared --provider openidConnect --key gitea --secret ci-client-secret --auto-discover-url $discovery --group-claim-name groups --admin-group darkshift:org-admin --required-claim-name infrared_platform_role --scopes openid --scopes email --scopes profile"
+  signin_case "on, the admin group empty: no site admins from the claim" 'site admins: none from the claim groups' \
+    INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery" INFRARED_SIGN_IN_ADMIN_GROUP= STUB_ID=7
+  has sign-in/log "...and clears the source's admin group, so Gitea changes no admin flag at sign-in" \
+    "gitea admin auth update-oauth --id 7 --name infrared --provider openidConnect --key gitea --secret ci-client-secret --auto-discover-url $discovery --group-claim-name groups --admin-group  --required-claim-name infrared_platform_role --scopes openid --scopes email --scopes profile"
   signin_case "on, the source there: it updates it by its ID" 'updated the OAuth2 source infrared \(7\)' \
     INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery" STUB_ID=7
   check sign-in/log "...by its ID" '^gitea admin auth update-oauth --id 7 --name infrared ' 1
@@ -2972,6 +2991,12 @@ refuse "an Argo CD address over plain http, other than localhost, fails" "at '/o
 refuse "an Argo CD address with a user fails" "at '/oidc/argocdURL'" --set oidc.argocdURL=https://someone@argocd.example.com
 refuse "an Argo CD address with a query fails" "at '/oidc/argocdURL'" --set 'oidc.argocdURL=https://argocd.example.com/?sso=1'
 refuse "a key under oidc the chart does not know fails" "at '/oidc'" --set oidc.issuer=https://infrared.example.com
+# Gitea's admin group: a value the claim groups never holds would take every
+# site admin's flag away at their next sign-in, so the render fails instead.
+refuse "a misspelled admin group fails" "at '/oidc/giteaAdminGroup'" --set oidc.giteaAdminGroup=platform-admins
+refuse "an admin group with a role the claim never holds fails" "at '/oidc/giteaAdminGroup'" \
+  --set oidc.giteaAdminGroup=darkshift:owner
+refuse "an admin group in capitals fails" "at '/oidc/giteaAdminGroup'" --set oidc.giteaAdminGroup=Darkshift:org-admin
 refuse "a code tools' address over plain http, other than localhost, fails" "at '/oidc/mcpURL'" \
   --set oidc.mcpURL=http://infrared.example.com/mcp/code
 refuse "a code tools' address outside /mcp/ fails" "at '/oidc/mcpURL'" --set oidc.mcpURL=https://infrared.example.com/code

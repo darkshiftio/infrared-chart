@@ -819,6 +819,10 @@ sync. It is made of three pieces:
   holds no key unless all three are set; then it holds:
   - `ENABLED` and `DISCOVERY_URL`, the issuer's
     `/.well-known/openid-configuration`;
+  - `ADMIN_GROUP`, `oidc.giteaAdminGroup`: the value of the claim `groups` whose
+    holders are Gitea's site admins. Gitea sets each person's admin flag from it
+    at every sign-in, taking it away from whoever no longer holds the value; empty,
+    it changes nobody's;
   - Gitea's settings by `<section>.<KEY>`: `service` `DISABLE_REGISTRATION=false`,
     `ALLOW_ONLY_EXTERNAL_REGISTRATION=true` and `SHOW_REGISTRATION_BUTTON=false`;
     `oauth2_client` `ENABLE_AUTO_REGISTRATION=true`, `USERNAME=nickname`,
@@ -836,14 +840,15 @@ sync. It is made of three pieces:
     an optional volume the kubelet fills once the API writes it, and for
     Infrared's discovery to answer;
   - it then adds, or updates, the OAuth2 source `infrared` (`openidConnect`, the
-    client `gitea`, the claim `groups`, `platform-admin` as site admins);
+    client `gitea`, the claim `groups`, and `oidc.giteaAdminGroup`, by default
+    `platform-admin`, as site admins);
   - if either never came, or Gitea refused, it logs a warning and Gitea starts
     without it, to register again at its next start. It never prints the
     secret.
 
 Gitea reads the ConfigMap only when it starts. A change of `gitea.browserURL`
 changes Gitea's pod (its `ROOT_URL`), which restarts Gitea. After a change of
-only `oidc.enabled`, or of the sign-in URL, restart it:
+only `oidc.enabled`, `oidc.giteaAdminGroup` or the sign-in URL, restart it:
 `kubectl --context <cluster> -n <namespace> rollout restart deployment/gitea`.
 Turned off, Gitea's `DISABLE_REGISTRATION` returns to its preset at the next
 start. The other settings stay in `app.ini`, which the gitea chart edits in
@@ -1099,6 +1104,7 @@ only after the pin to a chart with `api.flags` is Synced.
 | `oidc.enabled` | `false` | Infrared as the OpenID Connect provider of the install's own tools, Grafana, Argo CD and Gitea (`INFRARED_OIDC`, api and operator; infrared-docs-internal ADR 0053), at the Installation's sign-in URL with `/api/v1/oidc`. With `oidc.grafanaURL` the gitops template signs people in to Grafana through it, and with `oidc.argocdURL` to Argo CD; with `gitea.browserURL` and `installation.previews.signInURL` this chart signs them in to Gitea. See "Signing in to the install's tools through Infrared" |
 | `oidc.grafanaURL` | `""` | Grafana's address in a browser, `https://` (plain `http://` only for localhost), such as `https://grafana.example.com` (`INFRARED_OIDC_GRAFANA_URL`, api and operator, a trailing slash trimmed). Grafana's redirect URI is `<grafanaURL>/login/generic_oauth`; empty: no Grafana client |
 | `oidc.argocdURL` | `""` | Argo CD's address in a browser, `https://` (plain `http://` only for localhost), such as `https://argocd.example.com` (`INFRARED_OIDC_ARGOCD_URL`, api and operator, a trailing slash trimmed). It is `argocd-cm`'s `url`, and Argo CD's redirect URI is `<argocdURL>/auth/callback`; empty: no Argo CD client |
+| `oidc.giteaAdminGroup` | `platform-admin` | Gitea's admin group: the value of Infrared's claim `groups` that makes a person a Gitea site admin at each sign-in, and its absence no longer one (the key `ADMIN_GROUP` of `infrared-gitea-sign-in`, the source's `--admin-group`). `platform-admin` or `<org>:<role>` with a role of `org-admin`, `member` or `viewer`, as the claim holds them; anything else fails the render, since a misspelled group would take every site admin's flag away. Empty: Gitea changes nobody's admin flag at sign-in. Gitea reads it at its next start. See "Signing in to the install's tools through Infrared" |
 | `oidc.mcpURL` | `""` | Where MCP clients on people's machines (Claude Code, `ir` for localred) reach the code index's tools, signed in through Infrared: the UI's address followed by `/mcp/code`, such as `https://infrared.example.com/mcp/code`, `https://` (plain `http://` only for localhost), a trailing slash trimmed. Set, the API has the public client `mcp` (`INFRARED_OIDC_MCP_URL`); with `oidc.enabled`, infrared-mcp serves the code tools and `knowledge_sources` there, for the platform org alone, to the provider's access tokens for this address (`INFRARED_MCP_CODE_URL`). Empty: the code tools stay inside the cluster |
 | `installation.edge` | `""` | `traefik` or `gateway`; empty means traefik. The operator writes it to the Installation's `spec.edge` while that is empty (`INFRARED_EDGE`). See "The Installation's edge and previews" |
 | `installation.previews` | `{}` | `domain` and `signInURL` (both required when set), optional `ingressHost`, `ingressIP`, `managedRoots`, `cloudflareTokenSecret` and `cloudflareTokenKey` (the managed roots' token; empty key is `api-token`), `customHostnames` and `acmeEmail` (a Gateway edge serves addresses under orgs' own domains as Cloudflare for SaaS custom hostnames, with Let's Encrypt's contact), and `domainTokenKey`: the key of `infrared-platform-tokens` with a Cloudflare token for `domain`'s zone alone, `cloudflare-domain-api-token`, and `signInPrivate` (off by default): Infrared's own name kept off a Gateway edge, served by the install's own private ingress (infrared-docs-internal ADR 0090; see "The Installation's edge and previews"). The operator writes it to the Installation's `spec.previews` while that is empty (`INFRARED_PREVIEWS`, JSON) |

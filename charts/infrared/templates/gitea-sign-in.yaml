@@ -8,6 +8,9 @@ installation.previews.signInURL are all set:
     post-init container configure-infrared-sign-in (gitea.postExtraInitContainers),
     which registers the OAuth2 source "infrared" there with the client in the
     Secret infrared-oidc-gitea that infrared-api writes;
+  - ADMIN_GROUP, oidc.giteaAdminGroup, for the same step: the value of the claim
+    groups whose holders are Gitea's site admins, empty for none; absent while
+    the value is unset, so the step keeps platform-admin;
   - <section>.<KEY>, each an app.ini setting that
     gitea.gitea.additionalConfigFromEnvs reads with optional: true: registration
     through that source alone, the username from the nickname claim, no linking
@@ -15,8 +18,8 @@ installation.previews.signInURL are all set:
     remember-me cookie of one day.
 Otherwise it holds no key, and Gitea keeps its presets, as before. Gitea reads
 it only when it starts: a change of gitea.browserURL changes Gitea's pod (its
-ROOT_URL), which restarts it; after a change of only oidc.enabled, or of the
-sign-in URL, restart Gitea.
+ROOT_URL), which restarts it; after a change of only oidc.enabled,
+oidc.giteaAdminGroup or the sign-in URL, restart Gitea.
 */}}
 {{- if .Values.gitea.enabled }}
 {{- $signInURL := dig "previews" "signInURL" "" .Values.installation | trimSuffix "/" }}
@@ -31,6 +34,9 @@ metadata:
 data:
   ENABLED: "true"
   DISCOVERY_URL: {{ printf "%s/api/v1/oidc/.well-known/openid-configuration" $signInURL | quote }}
+  {{- if hasKey .Values.oidc "giteaAdminGroup" }}
+  ADMIN_GROUP: {{ .Values.oidc.giteaAdminGroup | quote }}
+  {{- end }}
   service.DISABLE_REGISTRATION: "false"
   service.ALLOW_ONLY_EXTERNAL_REGISTRATION: "true"
   service.SHOW_REGISTRATION_BUTTON: "false"

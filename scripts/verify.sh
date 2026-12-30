@@ -949,14 +949,14 @@ for f in defaults digests adopted other ecr extensions ghcr install ghcr-adopted
   check "$f.yaml" "$f: no Gitea" '^  name: (gitea|gitea-http|gitea-ssh|gitea-shared-storage|infrared-gitea-admin|infrared-gitea-sign-in)$' 0
 done
 check defaults.env "no Gitea address or admin Secret handed on by default" '^INFRARED_GITEA_' 0
-# A fresh install with Gitea: one pod of Gitea 1.27.3 on one volume, its admin
+# A fresh install with Gitea: one pod of Gitea 28.5.0 on one volume, its admin
 # Secret generated once and kept, its address and that Secret handed on.
 gitea_url=http://gitea-http.infrared.svc.cluster.local:3000
 has gitea.env "the operator and the API reach Gitea at its Service" "INFRARED_GITEA_URL=\"$gitea_url\"" 2
 has gitea.env "the API reads Gitea's admin from infrared-gitea-admin" 'INFRARED_GITEA_ADMIN_SECRET="infrared-gitea-admin"'
 check gitea.yaml "five Deployments: Infrared's four and Gitea" '^kind: Deployment$' 5
-check gitea.yaml "Gitea 1.27.3, rootless, by digest, in each of its five containers, Infrared's sign-in step among them" \
-  'image: "?docker\.gitea\.com/gitea:1\.27\.3-rootless@sha256:[0-9a-f]{64}"?$' 5
+check gitea.yaml "Gitea 28.5.0, rootless, by digest, in each of its five containers, Infrared's sign-in step among them" \
+  'image: "?docker\.gitea\.com/gitea:28\.5\.0-rootless@sha256:[0-9a-f]{64}"?$' 5
 if [[ "$(objn gitea Deployment gitea '^  replicas: 1$|^    type: Recreate$')" == 2 ]]; then
   ok "one Gitea pod, replaced with Recreate: its volume is ReadWriteOnce"
 else bad "Gitea is not one pod with strategy Recreate"; fi

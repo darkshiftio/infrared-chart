@@ -2474,7 +2474,7 @@ mcp:
   topologySpreadConstraints: []
 
 # Gitea, the forge an install may run for its orgs' repos: the chart's `gitea`
-# dependency (gitea chart 12.7.0, Gitea 1.27.3), off by default. Every key below
+# dependency (gitea chart 12.7.0, Gitea 28.5.0), off by default. Every key below
 # but `enabled` and `browserURL` is the gitea chart's own
 # (https://gitea.com/gitea/helm-gitea),
 # preset for one pod: SQLite on one volume, an in-memory cache, a LevelDB queue,
@@ -2507,12 +2507,14 @@ gitea:
   image:
     registry: docker.gitea.com
     repository: gitea
-    # -- Gitea's version; the chart appends `-rootless`.
-    tag: "1.27.3"
+    # -- Gitea's version; the chart appends `-rootless`. A newer version
+    # migrates Gitea's database at its first start, and no older version opens
+    # it again: the way back is a restore of a backup taken before.
+    tag: "28.5.0"
     rootless: true
-    # -- The image index of docker.gitea.com/gitea:1.27.3-rootless (linux/amd64,
-    # arm64 and riscv64), read with crane on 2026-10-02.
-    digest: sha256:1c17ecaead42eb3b5391553d8708103a4beb0e86edf5b9ebc1eb269c318845f2
+    # -- The image index of docker.gitea.com/gitea:28.5.0-rootless (linux/amd64,
+    # arm64 and riscv64), read with crane on 2026-12-30.
+    digest: sha256:90653821ae0010ec43d8cc186521dc4a967f24c48b28cece3200468e5409da06
     pullPolicy: IfNotPresent
   service:
     http:
@@ -2566,7 +2568,7 @@ gitea:
   # replaces lists), and must keep both or neither.
   postExtraInitContainers:
     - name: configure-infrared-sign-in
-      image: docker.gitea.com/gitea:1.27.3-rootless@sha256:1c17ecaead42eb3b5391553d8708103a4beb0e86edf5b9ebc1eb269c318845f2
+      image: docker.gitea.com/gitea:28.5.0-rootless@sha256:90653821ae0010ec43d8cc186521dc4a967f24c48b28cece3200468e5409da06
       imagePullPolicy: IfNotPresent
       command: ["/bin/bash", "-c"]
       args:
@@ -2695,6 +2697,8 @@ gitea:
         # INFRARED_GITEA_URL has it, with a trailing slash. Change it with the
         # namespace.
         ROOT_URL: http://gitea-http.infrared.svc.cluster.local:3000/
+        # Gitea 28 no longer reads DOMAIN and takes its host from ROOT_URL; the
+        # gitea chart still derives SSH_DOMAIN from it, and SSH is off.
         DOMAIN: gitea-http.infrared.svc.cluster.local
         # Set here, not left to the gitea chart's defaults, which fill it in
         # only after its Service has rendered with an empty targetPort.

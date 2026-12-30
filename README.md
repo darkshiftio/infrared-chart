@@ -705,7 +705,7 @@ renders none of this.
 
 `gitea.enabled: true` runs Gitea in the release namespace as the forge for the
 install's orgs: the chart's one dependency, the gitea chart 12.7.0 with Gitea
-1.27.3 (`docker.gitea.com/gitea:1.27.3-rootless`, by digest). It is off by
+28.5.0 (`docker.gitea.com/gitea:28.5.0-rootless`, by digest). It is off by
 default, and then the chart renders exactly what it rendered before. Everything
 under `gitea:` but `enabled` and `browserURL` is the gitea chart's own values,
 preset for one pod:
@@ -724,8 +724,8 @@ With it on, the operator and the API get `INFRARED_GITEA_URL`,
 Secret (see "Generated Secrets"): the chart generates it once, Gitea creates the
 admin from it and resets the admin's password to it at every start, and the API
 reads it at the setup wizard's forge step to make an org's bot user. Installed in
-a namespace other than `infrared`, set `gitea.gitea.config.server.ROOT_URL` and
-`.DOMAIN` to match.
+a namespace other than `infrared`, set `gitea.gitea.config.server.ROOT_URL` to
+match: Gitea 28 takes its host from it and no longer reads `DOMAIN`.
 
 `gitea.browserURL` is the address browsers open this Gitea at, if they can
 (`INFRARED_GITEA_BROWSER_URL`, rendered only when set, and refused without

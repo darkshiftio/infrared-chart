@@ -3529,6 +3529,42 @@ if [[ "$(rules_on defaults networking.k8s.io)" == *networkpolicies* ]] && [[ "$(
   ok "the operator may write the build's fence and read the edge's addresses"
 else bad "the operator's ClusterRole lacks the Dockerfile builds' rules: $(rules_on defaults networking.k8s.io) $(rules_on defaults gateway.networking.k8s.io)"; fi
 
+step "the Go build cache, and from Gitea (runner.goCache, runner.goCache.gitea; workspace TODO 1371)"
+# Off by default: nothing handed to the operator. On: INFRARED_RUNNER_GO_CACHE, {} or with maxSize alone, as before
+# runner.goCache.gitea. That on adds the module prefixes the fills fetch from Gitea, with no object of its own, and
+# needs the cache on, the chart's Gitea and the steps' own Gitea user. A prefix or an owner that is not one the schema
+# refuses.
+gc_on=(--set registry.address=10.66.0.50:5000 --set runner.goCache.enabled=true)
+gc_steps=("${gc_on[@]}" --set gitea.enabled=true --set runner.giteaStepsUser.enabled=true)
+helm template infrared "$chart" -n infrared "${gc_on[@]}" >"$out/go-cache.yaml"
+helm template infrared "$chart" -n infrared "${gc_on[@]}" --set runner.goCache.maxSize=2Gi >"$out/go-cache-max.yaml"
+helm template infrared "$chart" -n infrared "${gc_steps[@]}" >"$out/go-cache-gitea-off.yaml"
+helm template infrared "$chart" -n infrared "${gc_steps[@]}" --set runner.goCache.gitea.enabled=true \
+  --set-json 'runner.goCache.gitea.modules={"github.com/darkshiftio":"darkshift"}' >"$out/go-cache-gitea.yaml"
+helm template infrared "$chart" -n infrared "${gc_steps[@]}" --set runner.goCache.gitea.enabled=true >"$out/go-cache-gitea-bare.yaml"
+check defaults.yaml "INFRARED_RUNNER_GO_CACHE handed to nobody by default" INFRARED_RUNNER_GO_CACHE 0
+if [[ "$(openv go-cache INFRARED_RUNNER_GO_CACHE)" == '{}' ]] && [[ "$(openv go-cache-max INFRARED_RUNNER_GO_CACHE)" == '{"maxSize":"2Gi"}' ]] \
+  && [[ "$(openv go-cache-gitea-off INFRARED_RUNNER_GO_CACHE)" == '{}' ]]; then
+  ok "the Go build cache handed to the operator as before runner.goCache.gitea"
+else bad "INFRARED_RUNNER_GO_CACHE is '$(openv go-cache INFRARED_RUNNER_GO_CACHE)', with maxSize '$(openv go-cache-max INFRARED_RUNNER_GO_CACHE)', with Gitea and runner.goCache.gitea off '$(openv go-cache-gitea-off INFRARED_RUNNER_GO_CACHE)'"; fi
+if [[ "$(openv go-cache-gitea INFRARED_RUNNER_GO_CACHE)" == '{"gitea":{"modules":{"github.com/darkshiftio":"darkshift"}}}' ]] \
+  && [[ "$(openv go-cache-gitea-bare INFRARED_RUNNER_GO_CACHE)" == '{"gitea":{"modules":{}}}' ]]; then
+  ok "runner.goCache.gitea handed to the operator as the JSON it reads"
+else bad "INFRARED_RUNNER_GO_CACHE is '$(openv go-cache-gitea INFRARED_RUNNER_GO_CACHE)', bare '$(openv go-cache-gitea-bare INFRARED_RUNNER_GO_CACHE)'"; fi
+if [[ "$(objects go-cache-gitea)" == "$(objects go-cache-gitea-off)" ]]; then ok "runner.goCache.gitea renders no object of its own"
+else bad "runner.goCache.gitea renders objects of its own: $(diff <(objects go-cache-gitea-off) <(objects go-cache-gitea) | tr '\n' ' ')"; fi
+refuse "runner.goCache.gitea without runner.goCache fails" "runner.goCache.gitea.enabled needs runner.goCache.enabled" \
+  --set runner.goCache.gitea.enabled=true
+refuse "runner.goCache.gitea without the steps' own Gitea user fails" \
+  "runner.goCache.gitea.enabled needs gitea.enabled and runner.giteaStepsUser.enabled" \
+  "${gc_on[@]}" --set gitea.enabled=true --set runner.goCache.gitea.enabled=true
+for modules in '{"github.com/":"darkshift"}' '{"github.com":"darkshift"}' '{"GitHub.com/darkshiftio":"darkshift"}' \
+  '{"github.com/darkshiftio":"dark shift"}' '{"github.com/darkshiftio":""}'; do
+  if helm template infrared "$chart" -n infrared "${gc_steps[@]}" --set runner.goCache.gitea.enabled=true \
+    --set-json "runner.goCache.gitea.modules=$modules" >/dev/null 2>&1; then bad "the schema took runner.goCache.gitea.modules $modules"
+  else ok "the schema refuses runner.goCache.gitea.modules $modules"; fi
+done
+
 step "the GitHub team sync's handed-over teams (operator.teamSync.adopt; workspace TODO 1361)"
 # Empty by default: nothing handed to the operator, so the sync adds no one to a
 # team Infrared did not make. Listed: one variable, the compact JSON the

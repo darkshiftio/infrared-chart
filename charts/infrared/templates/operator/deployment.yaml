@@ -994,13 +994,23 @@ spec:
             {{- end }}
             {{- end }}
             {{- with .Values.runner.goCache }}
+            {{- $gitea := .gitea | default dict }}
+            {{- if and $gitea.enabled (not .enabled) }}
+            {{- fail "runner.goCache.gitea.enabled needs runner.goCache.enabled: it fills the caches of Gitea Products too" }}
+            {{- end }}
             {{- if .enabled }}
             {{- if not $.Values.registry.address }}
             {{- fail "runner.goCache.enabled needs registry.address: the caches are images in the install's registry" }}
             {{- end }}
+            {{- if and $gitea.enabled (not (and $.Values.gitea.enabled $.Values.runner.giteaStepsUser.enabled)) }}
+            {{- fail "runner.goCache.gitea.enabled needs gitea.enabled and runner.giteaStepsUser.enabled: a fill reads a Gitea repository only as its org's steps user" }}
+            {{- end }}
+            {{- $goCache := dict }}
+            {{- with .maxSize }}{{- $_ := set $goCache "maxSize" . }}{{- end }}
+            {{- if $gitea.enabled }}{{- $_ := set $goCache "gitea" (dict "modules" ($gitea.modules | default dict)) }}{{- end }}
             # A Go build cache for agent steps (runner.goCache), filled from each Go repository's pushed commits.
             - name: INFRARED_RUNNER_GO_CACHE
-              value: {{ if .maxSize }}{{ dict "maxSize" .maxSize | toJson | quote }}{{ else }}"{}"{{ end }}
+              value: {{ $goCache | toJson | quote }}
             {{- end }}
             {{- end }}
             {{- with include "infrared.metricsURL" . }}

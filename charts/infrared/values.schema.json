@@ -1624,6 +1624,11 @@
               "description": "How long after its last use a blob may be collected; empty: 1h."
             }
           }
+        },
+        "buildCacheLimit": {
+          "type": "string",
+          "pattern": "^([1-9][0-9]*(Mi|Gi))?$",
+          "description": "How large a Product's build cache may grow in the registry, a whole number of Mi or Gi such as 2Gi (INFRARED_BUILD_CACHE_LIMIT); a larger one is deleted within the hour and the next build makes a new one. Needs address. Empty: no limit."
         }
       }
     },
@@ -3361,6 +3366,33 @@
         },
         "geminiSecret": {
           "type": "string"
+        },
+        "placement": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Where the videos' Jobs run, and the resources of the two containers that work (INFRARED_SUMMARY_VIDEO_PLACEMENT, operator).",
+          "properties": {
+            "nodeSelector": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "tolerations": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "resources": {
+              "type": "object"
+            },
+            "runtimeClassName": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
+              "description": "The RuntimeClass the pods run under. Left out: none."
+            }
+          }
         },
         "storage": {
           "type": "object",

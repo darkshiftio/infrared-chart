@@ -263,7 +263,15 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.84: an upgrade of a cluster never
+  # to install from a branch of the template. Here v0.1.87: a container killed for its
+  # memory again and again has an alert, one failing kind of Job has one alert, not one a
+  # Job, and no alert about an org's namespace is dropped unseen (#149, workspace TODO
+  # 1487); v0.1.86 before it: the code index mounts the install's own Secret
+  # code-index-git-credentials, optional, beside the App's keys, so it may read mirrors on
+  # the install's Gitea with a token (#148, workspace TODO 1486); v0.1.85 before it:
+  # kpack's webhook may use 512Mi
+  # of memory, not upstream's 200Mi (#147, workspace TODO 1053), and a workload cluster's
+  # own edge never cuts a long request off (#146); v0.1.84 before it: an upgrade of a cluster never
   # takes both copies of a workload cluster's edge, or of a GKE cluster's DNS, at once
   # (#144, workspace TODO 1123, 1455); v0.1.83 before it: how often one visitor may
   # ask at the edge, edge.visitorLimit (#145); v0.1.82 before it: SeaweedFS's masters even
@@ -387,7 +395,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.84
+  templateVersion: v0.1.87
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the
@@ -422,7 +430,8 @@ builds:
   # -- Where the kpack builds of every Product run (INFRARED_BUILD_PLACEMENT, operator, as JSON):
   # a node selector, tolerations and resources the operator writes into each kpack Image's
   # spec.build, the Images already in the gitops repos included, so builds keep off the nodes
-  # Infrared runs on, e.g. a node pool of their own. Empty: the scheduler places builds anywhere.
+  # Infrared runs on, e.g. a node pool of their own. The Jobs that fill the steps' Go build caches
+  # (runner.goCache) go there too. Empty: the scheduler places builds anywhere.
   # It also takes `runtimeClassName`, e.g. `gvisor` for GKE Sandbox on a hosted plane (ADR 0066
   # D5), which kpack copies to each build's pod; left out, builds run as before.
   placement:
@@ -452,6 +461,13 @@ registry:
     gcInterval: ""
     # -- How long a blob stays after its last use before it may be collected, e.g. `1h`. Empty: `1h`.
     gcDelay: ""
+  # -- How large a Product's build cache may grow in this registry, in Mi or
+  # Gi, e.g. `2Gi` (INFRARED_BUILD_CACHE_LIMIT, operator, rendered only when
+  # set). Once an hour the operator deletes a cache that is larger; the
+  # Product's next build makes a new one and takes longer once. Set it well
+  # above what a build makes from nothing, or the cache goes after every build.
+  # Needs address. Empty: no limit.
+  buildCacheLimit: ""
 
 stores:
   # -- Install the platform's stores through the gitops template: one Postgres
@@ -1098,9 +1114,9 @@ codeIndex:
     # build of darkshiftio/infrared-codeindex main by the kaniko CronJob on
     # infrared-cp-google (darkshiftio/gitops components/infrared-builds), tagged
     # with the platform release it first ships in.
-    tag: v0.2.1-rc.126
+    tag: v0.2.1-rc.219
     # -- Its digest, sha256:...; empty pins by the tag alone.
-    digest: sha256:53f2f8caefcbcfa6c3e2ec522cd45798b8737e9cfbfc25ec8b43c933bfa2a8ba
+    digest: sha256:b716144a37fc98ad7e8a2b4326ff6d176131df71aa125defdc208508be2c8479
 
 cache:
   valkey:
@@ -1909,6 +1925,12 @@ summaryvideo:
   # -- Secret in the release namespace with the platform Gemini key (key api-key)
   # that voices the narration. Not created by the chart.
   geminiSecret: gemini-api
+  # -- Where the videos' Jobs run (INFRARED_SUMMARY_VIDEO_PLACEMENT, operator, as JSON): a node
+  # selector, tolerations, `runtimeClassName`, and the resources of the two containers that work,
+  # e.g. `{nodeSelector: {pool: agents}, resources: {requests: {cpu: "1"}}}`. A video draws its
+  # frames on one to two CPUs for minutes, so beside Infrared's own services it can starve them.
+  # Not Spot nodes: a video whose node goes fails. Empty: the scheduler places them anywhere.
+  placement: {}
   # -- Make a shipped Change's closing scene, "What's in it", again each time the
   # deployment carrying it runs Healthy in a new zone, without remaking the video
   # (INFRARED_SUMMARY_VIDEO_LIVE_SCENE, operator; infrared-docs-internal ADR 0084

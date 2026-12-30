@@ -260,6 +260,12 @@ The Helm chart for Infrared (`charts/infrared`), published to
   true. The operator puts `mcpToolsListedRequired` in every step's
   `spec.json`, and the runner leaves out a server the role lists none of the
   tools of; the chart renders nothing else for it.
+- The install's own MCP servers for agent steps (workspace TODO 1447): env
+  `INFRARED_RUNNER_MCP_SERVERS` (`runner.mcpServers`, as JSON) on the operator,
+  rendered only when one is named. Each names a Secret of the release namespace
+  that holds its token (made by a person or an ExternalSecret, never by a
+  template), which the operator reads as each step starts; the operator's
+  Secret rules already cover it.
 - The incident response's Fix plan, C20, each org's own Gitea user for its
   agent steps: env `INFRARED_GITEA_STEPS_USER` and `INFRARED_GITEA_ADMIN_SECRET`
   (`infrared-gitea-admin`, the API's same Secret) on the operator, rendered

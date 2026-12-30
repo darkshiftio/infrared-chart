@@ -1944,7 +1944,7 @@
     "edge": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The zones' edges: the workload clusters' own (ADR 0104 D2), and what a zone behind sign-in asks of a visit.",
+      "description": "The zones' edges: the workload clusters' own (ADR 0104 D2), what a zone behind sign-in asks of a visit, and how often one visitor may ask.",
       "properties": {
         "workloadClusters": {
           "type": "boolean",
@@ -1953,6 +1953,38 @@
         "checkedVisits": {
           "type": "boolean",
           "description": "INFRARED_EDGE_CHECKED_VISITS (operator, rendered only when true): a zone behind sign-in on a Gateway edge answers only a visit the sign-in check let in, by the header X-Infrared-Checked that check's 200 puts on it, and any other with 503. The operator rewrites the generic charts that are still as Infrared wrote them, on and off again. Needs an infrared-api whose check sends the header and gitops template v0.1.78. Off by default."
+        },
+        "visitorLimit": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "INFRARED_EDGE_VISITOR_LIMIT (operator, rendered only with a mode): how often one visitor may ask at a Gateway edge that is not private, told apart by the address in api.clientAddressHeader, which it needs (gitops template VisitorLimit, v0.1.83). Past the limit the edge answers 429. Off by default.",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": ["", "count", "refuse"],
+              "description": "refuse: past a figure a visitor is refused. count: nobody is refused, and Envoy's metric envoy_http_local_rate_limit_shadow_mode counts what would have been. Empty: no limit."
+            },
+            "infrared": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "description": "The requests a minute one visitor may make to Infrared's own name, in each Envoy, where the edge serves it."
+            },
+            "zones": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "description": "The requests a minute one visitor may make to one route of any other name, in each Envoy, on the management cluster's edge and on each workload cluster's own."
+            },
+            "spare": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Addresses, and ranges of IPv4 addresses, that are never counted. The operator refuses an entry that is neither, and more than its one expression of 1,024 characters holds."
+            }
+          }
         }
       }
     },

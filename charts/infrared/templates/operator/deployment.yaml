@@ -239,6 +239,14 @@ spec:
             - name: INFRARED_REGISTRY
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.registry.buildCacheLimit }}
+            {{- if not $.Values.registry.address }}
+            {{- fail "registry.buildCacheLimit needs registry.address: the build caches it limits are in the install's registry" }}
+            {{- end }}
+            # How large a Product's build cache may grow in that registry.
+            - name: INFRARED_BUILD_CACHE_LIMIT
+              value: {{ . | quote }}
+            {{- end }}
             {{- if .Values.operator.moveIssueToHydratedRepo }}
             # A Change follows the Product repo its hydration names.
             - name: INFRARED_MOVE_ISSUE_TO_HYDRATED_REPO
@@ -831,6 +839,11 @@ spec:
               value: {{ .Values.summaryvideo.ffmpegImage | quote }}
             - name: INFRARED_SUMMARY_VIDEO_GEMINI_SECRET
               value: {{ .Values.summaryvideo.geminiSecret | quote }}
+            {{- with .Values.summaryvideo.placement }}
+            # The videos' Jobs on nodes away from Infrared's own services.
+            - name: INFRARED_SUMMARY_VIDEO_PLACEMENT
+              value: {{ toJson . | quote }}
+            {{- end }}
             {{- if .Values.summaryvideo.liveScene }}
             # A shipped Change's closing scene, What's in it, made again as
             # its deployment reaches each new zone (ADR 0084 D7).
@@ -927,6 +940,12 @@ spec:
             # none of them (runner.mcpToolsListed.required, the Fix plan's C15).
             - name: INFRARED_MCP_TOOLS_LISTED_REQUIRED
               value: "true"
+            {{- end }}
+            {{- with .Values.runner.mcpServers }}
+            # MCP servers outside Infrared for the platform org's agent steps
+            # whose AgentRole names them (runner.mcpServers).
+            - name: INFRARED_RUNNER_MCP_SERVERS
+              value: {{ . | toJson | quote }}
             {{- end }}
             {{- if .Values.runner.actors.enabled }}
             # Agent steps as Agent Substrate actors for each org placed on them

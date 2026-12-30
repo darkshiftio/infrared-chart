@@ -4020,7 +4020,7 @@ if [[ "$(crd_at clusters '.properties.spec.properties.register.type')" == '"bool
    [[ "$(crd_at clusters '[.properties.spec["x-kubernetes-validations"][].message] | any_c(. == "register cannot change: it is set when the Cluster is made")')" == true ]]; then
   ok "the Cluster CRD has spec.register, which cannot change"
 else bad "the Cluster CRD lacks spec.register or its rule (run hack/sync-operator.sh)"; fi
-if [[ "$(crd_at conformancesuites '.properties.spec.properties.install.properties | keys | sort')" == '["backup","chart","content","domain","loss","subchart","templateVersion","valuesFrom","version"]' ]] &&
+if [[ "$(crd_at conformancesuites '.properties.spec.properties.install.properties | keys | sort')" == '["backup","chart","content","domain","loss","steps","subchart","templateVersion","valuesFrom","version"]' ]] &&
    [[ "$(crd_at conformancesuites '.properties.spec.required')" == '["monthlyCapUSD","templates"]' ]]; then
   ok "the ConformanceSuite CRD has spec.install, and spec.workload is optional"
 else bad "the ConformanceSuite CRD lacks spec.install, or still requires spec.workload (run hack/sync-operator.sh)"; fi

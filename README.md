@@ -716,7 +716,7 @@ preset for one pod:
 | Pod | One, replaced with `Recreate`; non-root, no privilege escalation, every capability dropped |
 | Data | SQLite, the repositories and the LevelDB queue on one ReadWriteOnce volume of `gitea.persistence.storageClass` (the cluster's default when empty) and `gitea.persistence.size` (10Gi); an in-memory cache and sessions |
 | Access | No Ingress and no SSH; sign-in required to see anything, no self-registration, basic auth on (the API mints tokens with it); `ROOT_URL` `http://gitea-http.infrared.svc.cluster.local:3000/`, or `gitea.browserURL` with a trailing slash |
-| Off | The gitea chart's PostgreSQL, PostgreSQL HA, Valkey, Valkey cluster and test pod |
+| Off | The gitea chart's PostgreSQL, PostgreSQL HA, Valkey, Valkey cluster and test pod; Gitea Actions and the package registry (`gitea.gitea.config.actions.ENABLED` and `.packages.ENABLED`, `true` to turn one on), since Infrared registers no runner and keeps no package there, and a workflow with no runner leaves its commit's status pending |
 
 With it on, the operator and the API get `INFRARED_GITEA_URL`,
 `http://gitea-http.<release namespace>.svc.cluster.local:3000`, and the API

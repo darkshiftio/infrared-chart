@@ -1082,6 +1082,11 @@ done
 if [[ -z "$missing" ]] && ! grep -q DISABLE_REGULAR_ORG_CREATION <<<"$cfg"; then
   ok "Gitea: SQLite, memory cache, LevelDB queue, sign-in, no registration, basic auth, no SSH, ROOT_URL is INFRARED_GITEA_URL/"
 else bad "Gitea's settings lack:$missing (or refuse users new organizations, which the API's bot needs)"; fi
+# Actions and the package registry off, each a section of one key: no runner
+# is registered, and a workflow with none leaves its commit's status pending.
+if grep -qxE ' +actions: ENABLED=false' <<<"$cfg" && grep -qxE ' +packages: ENABLED=false' <<<"$cfg"; then
+  ok "Gitea: Actions and the package registry off"
+else bad "Gitea's Actions or its package registry is not off"; fi
 check gitea.yaml "Gitea has no Ingress" '^kind: Ingress$' 0
 check gitea.yaml "no database, cache or test pod of the gitea chart's own" '^# Source: infrared-core/charts/gitea/charts/|helm\.sh/hook' 0
 # What Argo CD renders once it adopts the release: no admin Secret, which Gitea

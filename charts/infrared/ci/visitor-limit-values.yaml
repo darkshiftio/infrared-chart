@@ -1,0 +1,15 @@
+# How often one visitor may ask at the edge (edge.visitorLimit): behind
+# Cloudflare a visitor is the address in CF-Connecting-IP. Past 600 requests a
+# minute to Infrared's own name, or 1200 to one site, in each Envoy, the edge
+# answers 429; the addresses in spare are never counted. The operator gets
+# INFRARED_EDGE_VISITOR_LIMIT; the limit needs the header.
+installation:
+  edge: gateway
+api:
+  clientAddressHeader: CF-Connecting-IP
+edge:
+  visitorLimit:
+    mode: refuse
+    spare:
+      - 192.0.2.7
+      - 198.51.100.0/24

@@ -203,7 +203,9 @@ spec:
                   service account, or the assumed role's session ARN.
                 type: string
               message:
-                description: Message says what the cloud answered when the check failed.
+                description: |-
+                  Message says what the cloud answered when the check failed and, on a
+                  Verified account being deleted, what still uses it.
                 type: string
               observedGeneration:
                 description: ObservedGeneration is the spec generation the latest

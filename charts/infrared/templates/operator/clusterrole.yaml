@@ -305,6 +305,7 @@ rules:
   - infrared.darkshift.io
   resources:
   - agentroles/finalizers
+  - cloudaccounts/finalizers
   - domains/finalizers
   - gitopsrepos/finalizers
   - gitproviders/finalizers
@@ -363,20 +364,6 @@ rules:
   - infrared.darkshift.io
   resources:
   - cloudaccounts
-  - gitconnectors
-  - incidents
-  - knowledgesources
-  - runnerpools
-  - runnertemplates
-  - storageconnections
-  - users
-  verbs:
-  - get
-  - list
-  - watch
-- apiGroups:
-  - infrared.darkshift.io
-  resources:
   - domains
   - jobruns
   - organizations
@@ -388,6 +375,20 @@ rules:
   - list
   - patch
   - update
+  - watch
+- apiGroups:
+  - infrared.darkshift.io
+  resources:
+  - gitconnectors
+  - incidents
+  - knowledgesources
+  - runnerpools
+  - runnertemplates
+  - storageconnections
+  - users
+  verbs:
+  - get
+  - list
   - watch
 - apiGroups:
   - infrared.darkshift.io

@@ -197,7 +197,8 @@ installation:
     platform: ""
 
 # The zones' edges: the workload clusters' own (infrared-docs-internal ADR 0104
-# D2, ADR 0068 D11), and what a zone behind sign-in asks of a visit.
+# D2, ADR 0068 D11), what a zone behind sign-in asks of a visit, and how often one
+# visitor may ask.
 edge:
   # -- Give each workload cluster marked for it an edge of its own
   # (INFRARED_EDGE_WORKLOAD_CLUSTERS, operator, rendered only when true): a
@@ -225,6 +226,31 @@ edge:
   # own copy of it: the platform release that brought this value brings both.
   # Off: a zone's route leaves the check to the edge alone, as before.
   checkedVisits: false
+  # How often one visitor may ask at a Gateway edge that is not private
+  # (INFRARED_EDGE_VISITOR_LIMIT, operator, rendered only with a mode; gitops
+  # template v0.1.83). A visitor is the address in api.clientAddressHeader, which
+  # the render fails without; a request without that header, one from inside the
+  # cluster or over a VPN, is not counted. Past the limit the edge answers 429
+  # before it asks the sign-in check, and lets the visitor back in evenly over
+  # the minute. Each Envoy counts by itself, so a visitor whose requests spread
+  # over three may make up to three times a figure. Everything counts: pages, their files
+  # and API calls.
+  visitorLimit:
+    # -- refuse: past a figure a visitor is refused. count: nobody is refused, and
+    # Envoy's metric envoy_http_local_rate_limit_shadow_mode counts what would have
+    # been; start with it on an install whose busiest visitor you do not know.
+    # Empty: no limit, as before.
+    mode: ""
+    # -- The requests a minute one visitor may make to Infrared's own name, in each
+    # Envoy, where the edge serves it.
+    infrared: 600
+    # -- The requests a minute one visitor may make to one site, that is to one route
+    # of any other name, in each Envoy, on the management cluster's edge and on each
+    # workload cluster's own (edge.workloadClusters).
+    zones: 1200
+    # -- Addresses, and ranges of IPv4 addresses such as 203.0.113.0/24, that are
+    # never counted: the install's own clusters' outgoing ones, an office's.
+    spare: []
 # -- The control plane's cloud (ADR 0033): "gcp" or "aws"; empty is "gcp". It
 # picks the default image registry and chart repository: darkshift's Artifact
 # Registry for "gcp" (us-central1-docker.pkg.dev/darkshift-preprod/infrared), its
@@ -237,7 +263,18 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.82: SeaweedFS's masters even
+  # to install from a branch of the template. Here v0.1.87: a container killed for its
+  # memory again and again has an alert, one failing kind of Job has one alert, not one a
+  # Job, and no alert about an org's namespace is dropped unseen (#149, workspace TODO
+  # 1487); v0.1.86 before it: the code index mounts the install's own Secret
+  # code-index-git-credentials, optional, beside the App's keys, so it may read mirrors on
+  # the install's Gitea with a token (#148, workspace TODO 1486); v0.1.85 before it:
+  # kpack's webhook may use 512Mi
+  # of memory, not upstream's 200Mi (#147, workspace TODO 1053), and a workload cluster's
+  # own edge never cuts a long request off (#146); v0.1.84 before it: an upgrade of a cluster never
+  # takes both copies of a workload cluster's edge, or of a GKE cluster's DNS, at once
+  # (#144, workspace TODO 1123, 1455); v0.1.83 before it: how often one visitor may
+  # ask at the edge, edge.visitorLimit (#145); v0.1.82 before it: SeaweedFS's masters even
   # the volume servers out by themselves, and a volume server may use 4 GiB (#142,
   # #114, workspace TODO 1055); v0.1.81 before it: the
   # platform's controllers renew their leases in a lane of their own at the Kubernetes
@@ -358,7 +395,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.82
+  templateVersion: v0.1.87
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the
@@ -393,7 +430,8 @@ builds:
   # -- Where the kpack builds of every Product run (INFRARED_BUILD_PLACEMENT, operator, as JSON):
   # a node selector, tolerations and resources the operator writes into each kpack Image's
   # spec.build, the Images already in the gitops repos included, so builds keep off the nodes
-  # Infrared runs on, e.g. a node pool of their own. Empty: the scheduler places builds anywhere.
+  # Infrared runs on, e.g. a node pool of their own. The Jobs that fill the steps' Go build caches
+  # (runner.goCache) go there too. Empty: the scheduler places builds anywhere.
   # It also takes `runtimeClassName`, e.g. `gvisor` for GKE Sandbox on a hosted plane (ADR 0066
   # D5), which kpack copies to each build's pod; left out, builds run as before.
   placement:
@@ -1076,9 +1114,9 @@ codeIndex:
     # build of darkshiftio/infrared-codeindex main by the kaniko CronJob on
     # infrared-cp-google (darkshiftio/gitops components/infrared-builds), tagged
     # with the platform release it first ships in.
-    tag: v0.2.1-rc.126
+    tag: v0.2.1-rc.219
     # -- Its digest, sha256:...; empty pins by the tag alone.
-    digest: sha256:53f2f8caefcbcfa6c3e2ec522cd45798b8737e9cfbfc25ec8b43c933bfa2a8ba
+    digest: sha256:b716144a37fc98ad7e8a2b4326ff6d176131df71aa125defdc208508be2c8479
 
 cache:
   valkey:
@@ -1872,6 +1910,12 @@ summaryvideo:
   # -- Secret in the release namespace with the platform Gemini key (key api-key)
   # that voices the narration. Not created by the chart.
   geminiSecret: gemini-api
+  # -- Where the videos' Jobs run (INFRARED_SUMMARY_VIDEO_PLACEMENT, operator, as JSON): a node
+  # selector, tolerations, `runtimeClassName`, and the resources of the two containers that work,
+  # e.g. `{nodeSelector: {pool: agents}, resources: {requests: {cpu: "1"}}}`. A video draws its
+  # frames on one to two CPUs for minutes, so beside Infrared's own services it can starve them.
+  # Not Spot nodes: a video whose node goes fails. Empty: the scheduler places them anywhere.
+  placement: {}
   # -- Make a shipped Change's closing scene, "What's in it", again each time the
   # deployment carrying it runs Healthy in a new zone, without remaking the video
   # (INFRARED_SUMMARY_VIDEO_LIVE_SCENE, operator; infrared-docs-internal ADR 0084

@@ -180,9 +180,11 @@ spec:
                   Size is small (the default, e2-medium with a 30 GB disk, $31.11 a
                   month), medium (e2-standard-2, 50 GB, $57.57) or large (e2-standard-4,
                   100 GB, $111.49), each a balanced disk and an address, before traffic.
-                  A cluster target's one node is of the same machine and disk, and the
-                  cluster costs $106.15, $132.61 or $186.53 a month with its control plane
-                  and Cloud NAT (EdgeNodeSize.ClusterMachine).
+                  A new cluster target is medium or large: its one node is of the same
+                  machine and disk, and the cluster costs $132.61 or $186.53 a month with
+                  its control plane and Cloud NAT. Small, the default here too, is refused
+                  for a new one, since a small cluster's one node cannot run Config Sync
+                  beside its zones; a cluster already built small stays, at $106.15.
                 enum:
                 - small
                 - medium

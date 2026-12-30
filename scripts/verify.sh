@@ -82,7 +82,7 @@ install_gcs=(-f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/install-values.yaml"
   --set backup.postgres.archive=false)
 
 step "helm lint"
-for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml ci/billing-values.yaml ci/address-blocks-values.yaml; do
+for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml ci/billing-values.yaml ci/address-blocks-values.yaml ci/visitor-limit-values.yaml; do
   if helm lint --strict "$chart" ${v:+-f "$chart/$v"} >"$out/lint.log" 2>&1; then
     ok "lint ${v:-defaults}"
   else
@@ -282,6 +282,10 @@ helm template infrared "$chart" -n infrared --set summaryvideo.liveScene=true,su
 # Up to two list scenes a video open on a picture (summaryvideo.illustrations).
 helm template infrared "$chart" -n infrared --set summaryvideo.illustrations=true >"$out/illustrations.yaml"
 helm template infrared "$chart" -n infrared --set summaryvideo.illustrations=true,summaryvideo.enabled=false >"$out/illustrations-no-videos.yaml"
+# The videos' Jobs on nodes of the install's choice (summaryvideo.placement, workspace TODO 1426).
+video_placement=(--set-json 'summaryvideo.placement={"nodeSelector":{"darkshift.io/pool":"agents"},"tolerations":[{"key":"darkshift.io/pool","operator":"Equal","value":"ci","effect":"NoSchedule"}],"resources":{"requests":{"cpu":"1"}}}')
+helm template infrared "$chart" -n infrared "${video_placement[@]}" >"$out/video-placement.yaml"
+helm template infrared "$chart" -n infrared "${video_placement[@]}" --set summaryvideo.enabled=false >"$out/video-placement-no-videos.yaml"
 # One path per org and kind in every store, and the storage policies
 # (infrared-docs-internal ADR 0087): as an install turns them on, and without
 # the stores. And where the API keeps its videos and pictures
@@ -3259,6 +3263,15 @@ for key in tenancy.tenantPods.placement.resources.limits.memory=1Gi tenancy.quot
   if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the schema took $key"
   else ok "the schema refuses $key"; fi
 done
+# The videos' placement reaches the operator as the JSON it reads, and by
+# default, or with videos off, the operator is told nothing new.
+if [[ "$(openv video-placement INFRARED_SUMMARY_VIDEO_PLACEMENT)" == '{"nodeSelector":{"darkshift.io/pool":"agents"},"resources":{"requests":{"cpu":"1"}},"tolerations":[{"effect":"NoSchedule","key":"darkshift.io/pool","operator":"Equal","value":"ci"}]}' ]] \
+  && ! grep -q INFRARED_SUMMARY_VIDEO_PLACEMENT "$out/defaults.yaml" "$out/video-placement-no-videos.yaml"; then
+  ok "summaryvideo.placement reaches the operator as JSON, and is absent by default and without videos"
+else bad "INFRARED_SUMMARY_VIDEO_PLACEMENT is '$(openv video-placement INFRARED_SUMMARY_VIDEO_PLACEMENT)', or it is there by default or without videos"; fi
+if helm template infrared "$chart" -n infrared --set summaryvideo.placement.runtimeClassName=Not_A_Name >/dev/null 2>&1; then
+  bad "summaryvideo.placement.runtimeClassName=Not_A_Name rendered"
+else ok "the schema refuses a videos' placement whose runtime class is no name"; fi
 # A placement's runtime class (ADR 0066 D5) reaches builds and steps; left
 # out, their placements are what they were.
 helm template infrared "$chart" -n infrared --set builds.placement.runtimeClassName=gvisor --set runner.placement.runtimeClassName=gvisor \
@@ -3876,6 +3889,27 @@ check defaults.env "zones leave the sign-in check to the edge by default" '^INFR
 if [[ "$(added private-edge-off checked-visits)" == 'INFRARED_EDGE_CHECKED_VISITS="true"' ]]; then
   ok "edge.checkedVisits adds INFRARED_EDGE_CHECKED_VISITS to the operator, and nothing else"
 else bad "edge.checkedVisits adds otherwise: $(added private-edge-off checked-visits | tr '\n' ' ')"; fi
+# How often one visitor may ask (edge.visitorLimit): off by default, one variable
+# with a mode, holding the header that names a visitor; without the header, or with
+# a mode, a figure or a key it does not take, the render fails.
+limit=(-f "$chart/ci/visitor-limit-values.yaml")
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${edge_gateway[@]}" "${limit[@]}" --set edge.visitorLimit.mode= >"$out/visitor-limit-off.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${edge_gateway[@]}" "${limit[@]}" >"$out/visitor-limit.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${edge_gateway[@]}" --set api.clientAddressHeader=X-Real-IP \
+  --set edge.visitorLimit.mode=count --set edge.visitorLimit.zones=300 >"$out/visitor-count.yaml"
+check defaults.env "no limit on how often a visitor asks by default" '^INFRARED_EDGE_VISITOR_LIMIT=' 0
+want='INFRARED_EDGE_VISITOR_LIMIT="{\"header\":\"CF-Connecting-IP\",\"infrared\":600,\"mode\":\"refuse\",\"spare\":[\"192.0.2.7\",\"198.51.100.0/24\"],\"zones\":1200}"'
+if [[ "$(added visitor-limit-off visitor-limit)" == "$want" ]]; then
+  ok "edge.visitorLimit adds INFRARED_EDGE_VISITOR_LIMIT to the operator, and nothing else"
+else bad "edge.visitorLimit adds otherwise: $(added visitor-limit-off visitor-limit | tr '\n' ' ')"; fi
+envs visitor-count
+has visitor-count.env "count, another header and a figure of its own, no address spared" \
+  'INFRARED_EDGE_VISITOR_LIMIT="{\"header\":\"X-Real-IP\",\"infrared\":600,\"mode\":\"count\",\"spare\":[],\"zones\":300}"'
+refuse "a visitor's limit without a client address header fails" \
+  "edge.visitorLimit needs api.clientAddressHeader" --set edge.visitorLimit.mode=refuse
+refuse "a visitor's limit with another mode fails" "at '/edge/visitorLimit/mode'" "${limit[@]}" --set edge.visitorLimit.mode=on
+refuse "a visitor's limit of no request fails" "at '/edge/visitorLimit/zones'" "${limit[@]}" --set edge.visitorLimit.zones=0
+refuse "a key edge.visitorLimit does not take fails" "at '/edge/visitorLimit'" "${limit[@]}" --set edge.visitorLimit.burst=5
 # The CRDs, from the operator that reads them (infrared-operator api/v0.158.0):
 # the Installation's spec.privateEdge, the Cluster's spec.register, which
 # cannot change, the ConformanceSuite's spec.install with spec.workload

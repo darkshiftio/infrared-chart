@@ -263,7 +263,13 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.85: kpack's webhook may use 512Mi
+  # to install from a branch of the template. Here v0.1.87: a container killed for its
+  # memory again and again has an alert, one failing kind of Job has one alert, not one a
+  # Job, and no alert about an org's namespace is dropped unseen (#149, workspace TODO
+  # 1487); v0.1.86 before it: the code index mounts the install's own Secret
+  # code-index-git-credentials, optional, beside the App's keys, so it may read mirrors on
+  # the install's Gitea with a token (#148, workspace TODO 1486); v0.1.85 before it:
+  # kpack's webhook may use 512Mi
   # of memory, not upstream's 200Mi (#147, workspace TODO 1053), and a workload cluster's
   # own edge never cuts a long request off (#146); v0.1.84 before it: an upgrade of a cluster never
   # takes both copies of a workload cluster's edge, or of a GKE cluster's DNS, at once
@@ -389,7 +395,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.85
+  templateVersion: v0.1.87
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the
@@ -1101,9 +1107,9 @@ codeIndex:
     # build of darkshiftio/infrared-codeindex main by the kaniko CronJob on
     # infrared-cp-google (darkshiftio/gitops components/infrared-builds), tagged
     # with the platform release it first ships in.
-    tag: v0.2.1-rc.126
+    tag: v0.2.1-rc.219
     # -- Its digest, sha256:...; empty pins by the tag alone.
-    digest: sha256:53f2f8caefcbcfa6c3e2ec522cd45798b8737e9cfbfc25ec8b43c933bfa2a8ba
+    digest: sha256:b716144a37fc98ad7e8a2b4326ff6d176131df71aa125defdc208508be2c8479
 
 cache:
   valkey:

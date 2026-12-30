@@ -243,6 +243,12 @@ helm template infrared "$chart" -n infrared --set runner.stepMCPCredentials.enab
 # plan's C15), with the code index, where steps get Infrared's MCP server at all.
 helm template infrared "$chart" -n infrared -f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/code-index-values.yaml" \
   --set runner.mcpToolsListed.required=true >"$out/mcp-tools-listed.yaml"
+# An MCP server of the install's own for agent steps (runner.mcpServers,
+# workspace TODO 1447).
+mcp_server=(--set runner.mcpServers.observability.url=https://mcp.example.com/api/mcp
+  --set runner.mcpServers.observability.existingSecret=agent-tools-observability
+  --set 'runner.mcpServers.observability.tools={view_logs,query_logs}')
+helm template infrared "$chart" -n infrared "${mcp_server[@]}" >"$out/mcp-servers.yaml"
 # Each org's own Gitea user for its agent steps (runner.giteaStepsUser, the Fix
 # plan's C20): with the chart's Gitea, and without it, where it renders nothing.
 helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" --set runner.giteaStepsUser.enabled=true \
@@ -339,7 +345,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, media-unmounted, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, mcp-servers, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, media-unmounted, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -348,7 +354,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed mcp-servers gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store media-unmounted \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -1340,6 +1346,18 @@ check mcp-tools-listed.yaml "runner.mcpToolsListed.required: on no other Deploym
 has mcp-tools-listed.env "runner.mcpToolsListed.required: steps reach the MCP server's in-cluster listener as before" \
   'INFRARED_MCP_URL="http://infrared-mcp.infrared.svc.cluster.local:8081/mcp"'
 check mcp-tools-listed.env "runner.mcpToolsListed.required: steps carry the shared MCP access token as before" '^INFRARED_STEP_MCP_CREDENTIALS=' 0
+# The install's own MCP servers for agent steps (runner.mcpServers, workspace
+# TODO 1447): none by default, and one is on the operator alone, as JSON, with
+# its Secret's name and never a token. The rest of the chart is as it was.
+for f in defaults install code-index code-index-adopted step-mcp-credentials mcp-tools-listed; do
+  check "$f.env" "$f: no MCP server of the install's own (no INFRARED_RUNNER_MCP_SERVERS)" '^INFRARED_RUNNER_MCP_SERVERS=' 0
+done
+has mcp-servers.env "runner.mcpServers: the server as the operator reads it" \
+  'INFRARED_RUNNER_MCP_SERVERS="{\"observability\":{\"existingSecret\":\"agent-tools-observability\",\"tools\":[\"view_logs\",\"query_logs\"],\"url\":\"https://mcp.example.com/api/mcp\"}}"'
+if [[ "$(objn mcp-servers Deployment infrared-operator '^            - name: INFRARED_RUNNER_MCP_SERVERS$')" == 1 ]]; then
+  ok "runner.mcpServers: INFRARED_RUNNER_MCP_SERVERS on the operator alone"
+else bad "runner.mcpServers: INFRARED_RUNNER_MCP_SERVERS is not on the operator"; fi
+check mcp-servers.yaml "runner.mcpServers: on no other Deployment" '^ +- name: INFRARED_RUNNER_MCP_SERVERS$' 1
 # Each org's own Gitea user for its agent steps (runner.giteaStepsUser, the Fix
 # plan's C20): off, no INFRARED_GITEA_STEPS_USER, and the API alone reads Gitea's
 # site admin, as before; true with the chart's Gitea, the switch and the admin
@@ -1788,6 +1806,19 @@ refuse "runner.stepMCPCredentials takes enabled alone" "additional properties 'p
 refuse "runner.mcpToolsListed.required takes true or false alone" "/runner/mcpToolsListed/required': got string, want boolean" \
   --set-string runner.mcpToolsListed.required=yes
 refuse "runner.mcpToolsListed takes required alone" "additional properties 'enabled' not allowed" --set runner.mcpToolsListed.enabled=true
+refuse "runner.mcpServers: a server needs its tools" "/runner/mcpServers/logs': missing property 'tools'" \
+  --set runner.mcpServers.logs.url=https://mcp.example.com/mcp --set runner.mcpServers.logs.existingSecret=s
+refuse "runner.mcpServers: no tool by a wildcard" "/runner/mcpServers/observability/tools/0'" "${mcp_server[@]}" \
+  --set 'runner.mcpServers.observability.tools={view_*}'
+refuse "runner.mcpServers: no plain http" "/runner/mcpServers/observability/url'" "${mcp_server[@]}" \
+  --set runner.mcpServers.observability.url=http://mcp.example.com/mcp
+refuse "runner.mcpServers: no key in the address" "/runner/mcpServers/observability/url'" "${mcp_server[@]}" \
+  --set 'runner.mcpServers.observability.url=https://mcp.example.com/mcp?key=k'
+refuse "runner.mcpServers: no token as a value" "additional properties 'token' not allowed" "${mcp_server[@]}" \
+  --set runner.mcpServers.observability.token=t
+refuse "runner.mcpServers: none of Infrared's own names" "invalid propertyName 'infrared'" \
+  --set runner.mcpServers.infrared.url=https://mcp.example.com/mcp --set runner.mcpServers.infrared.existingSecret=s \
+  --set 'runner.mcpServers.infrared.tools={a}'
 refuse "runner.giteaStepsUser.enabled takes true or false alone" "/runner/giteaStepsUser/enabled': got string, want boolean" \
   --set-string runner.giteaStepsUser.enabled=yes
 refuse "runner.giteaStepsUser takes enabled alone" "additional properties 'perOrg' not allowed" --set runner.giteaStepsUser.perOrg=true

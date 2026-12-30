@@ -1686,6 +1686,21 @@ runner:
     # which steps get a server is unchanged. False: such a role gets every tool the server offers, as before, and the
     # step's log warns. 0.2.0 turns it on by default.
     required: false
+  # -- MCP servers outside Infrared that agent steps may use, such as the one that reads the install's logs and traces
+  # where they are kept (INFRARED_RUNNER_MCP_SERVERS, operator, as JSON, rendered only when one is named). Each is under
+  # the name an AgentRole's mcpServers gives it:
+  #   observability:
+  #     url: https://mcp.example.com/mcp           # https, at a public name, on 443
+  #     existingSecret: agent-tools-observability  # in the release namespace; holds the server's bearer token
+  #     key: token                                 # the token's key in it, "token" unless set
+  #     tools: [view_logs, view_traces]            # each tool a step may call, by its exact name
+  # Only a step of the platform org gets one, when its AgentRole names it and the run carries no outsider's words: the
+  # server knows this one token, and answers whoever asks with all it may read. Give it a token that only reads. The
+  # agent never holds it (the runner's MCP proxy does), sees the listed tools alone, and a role may list fewer of them,
+  # never more. Where runners' egress is by name the way to the server is opened for that step alone. A new token in the
+  # Secret counts from the next step, with no restart. Until the operator reads rollout flags (ADR 0061 decision 9).
+  # Empty: no step gets one, as before.
+  mcpServers: {}
   giteaStepsUser:
     # -- Each org on the chart's Gitea gets a second Gitea user for its agent steps
     # (INFRARED_GITEA_STEPS_USER and INFRARED_GITEA_ADMIN_SECRET, operator, rendered only when true and

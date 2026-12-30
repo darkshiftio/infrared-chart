@@ -3321,6 +3321,33 @@
         "geminiSecret": {
           "type": "string"
         },
+        "placement": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Where the videos' Jobs run, and the resources of the two containers that work (INFRARED_SUMMARY_VIDEO_PLACEMENT, operator).",
+          "properties": {
+            "nodeSelector": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "tolerations": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "resources": {
+              "type": "object"
+            },
+            "runtimeClassName": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
+              "description": "The RuntimeClass the pods run under. Left out: none."
+            }
+          }
+        },
         "storage": {
           "type": "object",
           "additionalProperties": false,

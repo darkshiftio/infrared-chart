@@ -272,7 +272,10 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.87: a container killed for its
+  # to install from a branch of the template. Here v0.1.88: a refused model key, a
+  # certificate that is not renewed and a night's audit that failed have alerts; a machine
+  # that has left and a message that a settings change cut off have none (#150, #152, #153,
+  # workspace TODO 1487); v0.1.87 before it: a container killed for its
   # memory again and again has an alert, one failing kind of Job has one alert, not one a
   # Job, and no alert about an org's namespace is dropped unseen (#149, workspace TODO
   # 1487); v0.1.86 before it: the code index mounts the install's own Secret
@@ -404,7 +407,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.87
+  templateVersion: v0.1.88
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the
@@ -439,7 +442,8 @@ builds:
   # -- Where the kpack builds of every Product run (INFRARED_BUILD_PLACEMENT, operator, as JSON):
   # a node selector, tolerations and resources the operator writes into each kpack Image's
   # spec.build, the Images already in the gitops repos included, so builds keep off the nodes
-  # Infrared runs on, e.g. a node pool of their own. Empty: the scheduler places builds anywhere.
+  # Infrared runs on, e.g. a node pool of their own. The Jobs that fill the steps' Go build caches
+  # (runner.goCache) go there too. Empty: the scheduler places builds anywhere.
   # It also takes `runtimeClassName`, e.g. `gvisor` for GKE Sandbox on a hosted plane (ADR 0066
   # D5), which kpack copies to each build's pod; left out, builds run as before.
   placement:
@@ -469,6 +473,13 @@ registry:
     gcInterval: ""
     # -- How long a blob stays after its last use before it may be collected, e.g. `1h`. Empty: `1h`.
     gcDelay: ""
+  # -- How large a Product's build cache may grow in this registry, in Mi or
+  # Gi, e.g. `2Gi` (INFRARED_BUILD_CACHE_LIMIT, operator, rendered only when
+  # set). Once an hour the operator deletes a cache that is larger; the
+  # Product's next build makes a new one and takes longer once. Set it well
+  # above what a build makes from nothing, or the cache goes after every build.
+  # Needs address. Empty: no limit.
+  buildCacheLimit: ""
 
 stores:
   # -- Install the platform's stores through the gitops template: one Postgres
@@ -1687,6 +1698,21 @@ runner:
     # which steps get a server is unchanged. False: such a role gets every tool the server offers, as before, and the
     # step's log warns. 0.2.0 turns it on by default.
     required: false
+  # -- MCP servers outside Infrared that agent steps may use, such as the one that reads the install's logs and traces
+  # where they are kept (INFRARED_RUNNER_MCP_SERVERS, operator, as JSON, rendered only when one is named). Each is under
+  # the name an AgentRole's mcpServers gives it:
+  #   observability:
+  #     url: https://mcp.example.com/mcp           # https, at a public name, on 443
+  #     existingSecret: agent-tools-observability  # in the release namespace; holds the server's bearer token
+  #     key: token                                 # the token's key in it, "token" unless set
+  #     tools: [view_logs, view_traces]            # each tool a step may call, by its exact name
+  # Only a step of the platform org gets one, when its AgentRole names it and the run carries no outsider's words: the
+  # server knows this one token, and answers whoever asks with all it may read. Give it a token that only reads. The
+  # agent never holds it (the runner's MCP proxy does), sees the listed tools alone, and a role may list fewer of them,
+  # never more. Where runners' egress is by name the way to the server is opened for that step alone. A new token in the
+  # Secret counts from the next step, with no restart. Until the operator reads rollout flags (ADR 0061 decision 9).
+  # Empty: no step gets one, as before.
+  mcpServers: {}
   giteaStepsUser:
     # -- Each org on the chart's Gitea gets a second Gitea user for its agent steps
     # (INFRARED_GITEA_STEPS_USER and INFRARED_GITEA_ADMIN_SECRET, operator, rendered only when true and
@@ -1911,6 +1937,12 @@ summaryvideo:
   # -- Secret in the release namespace with the platform Gemini key (key api-key)
   # that voices the narration. Not created by the chart.
   geminiSecret: gemini-api
+  # -- Where the videos' Jobs run (INFRARED_SUMMARY_VIDEO_PLACEMENT, operator, as JSON): a node
+  # selector, tolerations, `runtimeClassName`, and the resources of the two containers that work,
+  # e.g. `{nodeSelector: {pool: agents}, resources: {requests: {cpu: "1"}}}`. A video draws its
+  # frames on one to two CPUs for minutes, so beside Infrared's own services it can starve them.
+  # Not Spot nodes: a video whose node goes fails. Empty: the scheduler places them anywhere.
+  placement: {}
   # -- Make a shipped Change's closing scene, "What's in it", again each time the
   # deployment carrying it runs Healthy in a new zone, without remaking the video
   # (INFRARED_SUMMARY_VIDEO_LIVE_SCENE, operator; infrared-docs-internal ADR 0084

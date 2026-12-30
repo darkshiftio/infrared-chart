@@ -243,6 +243,12 @@ helm template infrared "$chart" -n infrared --set runner.stepMCPCredentials.enab
 # plan's C15), with the code index, where steps get Infrared's MCP server at all.
 helm template infrared "$chart" -n infrared -f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/code-index-values.yaml" \
   --set runner.mcpToolsListed.required=true >"$out/mcp-tools-listed.yaml"
+# An MCP server of the install's own for agent steps (runner.mcpServers,
+# workspace TODO 1447).
+mcp_server=(--set runner.mcpServers.observability.url=https://mcp.example.com/api/mcp
+  --set runner.mcpServers.observability.existingSecret=agent-tools-observability
+  --set 'runner.mcpServers.observability.tools={view_logs,query_logs}')
+helm template infrared "$chart" -n infrared "${mcp_server[@]}" >"$out/mcp-servers.yaml"
 # Each org's own Gitea user for its agent steps (runner.giteaStepsUser, the Fix
 # plan's C20): with the chart's Gitea, and without it, where it renders nothing.
 helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" --set runner.giteaStepsUser.enabled=true \
@@ -282,6 +288,10 @@ helm template infrared "$chart" -n infrared --set summaryvideo.liveScene=true,su
 # Up to two list scenes a video open on a picture (summaryvideo.illustrations).
 helm template infrared "$chart" -n infrared --set summaryvideo.illustrations=true >"$out/illustrations.yaml"
 helm template infrared "$chart" -n infrared --set summaryvideo.illustrations=true,summaryvideo.enabled=false >"$out/illustrations-no-videos.yaml"
+# The videos' Jobs on nodes of the install's choice (summaryvideo.placement, workspace TODO 1426).
+video_placement=(--set-json 'summaryvideo.placement={"nodeSelector":{"darkshift.io/pool":"agents"},"tolerations":[{"key":"darkshift.io/pool","operator":"Equal","value":"ci","effect":"NoSchedule"}],"resources":{"requests":{"cpu":"1"}}}')
+helm template infrared "$chart" -n infrared "${video_placement[@]}" >"$out/video-placement.yaml"
+helm template infrared "$chart" -n infrared "${video_placement[@]}" --set summaryvideo.enabled=false >"$out/video-placement-no-videos.yaml"
 # One path per org and kind in every store, and the storage policies
 # (infrared-docs-internal ADR 0087): as an install turns them on, and without
 # the stores. And where the API keeps its videos and pictures
@@ -335,7 +345,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, media-unmounted, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, mcp-servers, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, media-unmounted, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -344,7 +354,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed mcp-servers gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store media-unmounted \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -1336,6 +1346,18 @@ check mcp-tools-listed.yaml "runner.mcpToolsListed.required: on no other Deploym
 has mcp-tools-listed.env "runner.mcpToolsListed.required: steps reach the MCP server's in-cluster listener as before" \
   'INFRARED_MCP_URL="http://infrared-mcp.infrared.svc.cluster.local:8081/mcp"'
 check mcp-tools-listed.env "runner.mcpToolsListed.required: steps carry the shared MCP access token as before" '^INFRARED_STEP_MCP_CREDENTIALS=' 0
+# The install's own MCP servers for agent steps (runner.mcpServers, workspace
+# TODO 1447): none by default, and one is on the operator alone, as JSON, with
+# its Secret's name and never a token. The rest of the chart is as it was.
+for f in defaults install code-index code-index-adopted step-mcp-credentials mcp-tools-listed; do
+  check "$f.env" "$f: no MCP server of the install's own (no INFRARED_RUNNER_MCP_SERVERS)" '^INFRARED_RUNNER_MCP_SERVERS=' 0
+done
+has mcp-servers.env "runner.mcpServers: the server as the operator reads it" \
+  'INFRARED_RUNNER_MCP_SERVERS="{\"observability\":{\"existingSecret\":\"agent-tools-observability\",\"tools\":[\"view_logs\",\"query_logs\"],\"url\":\"https://mcp.example.com/api/mcp\"}}"'
+if [[ "$(objn mcp-servers Deployment infrared-operator '^            - name: INFRARED_RUNNER_MCP_SERVERS$')" == 1 ]]; then
+  ok "runner.mcpServers: INFRARED_RUNNER_MCP_SERVERS on the operator alone"
+else bad "runner.mcpServers: INFRARED_RUNNER_MCP_SERVERS is not on the operator"; fi
+check mcp-servers.yaml "runner.mcpServers: on no other Deployment" '^ +- name: INFRARED_RUNNER_MCP_SERVERS$' 1
 # Each org's own Gitea user for its agent steps (runner.giteaStepsUser, the Fix
 # plan's C20): off, no INFRARED_GITEA_STEPS_USER, and the API alone reads Gitea's
 # site admin, as before; true with the chart's Gitea, the switch and the admin
@@ -1784,6 +1806,19 @@ refuse "runner.stepMCPCredentials takes enabled alone" "additional properties 'p
 refuse "runner.mcpToolsListed.required takes true or false alone" "/runner/mcpToolsListed/required': got string, want boolean" \
   --set-string runner.mcpToolsListed.required=yes
 refuse "runner.mcpToolsListed takes required alone" "additional properties 'enabled' not allowed" --set runner.mcpToolsListed.enabled=true
+refuse "runner.mcpServers: a server needs its tools" "/runner/mcpServers/logs': missing property 'tools'" \
+  --set runner.mcpServers.logs.url=https://mcp.example.com/mcp --set runner.mcpServers.logs.existingSecret=s
+refuse "runner.mcpServers: no tool by a wildcard" "/runner/mcpServers/observability/tools/0'" "${mcp_server[@]}" \
+  --set 'runner.mcpServers.observability.tools={view_*}'
+refuse "runner.mcpServers: no plain http" "/runner/mcpServers/observability/url'" "${mcp_server[@]}" \
+  --set runner.mcpServers.observability.url=http://mcp.example.com/mcp
+refuse "runner.mcpServers: no key in the address" "/runner/mcpServers/observability/url'" "${mcp_server[@]}" \
+  --set 'runner.mcpServers.observability.url=https://mcp.example.com/mcp?key=k'
+refuse "runner.mcpServers: no token as a value" "additional properties 'token' not allowed" "${mcp_server[@]}" \
+  --set runner.mcpServers.observability.token=t
+refuse "runner.mcpServers: none of Infrared's own names" "invalid propertyName 'infrared'" \
+  --set runner.mcpServers.infrared.url=https://mcp.example.com/mcp --set runner.mcpServers.infrared.existingSecret=s \
+  --set 'runner.mcpServers.infrared.tools={a}'
 refuse "runner.giteaStepsUser.enabled takes true or false alone" "/runner/giteaStepsUser/enabled': got string, want boolean" \
   --set-string runner.giteaStepsUser.enabled=yes
 refuse "runner.giteaStepsUser takes enabled alone" "additional properties 'perOrg' not allowed" --set runner.giteaStepsUser.perOrg=true
@@ -2731,6 +2766,12 @@ step "Infrared as the OpenID Connect provider of the install's own tools (ADR 00
 oidc=(--set oidc.enabled=true --set oidc.grafanaURL=https://grafana.example.com/ --set gitea.browserURL=https://gitea.example.com
   --set oidc.mcpURL=https://infrared.example.com/mcp/code/ --set oidc.argocdURL=https://argocd.example.com/)
 helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" "${oidc[@]}" >"$out/gitea-oidc.yaml"
+# Gitea's admin group (oidc.giteaAdminGroup): an org's role in place of
+# platform-admin, and none.
+helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" "${oidc[@]}" \
+  --set oidc.giteaAdminGroup=darkshift:org-admin >"$out/gitea-oidc-admin-group.yaml"
+helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" "${oidc[@]}" \
+  --set oidc.giteaAdminGroup= >"$out/gitea-oidc-no-admin-group.yaml"
 # The code tools' address without the provider: the API is told of it, infrared-mcp is not.
 helm template infrared "$chart" -n infrared "${install[@]}" --set oidc.mcpURL=https://infrared.example.com/mcp/code \
   >"$out/mcp-url-off.yaml"
@@ -2783,7 +2824,7 @@ check mcp-url-off.env "...and infrared-mcp serves nothing signed in" '^INFRARED_
 signin_data() {
   yq -o json -I0 'select(.kind == "ConfigMap" and .metadata.name == "infrared-gitea-sign-in") | .data' "$out/$1.yaml" | jq -S -c .
 }
-want_signin='{"ENABLED":"true","DISCOVERY_URL":"https://infrared.example.com/api/v1/oidc/.well-known/openid-configuration",
+want_signin='{"ENABLED":"true","DISCOVERY_URL":"https://infrared.example.com/api/v1/oidc/.well-known/openid-configuration","ADMIN_GROUP":"platform-admin",
   "service.DISABLE_REGISTRATION":"false","service.ALLOW_ONLY_EXTERNAL_REGISTRATION":"true","service.SHOW_REGISTRATION_BUTTON":"false",
   "oauth2_client.ENABLE_AUTO_REGISTRATION":"true","oauth2_client.USERNAME":"nickname","oauth2_client.ACCOUNT_LINKING":"disabled",
   "oauth2_client.UPDATE_AVATAR":"false","openid.ENABLE_OPENID_SIGNIN":"false","openid.ENABLE_OPENID_SIGNUP":"false",
@@ -2791,6 +2832,10 @@ want_signin='{"ENABLED":"true","DISCOVERY_URL":"https://infrared.example.com/api
 if [[ "$(signin_data gitea-oidc)" == "$(jq -S -c . <<<"$want_signin")" ]]; then
   ok "with all three, infrared-gitea-sign-in turns sign-in on at Infrared's discovery, registration through it alone"
 else bad "infrared-gitea-sign-in is $(signin_data gitea-oidc)"; fi
+admin_group() { jq -r 'if has("ADMIN_GROUP") then .ADMIN_GROUP else "absent" end' <<<"$(signin_data "$1")"; }
+if [[ "$(admin_group gitea-oidc-admin-group)" == darkshift:org-admin && "$(admin_group gitea-oidc-no-admin-group)" == "" ]]; then
+  ok "ADMIN_GROUP is oidc.giteaAdminGroup: platform-admin by default, an org's role, or empty for none"
+else bad "ADMIN_GROUP is '$(admin_group gitea-oidc-admin-group)' and '$(admin_group gitea-oidc-no-admin-group)', want darkshift:org-admin and empty"; fi
 for f in gitea gitea-adopted identity backups restore gitea-oidc-no-sign-in-url gitea-localred; do
   if [[ "$(signin_data "$f")" == "{}" ]]; then ok "$f: infrared-gitea-sign-in holds no key, so Gitea keeps its presets"
   else bad "$f: infrared-gitea-sign-in is '$(signin_data "$f")', want {}"; fi
@@ -2820,7 +2865,7 @@ while IFS=' ' read -r name key optional; do
   [[ "$key" == "$section.${rest#*__}" && "$optional" == true ]] || wrong="$wrong $name"
 done < <(jq -r '.[] | "\(.name) \(.valueFrom.configMapKeyRef.key) \(.valueFrom.configMapKeyRef.optional)"' <<<"$settings")
 read_keys="$(jq -r '[.[].valueFrom.configMapKeyRef.key] | sort | join(" ")' <<<"$settings")"
-held_keys="$(jq -r '[keys[] | select(. != "ENABLED" and . != "DISCOVERY_URL")] | sort | join(" ")' <<<"$want_signin")"
+held_keys="$(jq -r '[keys[] | select(. != "ENABLED" and . != "DISCOVERY_URL" and . != "ADMIN_GROUP")] | sort | join(" ")' <<<"$want_signin")"
 if [[ -z "$wrong" && "$read_keys" == "$held_keys" ]]; then
   ok "Gitea reads each of the ConfigMap's $(jq length <<<"$settings") settings, optional, by its section and key"
 else bad "Gitea's settings from infrared-gitea-sign-in are wrong:$wrong (reads '$read_keys', the ConfigMap holds '$held_keys')"; fi
@@ -2853,8 +2898,9 @@ if [[ "$(yq 'select(.kind == "Deployment" and .metadata.name == "gitea") | .spec
 else bad "configure-infrared-sign-in is not Gitea's last init container"; fi
 got="$(gitea_init gitea configure-infrared-sign-in '[.env[] | select(.valueFrom) | .valueFrom.configMapKeyRef + {"env": .name}]')"
 want='[{"env":"INFRARED_SIGN_IN","key":"ENABLED","name":"infrared-gitea-sign-in","optional":true},
-  {"env":"INFRARED_SIGN_IN_DISCOVERY_URL","key":"DISCOVERY_URL","name":"infrared-gitea-sign-in","optional":true}]'
-if [[ "$got" == "$(jq -S -c . <<<"$want")" ]]; then ok "the step reads ENABLED and DISCOVERY_URL from the ConfigMap, optional"
+  {"env":"INFRARED_SIGN_IN_DISCOVERY_URL","key":"DISCOVERY_URL","name":"infrared-gitea-sign-in","optional":true},
+  {"env":"INFRARED_SIGN_IN_ADMIN_GROUP","key":"ADMIN_GROUP","name":"infrared-gitea-sign-in","optional":true}]'
+if [[ "$got" == "$(jq -S -c . <<<"$want")" ]]; then ok "the step reads ENABLED, DISCOVERY_URL and ADMIN_GROUP from the ConfigMap, optional"
 else bad "the step's env from the ConfigMap is $got"; fi
 vol="$(yq -o json -I0 'select(.kind == "Deployment" and .metadata.name == "gitea") | .spec.template.spec.volumes[]
   | select(.name == "infrared-oidc-gitea") | .secret' "$out/gitea.yaml" | jq -S -c .)"
@@ -2918,8 +2964,16 @@ if grep -q "^client=$sign_in/client\$" "$sign_in/step.sh" && grep -q '+ 3 ))' "$
     INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery" STUB_CODE=000
   signin_case "on and ready: it adds the source" 'added the OAuth2 source infrared' \
     INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery"
-  has sign-in/log "...as ADR 0053 names it: openidConnect at the discovery, the client gitea, platform-admin as site admins, a platform-org role required" \
+  has sign-in/log "...as ADR 0053 names it: openidConnect at the discovery, the client gitea, platform-admin as site admins while the ConfigMap names no admin group, a platform-org role required" \
     "gitea admin auth add-oauth --name infrared --provider openidConnect --key gitea --secret ci-client-secret --auto-discover-url $discovery --group-claim-name groups --admin-group platform-admin --required-claim-name infrared_platform_role --scopes openid --scopes email --scopes profile"
+  signin_case "on, with an admin group: it says whose claim makes a site admin" 'site admins: whoever.s claim groups holds darkshift:org-admin' \
+    INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery" INFRARED_SIGN_IN_ADMIN_GROUP=darkshift:org-admin
+  has sign-in/log "...and passes that group as the source's admin group" \
+    "gitea admin auth add-oauth --name infrared --provider openidConnect --key gitea --secret ci-client-secret --auto-discover-url $discovery --group-claim-name groups --admin-group darkshift:org-admin --required-claim-name infrared_platform_role --scopes openid --scopes email --scopes profile"
+  signin_case "on, the admin group empty: no site admins from the claim" 'site admins: none from the claim groups' \
+    INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery" INFRARED_SIGN_IN_ADMIN_GROUP= STUB_ID=7
+  has sign-in/log "...and clears the source's admin group, so Gitea changes no admin flag at sign-in" \
+    "gitea admin auth update-oauth --id 7 --name infrared --provider openidConnect --key gitea --secret ci-client-secret --auto-discover-url $discovery --group-claim-name groups --admin-group  --required-claim-name infrared_platform_role --scopes openid --scopes email --scopes profile"
   signin_case "on, the source there: it updates it by its ID" 'updated the OAuth2 source infrared \(7\)' \
     INFRARED_SIGN_IN=true INFRARED_SIGN_IN_DISCOVERY_URL="$discovery" STUB_ID=7
   check sign-in/log "...by its ID" '^gitea admin auth update-oauth --id 7 --name infrared ' 1
@@ -2937,6 +2991,12 @@ refuse "an Argo CD address over plain http, other than localhost, fails" "at '/o
 refuse "an Argo CD address with a user fails" "at '/oidc/argocdURL'" --set oidc.argocdURL=https://someone@argocd.example.com
 refuse "an Argo CD address with a query fails" "at '/oidc/argocdURL'" --set 'oidc.argocdURL=https://argocd.example.com/?sso=1'
 refuse "a key under oidc the chart does not know fails" "at '/oidc'" --set oidc.issuer=https://infrared.example.com
+# Gitea's admin group: a value the claim groups never holds would take every
+# site admin's flag away at their next sign-in, so the render fails instead.
+refuse "a misspelled admin group fails" "at '/oidc/giteaAdminGroup'" --set oidc.giteaAdminGroup=platform-admins
+refuse "an admin group with a role the claim never holds fails" "at '/oidc/giteaAdminGroup'" \
+  --set oidc.giteaAdminGroup=darkshift:owner
+refuse "an admin group in capitals fails" "at '/oidc/giteaAdminGroup'" --set oidc.giteaAdminGroup=Darkshift:org-admin
 refuse "a code tools' address over plain http, other than localhost, fails" "at '/oidc/mcpURL'" \
   --set oidc.mcpURL=http://infrared.example.com/mcp/code
 refuse "a code tools' address outside /mcp/ fails" "at '/oidc/mcpURL'" --set oidc.mcpURL=https://infrared.example.com/code
@@ -3259,6 +3319,15 @@ for key in tenancy.tenantPods.placement.resources.limits.memory=1Gi tenancy.quot
   if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the schema took $key"
   else ok "the schema refuses $key"; fi
 done
+# The videos' placement reaches the operator as the JSON it reads, and by
+# default, or with videos off, the operator is told nothing new.
+if [[ "$(openv video-placement INFRARED_SUMMARY_VIDEO_PLACEMENT)" == '{"nodeSelector":{"darkshift.io/pool":"agents"},"resources":{"requests":{"cpu":"1"}},"tolerations":[{"effect":"NoSchedule","key":"darkshift.io/pool","operator":"Equal","value":"ci"}]}' ]] \
+  && ! grep -q INFRARED_SUMMARY_VIDEO_PLACEMENT "$out/defaults.yaml" "$out/video-placement-no-videos.yaml"; then
+  ok "summaryvideo.placement reaches the operator as JSON, and is absent by default and without videos"
+else bad "INFRARED_SUMMARY_VIDEO_PLACEMENT is '$(openv video-placement INFRARED_SUMMARY_VIDEO_PLACEMENT)', or it is there by default or without videos"; fi
+if helm template infrared "$chart" -n infrared --set summaryvideo.placement.runtimeClassName=Not_A_Name >/dev/null 2>&1; then
+  bad "summaryvideo.placement.runtimeClassName=Not_A_Name rendered"
+else ok "the schema refuses a videos' placement whose runtime class is no name"; fi
 # A placement's runtime class (ADR 0066 D5) reaches builds and steps; left
 # out, their placements are what they were.
 helm template infrared "$chart" -n infrared --set builds.placement.runtimeClassName=gvisor --set runner.placement.runtimeClassName=gvisor \
@@ -3404,6 +3473,29 @@ if [[ "$(rules_on defaults kpack.io)" == *builds* ]] && [[ "$(rules_on defaults 
   ok "the operator may read kpack's Builds and the volumes"
 else bad "the operator's ClusterRole lacks the caps' rules: $(rules_on defaults kpack.io) $(rules_on defaults '')"; fi
 
+step "a build cache's limit (registry.buildCacheLimit; workspace TODO 1078)"
+# Empty by default: nothing handed to the operator. Set: one variable, the size
+# as given, to the operator alone, and no object of its own. The operator
+# refuses to start on a size it cannot read, or on one under 1Mi, as a number
+# without its unit is, so the schema refuses it first.
+own_registry=(--set registry.address=10.43.0.50:5000)
+helm template infrared "$chart" -n infrared --include-crds "${own_registry[@]}" >"$out/own-registry.yaml"
+helm template infrared "$chart" -n infrared --include-crds "${own_registry[@]}" --set registry.buildCacheLimit=2Gi >"$out/cache-limit.yaml"
+check own-registry.yaml "INFRARED_BUILD_CACHE_LIMIT handed to nobody by default" INFRARED_BUILD_CACHE_LIMIT 0
+check cache-limit.yaml "INFRARED_BUILD_CACHE_LIMIT handed on once" 'name: INFRARED_BUILD_CACHE_LIMIT$' 1
+if [[ "$(openv cache-limit INFRARED_BUILD_CACHE_LIMIT)" == "2Gi" ]]; then ok "the limit handed to the operator as given"
+else bad "INFRARED_BUILD_CACHE_LIMIT is '$(openv cache-limit INFRARED_BUILD_CACHE_LIMIT)'"; fi
+if [[ "$(objects cache-limit)" == "$(objects own-registry)" ]]; then ok "the limit renders no object of its own"
+else bad "the limit renders objects of its own: $(diff <(objects own-registry) <(objects cache-limit) | tr '\n' ' ')"; fi
+if helm lint --strict "$chart" "${install[@]}" "${own_registry[@]}" --set registry.buildCacheLimit=512Mi >"$out/lint.log" 2>&1; then
+  ok "lint install with a build cache's limit"
+else cat "$out/lint.log"; bad "lint install with a build cache's limit"; fi
+refuse "a build cache's limit without the install's registry fails" "registry.buildCacheLimit needs registry.address" \
+  --set registry.buildCacheLimit=2Gi
+for size in 2 0Gi -2Gi 1.5Gi 2GiB 512Ki lots; do
+  refuse "a build cache's limit of $size fails" "at '/registry/buildCacheLimit'" "${own_registry[@]}" --set-string "registry.buildCacheLimit=$size"
+done
+
 step "Dockerfile builds (operator.dockerfileBuilds; infrared-docs-internal ADR 0123)"
 # Off by default: nothing handed to the operator, so a repo with a Dockerfile
 # builds with kpack, as today. On: one variable, the compact JSON the operator
@@ -3436,6 +3528,42 @@ done
 if [[ "$(rules_on defaults networking.k8s.io)" == *networkpolicies* ]] && [[ "$(rules_on defaults gateway.networking.k8s.io)" == *gateways* ]]; then
   ok "the operator may write the build's fence and read the edge's addresses"
 else bad "the operator's ClusterRole lacks the Dockerfile builds' rules: $(rules_on defaults networking.k8s.io) $(rules_on defaults gateway.networking.k8s.io)"; fi
+
+step "the Go build cache, and from Gitea (runner.goCache, runner.goCache.gitea; workspace TODO 1371)"
+# Off by default: nothing handed to the operator. On: INFRARED_RUNNER_GO_CACHE, {} or with maxSize alone, as before
+# runner.goCache.gitea. That on adds the module prefixes the fills fetch from Gitea, with no object of its own, and
+# needs the cache on, the chart's Gitea and the steps' own Gitea user. A prefix or an owner that is not one the schema
+# refuses.
+gc_on=(--set registry.address=10.66.0.50:5000 --set runner.goCache.enabled=true)
+gc_steps=("${gc_on[@]}" --set gitea.enabled=true --set runner.giteaStepsUser.enabled=true)
+helm template infrared "$chart" -n infrared "${gc_on[@]}" >"$out/go-cache.yaml"
+helm template infrared "$chart" -n infrared "${gc_on[@]}" --set runner.goCache.maxSize=2Gi >"$out/go-cache-max.yaml"
+helm template infrared "$chart" -n infrared "${gc_steps[@]}" >"$out/go-cache-gitea-off.yaml"
+helm template infrared "$chart" -n infrared "${gc_steps[@]}" --set runner.goCache.gitea.enabled=true \
+  --set-json 'runner.goCache.gitea.modules={"github.com/darkshiftio":"darkshift"}' >"$out/go-cache-gitea.yaml"
+helm template infrared "$chart" -n infrared "${gc_steps[@]}" --set runner.goCache.gitea.enabled=true >"$out/go-cache-gitea-bare.yaml"
+check defaults.yaml "INFRARED_RUNNER_GO_CACHE handed to nobody by default" INFRARED_RUNNER_GO_CACHE 0
+if [[ "$(openv go-cache INFRARED_RUNNER_GO_CACHE)" == '{}' ]] && [[ "$(openv go-cache-max INFRARED_RUNNER_GO_CACHE)" == '{"maxSize":"2Gi"}' ]] \
+  && [[ "$(openv go-cache-gitea-off INFRARED_RUNNER_GO_CACHE)" == '{}' ]]; then
+  ok "the Go build cache handed to the operator as before runner.goCache.gitea"
+else bad "INFRARED_RUNNER_GO_CACHE is '$(openv go-cache INFRARED_RUNNER_GO_CACHE)', with maxSize '$(openv go-cache-max INFRARED_RUNNER_GO_CACHE)', with Gitea and runner.goCache.gitea off '$(openv go-cache-gitea-off INFRARED_RUNNER_GO_CACHE)'"; fi
+if [[ "$(openv go-cache-gitea INFRARED_RUNNER_GO_CACHE)" == '{"gitea":{"modules":{"github.com/darkshiftio":"darkshift"}}}' ]] \
+  && [[ "$(openv go-cache-gitea-bare INFRARED_RUNNER_GO_CACHE)" == '{"gitea":{"modules":{}}}' ]]; then
+  ok "runner.goCache.gitea handed to the operator as the JSON it reads"
+else bad "INFRARED_RUNNER_GO_CACHE is '$(openv go-cache-gitea INFRARED_RUNNER_GO_CACHE)', bare '$(openv go-cache-gitea-bare INFRARED_RUNNER_GO_CACHE)'"; fi
+if [[ "$(objects go-cache-gitea)" == "$(objects go-cache-gitea-off)" ]]; then ok "runner.goCache.gitea renders no object of its own"
+else bad "runner.goCache.gitea renders objects of its own: $(diff <(objects go-cache-gitea-off) <(objects go-cache-gitea) | tr '\n' ' ')"; fi
+refuse "runner.goCache.gitea without runner.goCache fails" "runner.goCache.gitea.enabled needs runner.goCache.enabled" \
+  --set runner.goCache.gitea.enabled=true
+refuse "runner.goCache.gitea without the steps' own Gitea user fails" \
+  "runner.goCache.gitea.enabled needs gitea.enabled and runner.giteaStepsUser.enabled" \
+  "${gc_on[@]}" --set gitea.enabled=true --set runner.goCache.gitea.enabled=true
+for modules in '{"github.com/":"darkshift"}' '{"github.com":"darkshift"}' '{"GitHub.com/darkshiftio":"darkshift"}' \
+  '{"github.com/darkshiftio":"dark shift"}' '{"github.com/darkshiftio":""}'; do
+  if helm template infrared "$chart" -n infrared "${gc_steps[@]}" --set runner.goCache.gitea.enabled=true \
+    --set-json "runner.goCache.gitea.modules=$modules" >/dev/null 2>&1; then bad "the schema took runner.goCache.gitea.modules $modules"
+  else ok "the schema refuses runner.goCache.gitea.modules $modules"; fi
+done
 
 step "the GitHub team sync's handed-over teams (operator.teamSync.adopt; workspace TODO 1361)"
 # Empty by default: nothing handed to the operator, so the sync adds no one to a

@@ -202,7 +202,8 @@ spec:
                     - name
                     type: object
                   image:
-                    description: Image is the OpenTofu image; empty means ghcr.io/opentofu/opentofu:1.10.
+                    description: Image is the OpenTofu image; empty means the release
+                      the operator pins.
                     type: string
                   source:
                     description: |-

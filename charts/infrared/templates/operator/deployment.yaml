@@ -699,6 +699,12 @@ spec:
             - name: INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT
               value: "true"
             {{- end }}
+            {{- with .Values.tenancy.argoCD.orgClusterMemory }}
+            # The clusters orgs own on an application controller of Argo CD's
+            # of their own, each controller with this memory limit.
+            - name: INFRARED_ARGOCD_ORG_CLUSTER_MEMORY
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.tenancy.buildCaps }}
             {{- if .enabled }}
             # Build caps (tenancy.buildCaps, workspace TODO 473): each tenant

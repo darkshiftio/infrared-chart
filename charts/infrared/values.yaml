@@ -95,6 +95,15 @@ oidc:
   # UI's /mcp route reaches it. Empty: no client mcp, and the code tools stay
   # inside the cluster.
   mcpURL: ""
+  # -- Gitea's admin group: the value of Infrared's `groups` claim that makes a
+  # person a Gitea site admin, the key ADMIN_GROUP of the ConfigMap
+  # infrared-gitea-sign-in and the OAuth2 source's --admin-group. At each sign-in
+  # Gitea makes a person whose claim holds it a site admin, and one whose claim
+  # does not no longer one. The claim is `platform-admin` for a platform admin
+  # and `<org>:<role>` for each other grant, so the value is one of those, such
+  # as `darkshift:org-admin`. Empty: Gitea changes nobody's admin flag at sign-in,
+  # and gitea_admin makes site admins by hand. Gitea reads it at its next start.
+  giteaAdminGroup: platform-admin
 
 # What the operator writes to the Installation when it starts, so nobody patches
 # it after the install. It writes each field only while that field is empty, and
@@ -263,7 +272,10 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.87: a container killed for its
+  # to install from a branch of the template. Here v0.1.88: a refused model key, a
+  # certificate that is not renewed and a night's audit that failed have alerts; a machine
+  # that has left and a message that a settings change cut off have none (#150, #152, #153,
+  # workspace TODO 1487); v0.1.87 before it: a container killed for its
   # memory again and again has an alert, one failing kind of Job has one alert, not one a
   # Job, and no alert about an org's namespace is dropped unseen (#149, workspace TODO
   # 1487); v0.1.86 before it: the code index mounts the install's own Secret
@@ -395,7 +407,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.87
+  templateVersion: v0.1.88
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the
@@ -430,7 +442,8 @@ builds:
   # -- Where the kpack builds of every Product run (INFRARED_BUILD_PLACEMENT, operator, as JSON):
   # a node selector, tolerations and resources the operator writes into each kpack Image's
   # spec.build, the Images already in the gitops repos included, so builds keep off the nodes
-  # Infrared runs on, e.g. a node pool of their own. Empty: the scheduler places builds anywhere.
+  # Infrared runs on, e.g. a node pool of their own. The Jobs that fill the steps' Go build caches
+  # (runner.goCache) go there too. Empty: the scheduler places builds anywhere.
   # It also takes `runtimeClassName`, e.g. `gvisor` for GKE Sandbox on a hosted plane (ADR 0066
   # D5), which kpack copies to each build's pod; left out, builds run as before.
   placement:
@@ -460,6 +473,13 @@ registry:
     gcInterval: ""
     # -- How long a blob stays after its last use before it may be collected, e.g. `1h`. Empty: `1h`.
     gcDelay: ""
+  # -- How large a Product's build cache may grow in this registry, in Mi or
+  # Gi, e.g. `2Gi` (INFRARED_BUILD_CACHE_LIMIT, operator, rendered only when
+  # set). Once an hour the operator deletes a cache that is larger; the
+  # Product's next build makes a new one and takes longer once. Set it well
+  # above what a build makes from nothing, or the cache goes after every build.
+  # Needs address. Empty: no limit.
+  buildCacheLimit: ""
 
 stores:
   # -- Install the platform's stores through the gitops template: one Postgres
@@ -1678,6 +1698,21 @@ runner:
     # which steps get a server is unchanged. False: such a role gets every tool the server offers, as before, and the
     # step's log warns. 0.2.0 turns it on by default.
     required: false
+  # -- MCP servers outside Infrared that agent steps may use, such as the one that reads the install's logs and traces
+  # where they are kept (INFRARED_RUNNER_MCP_SERVERS, operator, as JSON, rendered only when one is named). Each is under
+  # the name an AgentRole's mcpServers gives it:
+  #   observability:
+  #     url: https://mcp.example.com/mcp           # https, at a public name, on 443
+  #     existingSecret: agent-tools-observability  # in the release namespace; holds the server's bearer token
+  #     key: token                                 # the token's key in it, "token" unless set
+  #     tools: [view_logs, view_traces]            # each tool a step may call, by its exact name
+  # Only a step of the platform org gets one, when its AgentRole names it and the run carries no outsider's words: the
+  # server knows this one token, and answers whoever asks with all it may read. Give it a token that only reads. The
+  # agent never holds it (the runner's MCP proxy does), sees the listed tools alone, and a role may list fewer of them,
+  # never more. Where runners' egress is by name the way to the server is opened for that step alone. A new token in the
+  # Secret counts from the next step, with no restart. Until the operator reads rollout flags (ADR 0061 decision 9).
+  # Empty: no step gets one, as before.
+  mcpServers: {}
   giteaStepsUser:
     # -- Each org on the chart's Gitea gets a second Gitea user for its agent steps
     # (INFRARED_GITEA_STEPS_USER and INFRARED_GITEA_ADMIN_SECRET, operator, rendered only when true and
@@ -1755,6 +1790,15 @@ runner:
   goCache:
     enabled: false
     maxSize: ""
+    # -- The caches of Products on the chart's Gitea too (INFRARED_RUNNER_GO_CACHE's gitea, rendered only when enabled;
+    # workspace TODO 1371). A fill reads such a repository as its org's steps user, with a token that only reads and is
+    # revoked once the fill ends, and reaches Gitea's pods on 3000 inside the cluster. modules maps each module path
+    # prefix to the Gitea owner whose repositories serve its modules, e.g. `{github.com/darkshiftio: darkshift}`, so a
+    # fill downloads them there and never asks GitHub. Needs runner.goCache.enabled, gitea.enabled and
+    # runner.giteaStepsUser.enabled. Off: Gitea Products get no fill, and the operator's variable is as before.
+    gitea:
+      enabled: false
+      modules: {}
   # -- The runner images an AgentRole may name in spec.image (INFRARED_ROLE_IMAGES, operator, comma-separated, rendered
   # only when set; infrared-docs-internal ADR 0127, decision 7), each a whole reference pinned by digest,
   # <registry>/<repository>[:<tag>]@sha256:<64 lowercase hex>, matched character for character. A step of a role that
@@ -1902,6 +1946,12 @@ summaryvideo:
   # -- Secret in the release namespace with the platform Gemini key (key api-key)
   # that voices the narration. Not created by the chart.
   geminiSecret: gemini-api
+  # -- Where the videos' Jobs run (INFRARED_SUMMARY_VIDEO_PLACEMENT, operator, as JSON): a node
+  # selector, tolerations, `runtimeClassName`, and the resources of the two containers that work,
+  # e.g. `{nodeSelector: {pool: agents}, resources: {requests: {cpu: "1"}}}`. A video draws its
+  # frames on one to two CPUs for minutes, so beside Infrared's own services it can starve them.
+  # Not Spot nodes: a video whose node goes fails. Empty: the scheduler places them anywhere.
+  placement: {}
   # -- Make a shipped Change's closing scene, "What's in it", again each time the
   # deployment carrying it runs Healthy in a new zone, without remaking the video
   # (INFRARED_SUMMARY_VIDEO_LIVE_SCENE, operator; infrared-docs-internal ADR 0084
@@ -2610,11 +2660,19 @@ gitea:
           [[ "$list" =~ $regex ]] || skip "Gitea's list of authentication sources could not be read"
           id="$(echo "${BASH_REMATCH[2]}" | tail -n+2 | grep -E '\|infrared[[:space:]]+\|' | grep -iE '\|OAuth2[[:space:]]+\|' |
             awk '{print $1}')"
-          # Platform admins are Gitea's site admins (groups), and Gitea itself refuses anyone
-          # without a role in the platform org (infrared_platform_role is absent), as
-          # Infrared does at sign-in (ADR 0053 D4).
+          # The holders of the admin group in the claim groups (oidc.giteaAdminGroup, the
+          # ConfigMap's ADMIN_GROUP: platform-admin when the key is absent, none when it is
+          # empty) are Gitea's site admins, and Gitea itself refuses anyone without a role
+          # in the platform org (infrared_platform_role is absent), as Infrared does at
+          # sign-in (ADR 0053 D4).
+          admin_group="${INFRARED_SIGN_IN_ADMIN_GROUP-platform-admin}"
+          if [ -n "$admin_group" ]; then
+            log "site admins: whoever's claim groups holds $admin_group"
+          else
+            log "site admins: none from the claim groups, so a sign-in changes no one's admin flag"
+          fi
           args=(--name infrared --provider openidConnect --key "$key" --secret "$secret" --auto-discover-url "$url"
-            --group-claim-name groups --admin-group platform-admin --required-claim-name infrared_platform_role
+            --group-claim-name groups --admin-group "$admin_group" --required-claim-name infrared_platform_role
             --scopes openid --scopes email --scopes profile)
           if [ -z "$id" ]; then
             out="$(run gitea admin auth add-oauth "${args[@]}" 2>&1)" && { log 'added the OAuth2 source infrared'; exit 0; }
@@ -2643,6 +2701,10 @@ gitea:
         - name: INFRARED_SIGN_IN_DISCOVERY_URL
           valueFrom:
             configMapKeyRef: {name: infrared-gitea-sign-in, key: DISCOVERY_URL, optional: true}
+        # The admin group (oidc.giteaAdminGroup): unset while the key is absent.
+        - name: INFRARED_SIGN_IN_ADMIN_GROUP
+          valueFrom:
+            configMapKeyRef: {name: infrared-gitea-sign-in, key: ADMIN_GROUP, optional: true}
       volumeMounts:
         - name: temp
           mountPath: /tmp

@@ -148,6 +148,12 @@ spec:
             - name: INFRARED_EDGE_CHECKED_VISITS
               value: "true"
             {{- end }}
+            {{- with include "infrared.visitorLimit" . }}
+            # How often one visitor may ask at the edge, by the header that holds
+            # a visitor's address (edge.visitorLimit).
+            - name: INFRARED_EDGE_VISITOR_LIMIT
+              value: {{ . | quote }}
+            {{- end }}
             {{- if include "infrared.edgeProofOn" . }}
             # The edge's proof (api.clientAddressProof.enabled, workspace TODO
             # 473, F4): on a Gateway edge with Infrared's own host the operator
@@ -440,6 +446,15 @@ spec:
             # Each support research step proposes a typed plan beside its
             # findings, which the research note lists (TODO 750).
             - name: INFRARED_SUPPORT_FIXES
+              value: "true"
+            {{- end }}
+            {{- if .Values.operator.supportSettle }}
+            {{- if not .Values.operator.supportResearch }}
+            {{- fail "operator.supportSettle needs operator.supportResearch: the research says whether a conversation is settled" }}
+            {{- end }}
+            # A support conversation a person answered resolves once its
+            # customer needs nothing more (TODO 925).
+            - name: INFRARED_SUPPORT_SETTLE
               value: "true"
             {{- end }}
             {{- with .Values.operator.metricsStorage }}
@@ -822,7 +837,7 @@ spec:
               value: {{ toJson . | quote }}
             {{- end }}
             {{- if .Values.summaryvideo.liveScene }}
-            # A shipped Change's closing scene, Where it's live, replaced as
+            # A shipped Change's closing scene, What's in it, made again as
             # its deployment reaches each new zone (ADR 0084 D7).
             - name: INFRARED_SUMMARY_VIDEO_LIVE_SCENE
               value: "true"

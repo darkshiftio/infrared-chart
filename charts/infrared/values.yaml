@@ -197,7 +197,8 @@ installation:
     platform: ""
 
 # The zones' edges: the workload clusters' own (infrared-docs-internal ADR 0104
-# D2, ADR 0068 D11), and what a zone behind sign-in asks of a visit.
+# D2, ADR 0068 D11), what a zone behind sign-in asks of a visit, and how often one
+# visitor may ask.
 edge:
   # -- Give each workload cluster marked for it an edge of its own
   # (INFRARED_EDGE_WORKLOAD_CLUSTERS, operator, rendered only when true): a
@@ -225,6 +226,31 @@ edge:
   # own copy of it: the platform release that brought this value brings both.
   # Off: a zone's route leaves the check to the edge alone, as before.
   checkedVisits: false
+  # How often one visitor may ask at a Gateway edge that is not private
+  # (INFRARED_EDGE_VISITOR_LIMIT, operator, rendered only with a mode; gitops
+  # template v0.1.83). A visitor is the address in api.clientAddressHeader, which
+  # the render fails without; a request without that header, one from inside the
+  # cluster or over a VPN, is not counted. Past the limit the edge answers 429
+  # before it asks the sign-in check, and lets the visitor back in evenly over
+  # the minute. Each Envoy counts by itself, so a visitor whose requests spread
+  # over three may make up to three times a figure. Everything counts: pages, their files
+  # and API calls.
+  visitorLimit:
+    # -- refuse: past a figure a visitor is refused. count: nobody is refused, and
+    # Envoy's metric envoy_http_local_rate_limit_shadow_mode counts what would have
+    # been; start with it on an install whose busiest visitor you do not know.
+    # Empty: no limit, as before.
+    mode: ""
+    # -- The requests a minute one visitor may make to Infrared's own name, in each
+    # Envoy, where the edge serves it.
+    infrared: 600
+    # -- The requests a minute one visitor may make to one site, that is to one route
+    # of any other name, in each Envoy, on the management cluster's edge and on each
+    # workload cluster's own (edge.workloadClusters).
+    zones: 1200
+    # -- Addresses, and ranges of IPv4 addresses such as 203.0.113.0/24, that are
+    # never counted: the install's own clusters' outgoing ones, an office's.
+    spare: []
 # -- The control plane's cloud (ADR 0033): "gcp" or "aws"; empty is "gcp". It
 # picks the default image registry and chart repository: darkshift's Artifact
 # Registry for "gcp" (us-central1-docker.pkg.dev/darkshift-preprod/infrared), its
@@ -237,7 +263,19 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.78: every gateway edge, a
+  # to install from a branch of the template. Here v0.1.85: kpack's webhook may use 512Mi
+  # of memory, not upstream's 200Mi (#147, workspace TODO 1053), and a workload cluster's
+  # own edge never cuts a long request off (#146); v0.1.84 before it: an upgrade of a cluster never
+  # takes both copies of a workload cluster's edge, or of a GKE cluster's DNS, at once
+  # (#144, workspace TODO 1123, 1455); v0.1.83 before it: how often one visitor may
+  # ask at the edge, edge.visitorLimit (#145); v0.1.82 before it: SeaweedFS's masters even
+  # the volume servers out by themselves, and a volume server may use 4 GiB (#142,
+  # #114, workspace TODO 1055); v0.1.81 before it: the
+  # platform's controllers renew their leases in a lane of their own at the Kubernetes
+  # API, the new component api-priority (#143, workspace TODO 1446); v0.1.80 before it:
+  # KubeContainerWaiting no longer counts a pod that has ended (#140, workspace TODO
+  # 1443); v0.1.79 before it: edge-auth reuses its connections to the API, and a
+  # drain leaves one of its pods (#139); v0.1.78 before it: every gateway edge, a
   # workload cluster's own too, drops a visitor's own copy of the header the
   # sign-in check sets (#138, edge.checkedVisits); v0.1.77 before it: Agent Substrate's
   # egress gateway never dials the cloud's metadata server (#134, workspace TODO 1403) and new
@@ -351,7 +389,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.78
+  templateVersion: v0.1.85
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the
@@ -580,12 +618,12 @@ substrate:
 # The network service (infrared-docs-internal ADR 0099): TCP and UDP ports for
 # apps that are not websites, through an entry each org has to itself.
 networkService:
-  # -- How traffic reaches an org's entry (INFRARED_NETWORK_SERVICE, operator;
-  # infrared-operator api/v0.160.0): `loadBalancer`, a load balancer the cloud
+  # -- How traffic reaches an org's entry (INFRARED_NETWORK_SERVICE, operator
+  # and API; infrared-operator api/v0.160.0): `loadBalancer`, a load balancer the cloud
   # makes for each org that turns the service on, which bills for as long as
   # that org has a port; or `nodePort`, ports on the nodes, for an install
   # whose nodes can be reached. Empty: the install does not have the service,
-  # no org's ports are served, and an org that asks is told so. Setting it
+  # no org's ports are served, and Settings offers it to nobody. Setting it
   # makes nothing by itself: an org admin turns the service on for the org
   # (the Organization's spec.networkService.enabled), and its entry is made
   # with the first port one of its zones claims and deleted with the last.
@@ -623,8 +661,8 @@ networkService:
 zoneVolumeBackups:
   # -- Make copies (INFRARED_ZONE_VOLUME_BACKUPS, operator; infrared-operator
   # api/v0.177.0), and give the API their buckets (INFRARED_VOLUME_COPIES).
-  # Needs bucketPrefix and endpoint. What people see of it is the rollout
-  # flag `volumeBackups` (api.flags). What an org may keep, and for how long,
+  # Needs bucketPrefix and endpoint. On, an org's people see the choice on
+  # each volume and the copies kept. What an org may keep, and for how long,
   # is its own limit (the Organization's spec.limits.volumeCopies): unset, no
   # cap and seven days.
   enabled: false
@@ -1865,7 +1903,7 @@ summaryvideo:
   # frames on one to two CPUs for minutes, so beside Infrared's own services it can starve them.
   # Not Spot nodes: a video whose node goes fails. Empty: the scheduler places them anywhere.
   placement: {}
-  # -- Replace a shipped Change's closing scene, "Where it's live", each time the
+  # -- Make a shipped Change's closing scene, "What's in it", again each time the
   # deployment carrying it runs Healthy in a new zone, without remaking the video
   # (INFRARED_SUMMARY_VIDEO_LIVE_SCENE, operator; infrared-docs-internal ADR 0084
   # D7): one card and one spoken line, about a tenth of a cent each. Off, the video
@@ -2100,6 +2138,13 @@ operator:
   # it. Off, no plan is asked for and the note is as before. Until the operator reads rollout flags
   # (ADR 0061 decision 9).
   supportFixes: false
+  # -- Resolve a support conversation once it is settled (INFRARED_SUPPORT_SETTLE, operator;
+  # workspace TODO 925): when a customer writes after a person has answered them, the research also
+  # says whether they need anything more, and the operator resolves the conversation when they do
+  # not and nobody has written since, with a private note saying why. The customer is told nothing.
+  # Needs operator.supportResearch: the render fails without it. Off, a conversation stays open
+  # until a person resolves it. Until the operator reads rollout flags (ADR 0061 decision 9).
+  supportSettle: false
   # -- The size of the install's own metrics store (INFRARED_METRICS_STORAGE, operator;
   # infrared-docs-internal ADR 0075, lane H): the gitops template gives it to VMSingle's claim
   # (victoria-metrics-k8s-stack), or on k3s with the stores to the emptyDir VMSingle's data is on.

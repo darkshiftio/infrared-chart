@@ -82,7 +82,7 @@ install_gcs=(-f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/install-values.yaml"
   --set backup.postgres.archive=false)
 
 step "helm lint"
-for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml ci/billing-values.yaml ci/address-blocks-values.yaml; do
+for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml ci/billing-values.yaml ci/address-blocks-values.yaml ci/visitor-limit-values.yaml; do
   if helm lint --strict "$chart" ${v:+-f "$chart/$v"} >"$out/lint.log" 2>&1; then
     ok "lint ${v:-defaults}"
   else
@@ -315,6 +315,9 @@ helm template infrared "$chart" -n infrared --set operator.supportDesk=true,oper
 # The operator asks research for a typed plan only when asked, beside its research (operator.supportFixes, TODO 750).
 helm template infrared "$chart" -n infrared --set operator.supportDesk=true,operator.supportResearch=true,operator.supportFixes=true \
   >"$out/support-fixes.yaml"
+# The operator resolves a settled support conversation only when asked, beside its research (operator.supportSettle).
+helm template infrared "$chart" -n infrared --set operator.supportDesk=true,operator.supportResearch=true,operator.supportSettle=true \
+  >"$out/support-settle.yaml"
 # The size of the install's own metrics store, which the operator hands the
 # gitops template (operator.metricsStorage, ADR 0075, lane H).
 helm template infrared "$chart" -n infrared --set operator.metricsStorage=40Gi >"$out/metrics-storage.yaml"
@@ -345,7 +348,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store media-unmounted \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -874,6 +877,8 @@ check defaults.env "the operator asks research for no plan by default" '^INFRARE
 check support-research.env "research alone asks for no plan" '^INFRARED_SUPPORT_FIXES=' 0
 has support-fixes.env "the operator asks research for a typed plan when asked" 'INFRARED_SUPPORT_FIXES="true"'
 has support-fixes.env "the plan keeps the research it rides on" 'INFRARED_SUPPORT_RESEARCH="true"'
+check support-research.env "research alone resolves no conversation" '^INFRARED_SUPPORT_SETTLE=' 0
+has support-settle.env "the operator resolves a settled conversation when asked" 'INFRARED_SUPPORT_SETTLE="true"'
 check defaults.env "the metrics store keeps the template's own size by default" '^INFRARED_METRICS_STORAGE=' 0
 has metrics-storage.env "the metrics store's size reaches the operator" 'INFRARED_METRICS_STORAGE="40Gi"'
 # Install telemetry (ADR 0069): the seed reaches the operator only when set, the
@@ -1790,6 +1795,8 @@ refuse "operator.supportResearch without operator.supportDesk fails" "operator.s
   --set operator.supportResearch=true
 refuse "operator.supportFixes without operator.supportResearch fails" "operator.supportFixes needs operator.supportResearch" \
   --set operator.supportDesk=true,operator.supportFixes=true
+refuse "operator.supportSettle without operator.supportResearch fails" "operator.supportSettle needs operator.supportResearch" \
+  --set operator.supportDesk=true,operator.supportSettle=true
 
 ext='ui.extensions[0].id=back-office,ui.extensions[0].title=Back Office,ui.extensions[0].upstream=back-office.back-office.svc.cluster.local:8080'
 refuse "an extension with no proxy secret fails" '"back-office" has no proxy secret: name a Secret of its own' --set "$ext"
@@ -3019,12 +3026,18 @@ if grep -q 'volumeCopies' "$chart/crds/infrared.darkshift.io_products.yaml" && g
 else bad "the Product CRD has no volume backup or volumeCopies status: run make sync-operator"; fi
 
 step "the network service (networkService.mode, ADR 0099)"
-# Empty by default: nothing handed to the operator. Set: its mode, and the
-# operator may write an org's Gateway, routes and EnvoyProxy.
+# Empty by default: nothing handed to the operator or the API. Set: its mode, to
+# both, and the operator may write an org's Gateway, routes and EnvoyProxy.
 helm template infrared "$chart" -n infrared --set networkService.mode=loadBalancer >"$out/network-service.yaml"
 check defaults.yaml "the network service handed to nobody by default" 'INFRARED_NETWORK_SERVICE' 0
-if [[ "$(envv network-service INFRARED_NETWORK_SERVICE)" == loadBalancer ]]; then ok "the mode handed to the operator (INFRARED_NETWORK_SERVICE)"
-else bad "INFRARED_NETWORK_SERVICE is '$(envv network-service INFRARED_NETWORK_SERVICE)', want loadBalancer"; fi
+opnet() {
+  yq -N -r 'select(.kind == "Deployment" and .metadata.name == "infrared-operator") | .spec.template.spec.containers[]
+    | select(.name == "operator") | .env[] | select(.name == "INFRARED_NETWORK_SERVICE") | .value' "$out/network-service.yaml"
+}
+if [[ "$(opnet)" == loadBalancer ]]; then ok "the mode handed to the operator (INFRARED_NETWORK_SERVICE)"
+else bad "the operator's INFRARED_NETWORK_SERVICE is '$(opnet)', want loadBalancer"; fi
+if [[ "$(apienv network-service INFRARED_NETWORK_SERVICE)" == loadBalancer ]]; then ok "and to the API, which tells each org the install has it"
+else bad "the API's INFRARED_NETWORK_SERVICE is '$(apienv network-service INFRARED_NETWORK_SERVICE)', want loadBalancer"; fi
 if helm template infrared "$chart" -n infrared --set networkService.mode=on >/dev/null 2>&1; then bad "a mode that is neither loadBalancer nor nodePort is accepted"
 else ok "a mode that is neither loadBalancer nor nodePort is refused"; fi
 helm template infrared "$chart" -n infrared --set networkService.mode=loadBalancer --set networkService.maxPortsPerOrg=5 >"$out/network-service-cap.yaml"
@@ -3853,6 +3866,27 @@ check defaults.env "zones leave the sign-in check to the edge by default" '^INFR
 if [[ "$(added private-edge-off checked-visits)" == 'INFRARED_EDGE_CHECKED_VISITS="true"' ]]; then
   ok "edge.checkedVisits adds INFRARED_EDGE_CHECKED_VISITS to the operator, and nothing else"
 else bad "edge.checkedVisits adds otherwise: $(added private-edge-off checked-visits | tr '\n' ' ')"; fi
+# How often one visitor may ask (edge.visitorLimit): off by default, one variable
+# with a mode, holding the header that names a visitor; without the header, or with
+# a mode, a figure or a key it does not take, the render fails.
+limit=(-f "$chart/ci/visitor-limit-values.yaml")
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${edge_gateway[@]}" "${limit[@]}" --set edge.visitorLimit.mode= >"$out/visitor-limit-off.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${edge_gateway[@]}" "${limit[@]}" >"$out/visitor-limit.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" "${edge_gateway[@]}" --set api.clientAddressHeader=X-Real-IP \
+  --set edge.visitorLimit.mode=count --set edge.visitorLimit.zones=300 >"$out/visitor-count.yaml"
+check defaults.env "no limit on how often a visitor asks by default" '^INFRARED_EDGE_VISITOR_LIMIT=' 0
+want='INFRARED_EDGE_VISITOR_LIMIT="{\"header\":\"CF-Connecting-IP\",\"infrared\":600,\"mode\":\"refuse\",\"spare\":[\"192.0.2.7\",\"198.51.100.0/24\"],\"zones\":1200}"'
+if [[ "$(added visitor-limit-off visitor-limit)" == "$want" ]]; then
+  ok "edge.visitorLimit adds INFRARED_EDGE_VISITOR_LIMIT to the operator, and nothing else"
+else bad "edge.visitorLimit adds otherwise: $(added visitor-limit-off visitor-limit | tr '\n' ' ')"; fi
+envs visitor-count
+has visitor-count.env "count, another header and a figure of its own, no address spared" \
+  'INFRARED_EDGE_VISITOR_LIMIT="{\"header\":\"X-Real-IP\",\"infrared\":600,\"mode\":\"count\",\"spare\":[],\"zones\":300}"'
+refuse "a visitor's limit without a client address header fails" \
+  "edge.visitorLimit needs api.clientAddressHeader" --set edge.visitorLimit.mode=refuse
+refuse "a visitor's limit with another mode fails" "at '/edge/visitorLimit/mode'" "${limit[@]}" --set edge.visitorLimit.mode=on
+refuse "a visitor's limit of no request fails" "at '/edge/visitorLimit/zones'" "${limit[@]}" --set edge.visitorLimit.zones=0
+refuse "a key edge.visitorLimit does not take fails" "at '/edge/visitorLimit'" "${limit[@]}" --set edge.visitorLimit.burst=5
 # The CRDs, from the operator that reads them (infrared-operator api/v0.158.0):
 # the Installation's spec.privateEdge, the Cluster's spec.register, which
 # cannot change, the ConformanceSuite's spec.install with spec.workload

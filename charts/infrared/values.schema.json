@@ -2755,7 +2755,21 @@
           "description": "A Go build cache for agent steps: INFRARED_RUNNER_GO_CACHE on the operator, as JSON, rendered only when enabled (infrared-operator#243). A trusted Job fills each Go repository's cache from the commits a Release pushes into the install's registry; a step copies the newest one into its agent's temp. Needs registry.address.",
           "properties": {
             "enabled": { "type": "boolean" },
-            "maxSize": { "type": "string", "description": "Caps the packed cache, a quantity such as 4Gi; empty, the operator's 4Gi." }
+            "maxSize": { "type": "string", "description": "Caps the packed cache, a quantity such as 4Gi; empty, the operator's 4Gi." },
+            "gitea": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The caches of Products on the chart's Gitea too: INFRARED_RUNNER_GO_CACHE's gitea, rendered only when enabled (workspace TODO 1371). A fill reads such a repository as its org's steps user, with a token that only reads, and reaches Gitea's pods on 3000. Needs runner.goCache.enabled, gitea.enabled and runner.giteaStepsUser.enabled.",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "modules": {
+                  "type": "object",
+                  "description": "Each module path prefix, such as github.com/darkshiftio, to the Gitea owner whose repositories serve its modules, such as darkshift.",
+                  "propertyNames": { "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[A-Za-z0-9._~-]+)+$" },
+                  "additionalProperties": { "type": "string", "pattern": "^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$" }
+                }
+              }
+            }
           }
         },
         "codeAudit": {

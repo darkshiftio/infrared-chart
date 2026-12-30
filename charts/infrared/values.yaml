@@ -1749,6 +1749,15 @@ runner:
   goCache:
     enabled: false
     maxSize: ""
+    # -- The caches of Products on the chart's Gitea too (INFRARED_RUNNER_GO_CACHE's gitea, rendered only when enabled;
+    # workspace TODO 1371). A fill reads such a repository as its org's steps user, with a token that only reads and is
+    # revoked once the fill ends, and reaches Gitea's pods on 3000 inside the cluster. modules maps each module path
+    # prefix to the Gitea owner whose repositories serve its modules, e.g. `{github.com/darkshiftio: darkshift}`, so a
+    # fill downloads them there and never asks GitHub. Needs runner.goCache.enabled, gitea.enabled and
+    # runner.giteaStepsUser.enabled. Off: Gitea Products get no fill, and the operator's variable is as before.
+    gitea:
+      enabled: false
+      modules: {}
   # -- The runner images an AgentRole may name in spec.image (INFRARED_ROLE_IMAGES, operator, comma-separated, rendered
   # only when set; infrared-docs-internal ADR 0127, decision 7), each a whole reference pinned by digest,
   # <registry>/<repository>[:<tag>]@sha256:<64 lowercase hex>, matched character for character. A step of a role that

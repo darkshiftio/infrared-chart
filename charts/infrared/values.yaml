@@ -263,7 +263,10 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.87: a container killed for its
+  # to install from a branch of the template. Here v0.1.88: a refused model key, a
+  # certificate that is not renewed and a night's audit that failed have alerts; a machine
+  # that has left and a message that a settings change cut off have none (#150, #152, #153,
+  # workspace TODO 1487); v0.1.87 before it: a container killed for its
   # memory again and again has an alert, one failing kind of Job has one alert, not one a
   # Job, and no alert about an org's namespace is dropped unseen (#149, workspace TODO
   # 1487); v0.1.86 before it: the code index mounts the install's own Secret
@@ -395,7 +398,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.87
+  templateVersion: v0.1.88
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the

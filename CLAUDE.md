@@ -109,6 +109,9 @@ The Helm chart for Infrared (`charts/infrared`), published to
   `app.kubernetes.io/part-of: argocd`) itself; no template renders them. Gitea's sign-in is the ConfigMap
   `infrared-gitea-sign-in`, `gitea.gitea.additionalConfigFromEnvs` and the
   post-init step `configure-infrared-sign-in`, which never fails Gitea's start.
+  `oidc.giteaAdminGroup` (default `platform-admin`) is that ConfigMap's key
+  `ADMIN_GROUP` and the step's `--admin-group`: the claim value whose holders are
+  Gitea's site admins, set at each sign-in; empty, Gitea changes no admin flag.
 - Workspace TODO 668, the support chat (the API's rollout flag `supportChat`):
   env `INFRARED_SUPPORT_CHAT_BASE_URL` (`supportChat.baseUrl`, a trailing
   slash trimmed), `INFRARED_SUPPORT_CHAT_WEBSITE_TOKEN`,

@@ -98,6 +98,11 @@
           "type": "string",
           "pattern": "^$|^(https://[^\\s/?#@]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]{1,5})?)/mcp/[^\\s?#]+$",
           "description": "INFRARED_OIDC_MCP_URL (api) and, with enabled, INFRARED_MCP_CODE_URL (mcp): the address MCP clients reach the code tools at, signed in through Infrared, the UI's address followed by /mcp/code, such as https://infrared.example.com/mcp/code, a trailing slash trimmed. Empty: no client mcp, and the code tools stay inside the cluster."
+        },
+        "giteaAdminGroup": {
+          "type": "string",
+          "pattern": "^(platform-admin|[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?:(org-admin|member|viewer))?$",
+          "description": "Gitea's admin group, the key ADMIN_GROUP of the ConfigMap infrared-gitea-sign-in: the value of Infrared's claim groups that makes a person a Gitea site admin at each sign-in, and its absence no longer one. platform-admin (the default) or <org>:<role> with a role of org-admin, member or viewer, as the claim holds them, so a misspelled value, which would take every site admin's flag away at their next sign-in, fails the render. Empty: Gitea changes nobody's admin flag at sign-in."
         }
       }
     },

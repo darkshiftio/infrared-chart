@@ -161,6 +161,11 @@ The Helm chart for Infrared (`charts/infrared`), published to
   operator refuses to start on a cap it cannot keep, so the schema refuses the
   same first: both build caps zero, or no `capGi`. The chart renders nothing
   else for them.
+- Workspace TODO 1078, a build cache's limit: env `INFRARED_BUILD_CACHE_LIMIT`
+  (`registry.buildCacheLimit`, a whole number of `Mi` or `Gi`) on the operator,
+  rendered only when set; the render fails without `registry.address`. The
+  operator refuses to start on a size it cannot read or one under 1Mi, so the
+  schema takes nothing else. The chart renders nothing else for it.
 - ADR 0066 D7 and workspace TODO 461, the operator's side: env
   `INFRARED_RUNNER_PERMISSIONS` (`runner.permissions`, `strict`),
   `INFRARED_RUNNER_EGRESS` (`runner.networkPolicy.egressByName`, JSON

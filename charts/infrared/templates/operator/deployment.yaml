@@ -239,6 +239,14 @@ spec:
             - name: INFRARED_REGISTRY
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.registry.buildCacheLimit }}
+            {{- if not $.Values.registry.address }}
+            {{- fail "registry.buildCacheLimit needs registry.address: the build caches it limits are in the install's registry" }}
+            {{- end }}
+            # How large a Product's build cache may grow in that registry.
+            - name: INFRARED_BUILD_CACHE_LIMIT
+              value: {{ . | quote }}
+            {{- end }}
             {{- if .Values.operator.moveIssueToHydratedRepo }}
             # A Change follows the Product repo its hydration names.
             - name: INFRARED_MOVE_ISSUE_TO_HYDRATED_REPO

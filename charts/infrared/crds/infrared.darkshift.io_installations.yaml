@@ -1029,10 +1029,11 @@ spec:
                         type: string
                       sizes:
                         description: |-
-                          Sizes are the sizes a cluster may be, small, medium and large in that
+                          Sizes are the sizes a new cluster may take, medium and large in that
                           order, each with its node's machine and disk and what the cluster costs
                           a month: the node, its disk, the control plane and Cloud NAT, before
-                          traffic (EdgeNodeClusterMachines).
+                          traffic (EdgeNodeNewClusterMachines). Small is not offered: a small
+                          cluster's one node cannot run Config Sync beside its zones.
                         items:
                           description: |-
                             InstallationEdgeNodeSize is one size an edge node may be, and what it is on

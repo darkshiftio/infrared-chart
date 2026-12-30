@@ -3271,12 +3271,12 @@ tenancy_on=(--set tenancy.tenantPods.enabled=true
   --set-json 'tenancy.tenantPods.placement={"nodeSelector":{"infrared.darkshift.io/pool":"tenants"},"tolerations":[{"key":"infrared.darkshift.io/tenants","operator":"Equal","value":"true","effect":"NoSchedule"}],"runtimeClassName":"gvisor"}'
   --set tenancy.quotas.enabled=true --set tenancy.admissionPolicies.enabled=true
   --set tenancy.denyLogging.enabled=true --set tenancy.argoCD.restrictDefaultProject=true
-  --set tenancy.remoteClusters.enabled=true)
+  --set tenancy.argoCD.orgClusterMemory=4Gi --set tenancy.remoteClusters.enabled=true)
 helm template infrared "$chart" -n infrared --include-crds "${tenancy_on[@]}" >"$out/tenancy.yaml"
 if helm lint --strict "$chart" "${install[@]}" "${tenancy_on[@]}" >"$out/lint.log" 2>&1; then
   ok "lint install with the rest of the tenancy"
 else cat "$out/lint.log"; bad "lint install with the rest of the tenancy"; fi
-for v in INFRARED_TENANT_PODS INFRARED_TENANT_QUOTAS INFRARED_ADMISSION_POLICIES INFRARED_ADMISSION_PLATFORM_NAMESPACES INFRARED_DENY_LOGGING INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT INFRARED_TENANT_REMOTE_CLUSTERS; do
+for v in INFRARED_TENANT_PODS INFRARED_TENANT_QUOTAS INFRARED_ADMISSION_POLICIES INFRARED_ADMISSION_PLATFORM_NAMESPACES INFRARED_DENY_LOGGING INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT INFRARED_ARGOCD_ORG_CLUSTER_MEMORY INFRARED_TENANT_REMOTE_CLUSTERS; do
   check defaults.yaml "$v handed to nobody by default" "$v" 0
 done
 # The install's own platform namespaces, which Argo CD may make while the
@@ -3305,6 +3305,9 @@ switches="$(openv tenancy INFRARED_ADMISSION_POLICIES),$(openv tenancy INFRARED_
 if [[ "$switches" == true,true,true,true ]]; then
   ok "the admission policies, deny logging, Argo CD's default project and the tenancy on workload clusters handed to the operator"
 else bad "INFRARED_ADMISSION_POLICIES, INFRARED_DENY_LOGGING, INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT, INFRARED_TENANT_REMOTE_CLUSTERS are $switches"; fi
+if [[ "$(openv tenancy INFRARED_ARGOCD_ORG_CLUSTER_MEMORY)" == 4Gi ]]; then
+  ok "the memory of Argo CD's two controllers handed to the operator"
+else bad "INFRARED_ARGOCD_ORG_CLUSTER_MEMORY is '$(openv tenancy INFRARED_ARGOCD_ORG_CLUSTER_MEMORY)'"; fi
 helm template infrared "$chart" -n infrared --set tenancy.tenantPods.enabled=true --set tenancy.quotas.enabled=true \
   --set tenancy.quotas.zones.cpu=500m >"$out/tenancy-bare.yaml"
 if [[ "$(openv tenancy-bare INFRARED_TENANT_PODS)" == '{"placement":{}}' ]] \
@@ -3314,7 +3317,8 @@ else bad "INFRARED_TENANT_PODS is '$(openv tenancy-bare INFRARED_TENANT_PODS)', 
 if [[ "$(objects tenancy)" == "$(objects defaults)" ]]; then ok "none renders an object of its own"
 else bad "the tenancy renders objects of its own: $(diff <(objects defaults) <(objects tenancy) | tr '\n' ' ')"; fi
 for key in tenancy.tenantPods.placement.resources.limits.memory=1Gi tenancy.quotas.zones.gpus=1 tenancy.quotas.builds.concurrency=0 \
-  tenancy.admissionPolicies.on=true tenancy.argoCD.restrictDefault=true tenancy.tenantPods.placement.runtimeClassName=Not_A_Name \
+  tenancy.admissionPolicies.on=true tenancy.argoCD.restrictDefault=true tenancy.argoCD.orgClusterMemory=true \
+  tenancy.argoCD.orgClusterMemory=512Mi tenancy.tenantPods.placement.runtimeClassName=Not_A_Name \
   'tenancy.admissionPolicies.platformNamespaces={Not_A_Namespace}'; do
   if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the schema took $key"
   else ok "the schema refuses $key"; fi

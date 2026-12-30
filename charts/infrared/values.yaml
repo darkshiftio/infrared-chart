@@ -1062,6 +1062,16 @@ tenancy:
     # anywhere. Off: Argo CD's own `default`, put back if the operator
     # restricted it. The gitops template's `infrared` Application carries it.
     restrictDefaultProject: false
+    # -- Argo CD's controllers and the clusters orgs own
+    # (INFRARED_ARGOCD_ORG_CLUSTER_MEMORY, operator). Set to a whole number of
+    # Gi, such as 4Gi, Argo CD runs two application controllers with this
+    # memory limit each: one for this cluster and the platform's workload
+    # clusters, one for the clusters orgs own (Organization
+    # `spec.clusterSelfService`). Set it before any org has cluster
+    # self-service. Empty: one controller for every cluster and no limit, as
+    # Argo CD ships it. The gitops template's `argocd` and `infrared`
+    # Applications carry it.
+    orgClusterMemory: ""
   buildCaps:
     # -- Build caps (workspace TODO 473; INFRARED_BUILD_CAPS, operator). For
     # every org but the platform org, each build pod gets `deadlineMinutes` as

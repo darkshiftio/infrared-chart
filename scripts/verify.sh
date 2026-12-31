@@ -4093,11 +4093,13 @@ else bad "a refused Cloudflare credential is printed, or nothing was refused"; f
 # EdgeNodes; and a Role in the edge nodes' namespace alone on
 # ComputeInstances, with delete, and to read Secrets. On without where and as
 # whom nodes are built fails, and so does a registry for nodes without the
-# install's own registry, read by identity alone.
+# install's own registry, read by identity alone, in the stores' org layout
+# (workspace TODO 1526: in the flat one a node may read none of its images).
 step "edge nodes"
 edge_on=(--set edgeNodes.enabled=true --set edgeNodes.project=darkshift-preprod
   --set edgeNodes.subnetwork=edge-nodes-us-central1 --set edgeNodes.serviceAccount=edge-node@darkshift-preprod.iam.gserviceaccount.com)
-edge_registry=(--set registry.address=10.43.0.50:5000 --set tenancy.registryPulls.enabled=true --set edgeNodes.registry=registry.example.com)
+edge_registry=(--set registry.address=10.43.0.50:5000 --set tenancy.registryPulls.enabled=true --set stores.enabled=true
+  --set stores.orgLayout.enabled=true --set edgeNodes.registry=registry.example.com)
 helm template infrared "$chart" -n infrared "${edge_on[@]}" >"$out/edge-nodes.yaml"
 helm template infrared "$chart" -n infrared "${edge_on[@]}" --set edgeNodes.namespace=edge-factory \
   --set edgeNodes.image=edge-node-rke2-v1-37-3-rke2r1-20261214-1 --set edgeNodes.tailnetLoginServer=https://headscale.example.com/ \
@@ -4202,6 +4204,10 @@ refuse "edgeNodes.registry without the install's own registry fails" "edgeNodes.
   "${edge_on[@]}" "${edge_registry[@]}" --set registry.address=
 refuse "edgeNodes.registry where the registry reads for anyone fails" "edgeNodes.registry needs tenancy.registryPulls.enabled" \
   "${edge_on[@]}" "${edge_registry[@]}" --set tenancy.registryPulls.enabled=false
+refuse "edgeNodes.registry in the stores' flat layout fails" "edgeNodes.registry needs stores.enabled and stores.orgLayout.enabled" \
+  "${edge_on[@]}" "${edge_registry[@]}" --set stores.orgLayout.enabled=false
+refuse "edgeNodes.registry without the stores fails" "edgeNodes.registry needs stores.enabled and stores.orgLayout.enabled" \
+  "${edge_on[@]}" "${edge_registry[@]}" --set stores.enabled=false
 refuse "a registry for edge nodes with a scheme fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=https://registry.example.com
 refuse "a registry for edge nodes with a path fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=registry.example.com/v2
 

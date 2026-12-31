@@ -824,10 +824,11 @@ edgeNodes:
   # and updates under edge/** alone and deletes nothing: Infrared publishes
   # what a node runs with it. Its login goes to the Secret
   # registry-edge-publisher in the release namespace once the registry takes a
-  # push from it. Needs registry.address and tenancy.registryPulls.enabled:
-  # the render fails without them. Empty: no node is given a login, and
-  # edge_publisher and any login given before are retired. An operator image
-  # without it ignores it.
+  # push from it. Needs registry.address, tenancy.registryPulls.enabled, and
+  # stores.enabled with stores.orgLayout.enabled, which keeps an org's images
+  # at <org>/images/, where a node's login reads them: the render fails
+  # without them. Empty: no node is given a login, and edge_publisher and any
+  # login given before are retired. An operator image without it ignores it.
   registry: ""
   # -- Build cluster targets (INFRARED_EDGE_NODES_GKE, operator;
   # infrared-docs-internal ADR 0129, workspace TODO 1388): an EdgeNode with

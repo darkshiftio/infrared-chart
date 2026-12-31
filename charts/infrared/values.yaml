@@ -909,7 +909,10 @@ addressBlocks:
   # [{cidr: 198.51.100.0/24, name: the office}]. An address or a range that
   # overlaps one is refused, whichever holds the other, and one that is blocked
   # already is unblocked. Private, reserved and documentation addresses and
-  # Cloudflare's own are refused everywhere, with no entry here.
+  # Cloudflare's own are refused everywhere, with no entry here. An entry may
+  # say what it is, which groups them on the Blocked addresses page, e.g.
+  # kind: team: system is a machine of the install's own, team a network its
+  # people work from, guest somebody invited to try its doors.
   neverBlock: []
 
 # How the install fences one org from another and from the platform: a hosted

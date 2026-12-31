@@ -2228,6 +2228,15 @@
                 "pattern": "\\S",
                 "maxLength": 200,
                 "description": "Whose it is, which a refusal says."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "system",
+                  "team",
+                  "guest"
+                ],
+                "description": "What it is, which groups the list on the Blocked addresses page: a machine of the install's own (system), a network its people work from (team), or somebody invited to try its doors (guest)."
               }
             }
           },

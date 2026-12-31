@@ -4280,7 +4280,7 @@ else bad "addressBlocks off renders: $(added address-blocks-off address-blocks-o
 # block_vars <render> <Deployment>: its variables for address blocks, in order.
 block_vars() { yq -N -r "select(.kind == \"Deployment\" and .metadata.name == \"$2\") | .spec.template.spec.containers[0].env[]
   | select(.name | test(\"^INFRARED_ADDRESS_BLOCKS\")) | .name + \"=\" + .value" "$out/$1.yaml"; }
-blocks_never='INFRARED_ADDRESS_BLOCKS_NEVER_BLOCK=[{"cidr":"198.51.100.0/24","name":"the office"},{"cidr":"2001:db8:1::/48","name":"the office'"'"'s IPv6"}]'
+blocks_never='INFRARED_ADDRESS_BLOCKS_NEVER_BLOCK=[{"cidr":"198.51.100.0/24","kind":"team","name":"the office"},{"cidr":"2001:db8:1::/48","name":"the office'"'"'s IPv6"}]'
 if [[ "$(block_vars address-blocks infrared-operator)" == "INFRARED_ADDRESS_BLOCKS=true
 INFRARED_ADDRESS_BLOCKS_CLOUDFLARE_ACCOUNT=$blocks_account
 INFRARED_ADDRESS_BLOCKS_TOKEN_SECRET=infrared-platform-tokens
@@ -4320,6 +4320,8 @@ refuse "no key for the Cloudflare token fails" "at '/addressBlocks/cloudflare/to
 refuse "an address never blocked with nobody's name fails" "missing property 'name'" "${blocks_on[@]}" --set 'addressBlocks.neverBlock[0].cidr=198.51.100.0/24'
 refuse "a host name on the never-block list fails" "at '/addressBlocks/neverBlock/0/cidr'" "${blocks_on[@]}" \
   --set 'addressBlocks.neverBlock[0].cidr=office.example.com,addressBlocks.neverBlock[0].name=the office'
+refuse "a kind of never-blocked address nobody reads fails" "at '/addressBlocks/neverBlock/0/kind'" "${blocks_on[@]}" \
+  --set 'addressBlocks.neverBlock[0].cidr=198.51.100.0/24,addressBlocks.neverBlock[0].name=the office,addressBlocks.neverBlock[0].kind=office'
 refuse "the token itself as a value fails" "at '/addressBlocks/cloudflare'" "${blocks_on[@]}" --set addressBlocks.cloudflare.token=ci-token
 
 step "the approvals role (operator.agentGate; infrared-docs-internal ADR 0115, workspace TODO 1027)"

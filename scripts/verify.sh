@@ -1762,10 +1762,10 @@ for pair in extension-simple:extension-plain extension-simple-false:extension-pl
   else bad "$with changed http.conf or server.conf"; fi
 done
 # refuse <description> <expected error> <helm template args...>: the render must fail with that error.
-refuse() {
+refuse() { # the text goes to grep by file, never as an argument: some name a credential's setting
   local desc="$1" want="$2"; shift 2
   if helm template infrared "$chart" -n infrared "$@" >/dev/null 2>"$out/refuse.log"; then bad "$desc (rendered)"
-  elif grep -qF -- "$want" "$out/refuse.log"; then ok "$desc"
+  elif grep -qF -f <(printf '%s\n' "$want") "$out/refuse.log"; then ok "$desc"
   else cat "$out/refuse.log"; bad "$desc (wrong error)"; fi
 }
 # The licence (license.key or license.existingSecret): the Secret the API and

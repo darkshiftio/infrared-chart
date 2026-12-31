@@ -844,7 +844,8 @@ spec:
                       type: string
                     followUps:
                       description: |-
-                        FollowUps are the requests a planning step's plan left for later, in
+                        FollowUps are the requests a planning step's plan left for later, or
+                        what a build step left undone of the Change it finished a part of, in
                         the order they build, as its runner reported them. With the install's
                         follow-ups on, Infrared files each as an issue on the Change's repo
                         once the plan is approved, and starts them one at a time. Empty when
@@ -948,6 +949,14 @@ spec:
                       - Failed
                       - Cancelled
                       - Skipped
+                      type: string
+                    previousAttempt:
+                      description: |-
+                        PreviousAttempt is what a build step's last failed attempt said as it
+                        ended: why it stopped, what failed and its last words. A retry, by the
+                        step's maxAttempts or by a person, keeps it, and the next attempt's
+                        agent reads it. Empty before a failure and once an attempt succeeds.
+                      maxLength: 4000
                       type: string
                     published:
                       description: |-

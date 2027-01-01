@@ -1,0 +1,277 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: workstationplaces.infrared.darkshift.io
+spec:
+  group: infrared.darkshift.io
+  names:
+    kind: WorkstationPlace
+    listKind: WorkstationPlaceList
+    plural: workstationplaces
+    singular: workstationplace
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.runtime
+      name: Runtime
+      type: string
+    - jsonPath: .spec.cluster
+      name: Cluster
+      type: string
+    - jsonPath: .spec.limits.workstations
+      name: Holds
+      type: integer
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.status=="True")].message
+      name: Message
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          WorkstationPlace is one place that runs managed workstations: one runtime on
+          one cluster, with the images it offers and how much it holds (workspace TODO
+          1571, infrared-docs-internal docs/workstations/managed-workstations.md). A
+          platform admin writes it, in the install's own repository, since each
+          workstation there costs a machine. No controller acts on it yet.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              WorkstationPlaceSpec is what one place offers, and how long it keeps what
+              it saves.
+            properties:
+              cluster:
+                description: |-
+                  Cluster names the Cluster the place is on, one with spec.register false:
+                  Infrared reaches it, and runs none of its own applications there.
+                maxLength: 253
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: 'spec.cluster cannot change: another cluster is another
+                    WorkstationPlace, and a workstation moves there'
+                  rule: self == oldSelf
+              images:
+                description: Images are what a workstation there may run.
+                items:
+                  description: |-
+                    WorkstationImage is one image a place offers. A commit that names a new
+                    digest here is its rollout, and the old digest is the way back.
+                  properties:
+                    name:
+                      description: Name is what a Workstation's spec.managed.image
+                        says, such as desktop.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    ref:
+                      description: 'Ref is the image, pinned by digest: repository@sha256:<digest>.'
+                      maxLength: 512
+                      pattern: ^[^@\s]+@sha256:[0-9a-f]{64}$
+                      type: string
+                  required:
+                  - name
+                  - ref
+                  type: object
+                maxItems: 20
+                minItems: 1
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              keepFor:
+                default: {}
+                description: KeepFor is how long a last save is kept.
+                properties:
+                  deleted:
+                    default: 720h
+                    description: |-
+                      Deleted is how long it keeps the last save of a deleted workstation
+                      (infrared-docs-internal ADR 0140).
+                    type: string
+                  moved:
+                    default: 168h
+                    description: |-
+                      Moved is how long it keeps the last save of a copy that a move left
+                      behind.
+                    type: string
+                type: object
+              limits:
+                description: Limits are how many workstations the place holds, and
+                  how big each may be.
+                properties:
+                  cpu:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    description: CPU is its cores, such as 2.
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                  home:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    description: Home is the room for its home, such as 100Gi.
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                  memory:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    description: Memory is its machine's, such as 5632Mi.
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                  workstations:
+                    description: |-
+                      Workstations is how many it holds. 0: it takes no new one, and those
+                      there stay.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                required:
+                - cpu
+                - home
+                - memory
+                - workstations
+                type: object
+                x-kubernetes-validations:
+                - message: cpu, memory and home are each more than zero
+                  rule: '[self.cpu, self.memory, self.home].all(q, quantity(string(q)).isGreaterThan(quantity(''0'')))'
+              runtime:
+                description: 'Runtime is what runs the workstations there: KubeVirt
+                  or Substrate.'
+                enum:
+                - KubeVirt
+                - Substrate
+                type: string
+                x-kubernetes-validations:
+                - message: 'spec.runtime cannot change: another runtime is another
+                    WorkstationPlace'
+                  rule: self == oldSelf
+              saveEvery:
+                default: 4h
+                description: |-
+                  SaveEvery is how often each home is saved while its workstation runs, at
+                  least 15 minutes apart.
+                type: string
+                x-kubernetes-validations:
+                - message: spec.saveEvery is 15 minutes or more
+                  rule: duration(self) >= duration('15m')
+            required:
+            - cluster
+            - images
+            - limits
+            - runtime
+            type: object
+          status:
+            description: WorkstationPlaceStatus is what the operator last found of
+              a place.
+            properties:
+              conditions:
+                description: |-
+                  Conditions: Ready is True while the place answers and can run what it
+                  offers; Progressing while the operator prepares it; Degraded while it
+                  cannot be reached, or waits for a person. Exactly one is True.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                description: ObservedGeneration is the spec generation the status
+                  was written for.
+                format: int64
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: 'a WorkstationPlace''s name is a lower-case letter, then letters,
+            digits and hyphens, at most 31 characters: a workstation reports it as
+            where it runs'
+          rule: size(self.metadata.name) <= 31 && self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$')
+    served: true
+    storage: true
+    subresources:
+      status: {}

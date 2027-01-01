@@ -1084,13 +1084,13 @@ if grep -qx '  storageClassName: "linode-block-storage-retain"' <<<"$pvc" && gre
 else bad "Gitea's claim is not 10Gi of linode-block-storage-retain, kept and never pruned"; fi
 cfg="$(obj gitea Secret gitea-inline-config)"
 missing=""
-for want in DB_TYPE=sqlite3 ADAPTER=memory TYPE=level DISABLE_REGISTRATION=true REQUIRE_SIGNIN_VIEW=true \
+for want in DB_TYPE=sqlite3 SQLITE_JOURNAL_MODE=WAL ADAPTER=memory TYPE=level DISABLE_REGISTRATION=true REQUIRE_SIGNIN_VIEW=true \
     ENABLE_BASIC_AUTHENTICATION=true DISABLE_SSH=true START_SSH_SERVER=false OFFLINE_MODE=true "ROOT_URL=$gitea_url/"; do
   # A section with one key renders on its own line: `database: DB_TYPE=sqlite3`.
   grep -qxE " +([^ :]+: )?$want" <<<"$cfg" || missing="$missing $want"
 done
 if [[ -z "$missing" ]] && ! grep -q DISABLE_REGULAR_ORG_CREATION <<<"$cfg"; then
-  ok "Gitea: SQLite, memory cache, LevelDB queue, sign-in, no registration, basic auth, no SSH, ROOT_URL is INFRARED_GITEA_URL/"
+  ok "Gitea: SQLite with a write-ahead log, memory cache, LevelDB queue, sign-in, no registration, basic auth, no SSH, ROOT_URL is INFRARED_GITEA_URL/"
 else bad "Gitea's settings lack:$missing (or refuse users new organizations, which the API's bot needs)"; fi
 check gitea.yaml "Gitea has no Ingress" '^kind: Ingress$' 0
 check gitea.yaml "no database, cache or test pod of the gitea chart's own" '^# Source: infrared-core/charts/gitea/charts/|helm\.sh/hook' 0

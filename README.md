@@ -723,7 +723,7 @@ preset for one pod:
 |---|---|
 | Names | Deployment `gitea`, Service `gitea-http` (ClusterIP, port 3000), claim `gitea-shared-storage` |
 | Pod | One, replaced with `Recreate`; non-root, no privilege escalation, every capability dropped |
-| Data | SQLite, the repositories and the LevelDB queue on one ReadWriteOnce volume of `gitea.persistence.storageClass` (the cluster's default when empty) and `gitea.persistence.size` (10Gi); an in-memory cache and sessions |
+| Data | SQLite with a write-ahead log (see "The database"), the repositories and the LevelDB queue on one ReadWriteOnce volume of `gitea.persistence.storageClass` (the cluster's default when empty) and `gitea.persistence.size` (10Gi); an in-memory cache and sessions |
 | Access | No Ingress and no SSH; sign-in required to see anything, no self-registration, basic auth on (the API mints tokens with it); `ROOT_URL` `http://gitea-http.infrared.svc.cluster.local:3000/`, or `gitea.browserURL` with a trailing slash |
 | Off | The gitea chart's PostgreSQL, PostgreSQL HA, Valkey, Valkey cluster and test pod |
 
@@ -762,6 +762,17 @@ gitea:
 `argocd.argoproj.io/sync-options: Prune=false,Delete=false`: neither uninstalling,
 turning Gitea off nor deleting the Application deletes it, and with a Retain class
 the volume outlives even the claim. Deleting it is a person's decision.
+
+**The database** is SQLite with a write-ahead log
+(`gitea.gitea.config.database.SQLITE_JOURNAL_MODE: WAL`), so reads go on while
+one writes. With SQLite's default journal, a write committed while Gitea goes
+through its pull mirrors stops Gitea for 20 seconds: every request waits, and
+some are refused. Gitea turns an existing database over at its next start, and
+the hourly backup reads it as before. Every process that opens the database must
+run on the node that holds the volume, which ReadWriteOnce block storage
+ensures. On a network file system such as NFS set `SQLITE_JOURNAL_MODE: DELETE`.
+To go back, set `DELETE` as well: the database keeps its mode, so taking the line
+out changes nothing.
 
 **After Argo CD adopts the release** the gitops template's `infrared`
 Application carries `gitea.enabled`, `giteaAdmin.existingSecret` and, on Linode,

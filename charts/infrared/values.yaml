@@ -2789,6 +2789,18 @@ gitea:
         OFFLINE_MODE: true
       database:
         DB_TYPE: sqlite3
+        # A write-ahead log, so that reads go on while one writes. With SQLite's
+        # own default a writer that commits waits for every open read and shuts
+        # out new ones. Gitea keeps a read open over its mirrors and asks for
+        # each one's repository inside it, so a commit in between made all three
+        # wait for each other, and everybody else with them, for the 20 seconds
+        # of SQLITE_TIMEOUT. The log and its index are two files beside the
+        # database, `gitea.db-wal` and `gitea.db-shm`, which every process that
+        # opens it shares: the volume must be a disk of one node, as
+        # ReadWriteOnce block storage is, never a network file system such as
+        # NFS, where the install sets `DELETE`. The database keeps its mode, so
+        # going back takes `DELETE` too, not taking this line out.
+        SQLITE_JOURNAL_MODE: WAL
       cache:
         ADAPTER: memory
       queue:

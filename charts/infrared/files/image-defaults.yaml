@@ -18,5 +18,5 @@ agent:
   tag: ""
   digest: ""
 code-index:
-  tag: v0.2.1-rc.219
-  digest: sha256:b716144a37fc98ad7e8a2b4326ff6d176131df71aa125defdc208508be2c8479
+  tag: v0.2.1-rc.228
+  digest: sha256:3499a05c1aabb24d4439966996381c0cecb3e2946fe55189695104bdf6585a74

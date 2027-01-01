@@ -568,6 +568,9 @@ spec:
             {{- if not $.Values.tenancy.registryPulls.enabled }}
             {{- fail "edgeNodes.registry needs tenancy.registryPulls.enabled: without it the registry reads for anyone, and a node reads every org's images through its door" }}
             {{- end }}
+            {{- if not (and $.Values.stores.enabled $.Values.stores.orgLayout.enabled) }}
+            {{- fail "edgeNodes.registry needs stores.enabled and stores.orgLayout.enabled: a node's login reads its org's images at <org>/images/, and only the stores' org layout keeps them there (infrared-docs-internal ADR 0087)" }}
+            {{- end }}
             # Each node's read-only registry login (edgeNodes.registry,
             # workspace TODO 1044): the operator writes it beside the EdgeNode
             # and gives it to the VM.
@@ -698,6 +701,12 @@ spec:
             # Argo CD's default project takes the platform's root alone (ADR 0066 D10).
             - name: INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT
               value: "true"
+            {{- end }}
+            {{- with .Values.tenancy.argoCD.orgClusterMemory }}
+            # The clusters orgs own on an application controller of Argo CD's
+            # of their own, each controller with this memory limit.
+            - name: INFRARED_ARGOCD_ORG_CLUSTER_MEMORY
+              value: {{ . | quote }}
             {{- end }}
             {{- with .Values.tenancy.buildCaps }}
             {{- if .enabled }}

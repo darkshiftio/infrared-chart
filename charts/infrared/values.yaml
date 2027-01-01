@@ -272,7 +272,16 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.88: a refused model key, a
+  # to install from a branch of the template. Here v0.1.92: an alert for a workflow that
+  # stopped itself (#164, workspace TODO 1559); v0.1.91 before it: an alert for agents that
+  # stand still while nothing is broken (#163, workspace TODO 1561), one for Gitea settings
+  # that the operator keeps setting back (#160), and a failed run of any install suite alerts
+  # (#162); v0.1.90 before it: alerts for an Application that
+  # does not come to rest, an actor that nobody ended and an image that is not pulled, and
+  # every rule reads the install's own series alone (#155, #157, #158, workspace TODO 1487,
+  # 1525, 1527); a second Argo CD controller for the clusters that orgs own, where
+  # tenancy.argoCD.orgClusterMemory is set (#159); v0.1.89 before it: Agent Substrate 1.1.0
+  # (#137, workspace TODO 1403); v0.1.88 before it: a refused model key, a
   # certificate that is not renewed and a night's audit that failed have alerts; a machine
   # that has left and a message that a settings change cut off have none (#150, #152, #153,
   # workspace TODO 1487); v0.1.87 before it: a container killed for its
@@ -407,7 +416,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.88
+  templateVersion: v0.1.92
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the
@@ -819,10 +828,11 @@ edgeNodes:
   # and updates under edge/** alone and deletes nothing: Infrared publishes
   # what a node runs with it. Its login goes to the Secret
   # registry-edge-publisher in the release namespace once the registry takes a
-  # push from it. Needs registry.address and tenancy.registryPulls.enabled:
-  # the render fails without them. Empty: no node is given a login, and
-  # edge_publisher and any login given before are retired. An operator image
-  # without it ignores it.
+  # push from it. Needs registry.address, tenancy.registryPulls.enabled, and
+  # stores.enabled with stores.orgLayout.enabled, which keeps an org's images
+  # at <org>/images/, where a node's login reads them: the render fails
+  # without them. Empty: no node is given a login, and edge_publisher and any
+  # login given before are retired. An operator image without it ignores it.
   registry: ""
   # -- Build cluster targets (INFRARED_EDGE_NODES_GKE, operator;
   # infrared-docs-internal ADR 0129, workspace TODO 1388): an EdgeNode with
@@ -904,7 +914,10 @@ addressBlocks:
   # [{cidr: 198.51.100.0/24, name: the office}]. An address or a range that
   # overlaps one is refused, whichever holds the other, and one that is blocked
   # already is unblocked. Private, reserved and documentation addresses and
-  # Cloudflare's own are refused everywhere, with no entry here.
+  # Cloudflare's own are refused everywhere, with no entry here. An entry may
+  # say what it is, which groups them on the Blocked addresses page, e.g.
+  # kind: team: system is a machine of the install's own, team a network its
+  # people work from, guest somebody invited to try its doors.
   neverBlock: []
 
 # How the install fences one org from another and from the platform: a hosted
@@ -1062,6 +1075,16 @@ tenancy:
     # anywhere. Off: Argo CD's own `default`, put back if the operator
     # restricted it. The gitops template's `infrared` Application carries it.
     restrictDefaultProject: false
+    # -- Argo CD's controllers and the clusters orgs own
+    # (INFRARED_ARGOCD_ORG_CLUSTER_MEMORY, operator). Set to a whole number of
+    # Gi, such as 4Gi, Argo CD runs two application controllers with this
+    # memory limit each: one for this cluster and the platform's workload
+    # clusters, one for the clusters orgs own (Organization
+    # `spec.clusterSelfService`). Set it before any org has cluster
+    # self-service. Empty: one controller for every cluster and no limit, as
+    # Argo CD ships it. The gitops template's `argocd` and `infrared`
+    # Applications carry it.
+    orgClusterMemory: ""
   buildCaps:
     # -- Build caps (workspace TODO 473; INFRARED_BUILD_CAPS, operator). For
     # every org but the platform org, each build pod gets `deadlineMinutes` as
@@ -1126,9 +1149,9 @@ codeIndex:
     # build of darkshiftio/infrared-codeindex main by the kaniko CronJob on
     # infrared-cp-google (darkshiftio/gitops components/infrared-builds), tagged
     # with the platform release it first ships in.
-    tag: v0.2.1-rc.219
+    tag: v0.2.1-rc.228
     # -- Its digest, sha256:...; empty pins by the tag alone.
-    digest: sha256:b716144a37fc98ad7e8a2b4326ff6d176131df71aa125defdc208508be2c8479
+    digest: sha256:3499a05c1aabb24d4439966996381c0cecb3e2946fe55189695104bdf6585a74
 
 cache:
   valkey:
@@ -2770,6 +2793,18 @@ gitea:
         OFFLINE_MODE: true
       database:
         DB_TYPE: sqlite3
+        # A write-ahead log, so that reads go on while one writes. With SQLite's
+        # own default a writer that commits waits for every open read and shuts
+        # out new ones. Gitea keeps a read open over its mirrors and asks for
+        # each one's repository inside it, so a commit in between made all three
+        # wait for each other, and everybody else with them, for the 20 seconds
+        # of SQLITE_TIMEOUT. The log and its index are two files beside the
+        # database, `gitea.db-wal` and `gitea.db-shm`, which every process that
+        # opens it shares: the volume must be a disk of one node, as
+        # ReadWriteOnce block storage is, never a network file system such as
+        # NFS, where the install sets `DELETE`. The database keeps its mode, so
+        # going back takes `DELETE` too, not taking this line out.
+        SQLITE_JOURNAL_MODE: WAL
       cache:
         ADAPTER: memory
       queue:

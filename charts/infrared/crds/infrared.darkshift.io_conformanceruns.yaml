@@ -126,6 +126,28 @@ spec:
                     enum:
                     - sequential
                     type: string
+                  steps:
+                    description: |-
+                      Steps are the drill's steps a run makes, by ir drill's names: the suite's
+                      flavor of the test, such as an install alone (install), an install that
+                      ships (install, content, ship), or a backup and its restore. Whatever
+                      their order here, they run in the drill's. Empty is every step. A run that
+                      restores makes await-restore, restore and verify together, and loses a
+                      cluster and builds a second; any other builds one.
+                    items:
+                      enum:
+                      - install
+                      - content
+                      - backup
+                      - await-restore
+                      - restore
+                      - verify
+                      - ship
+                      - rebackup
+                      type: string
+                    maxItems: 8
+                    type: array
+                    x-kubernetes-list-type: set
                   subchart:
                     description: |-
                       Subchart is the umbrella's subchart the install's values are for, such
@@ -167,6 +189,19 @@ spec:
                 - domain
                 - valuesFrom
                 type: object
+                x-kubernetes-validations:
+                - message: 'steps needs install: every other step builds on it'
+                  rule: '!has(self.steps) || size(self.steps) == 0 || ''install''
+                    in self.steps'
+                - message: 'steps backup and ship need content: the Product they back
+                    up and ship'
+                  rule: '!has(self.steps) || ''content'' in self.steps || !self.steps.exists(s,
+                    s == ''backup'' || s == ''ship'')'
+                - message: a run that restores makes backup, await-restore, restore
+                    and verify; rebackup needs them all
+                  rule: '!has(self.steps) || !self.steps.exists(s, s in [''await-restore'',
+                    ''restore'', ''verify'', ''rebackup'']) || [''backup'', ''await-restore'',
+                    ''restore'', ''verify''].all(s, s in self.steps)'
               suite:
                 description: Suite is the ConformanceSuite that started it.
                 type: string

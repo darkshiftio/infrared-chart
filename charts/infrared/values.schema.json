@@ -2228,6 +2228,15 @@
                 "pattern": "\\S",
                 "maxLength": 200,
                 "description": "Whose it is, which a refusal says."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "system",
+                  "team",
+                  "guest"
+                ],
+                "description": "What it is, which groups the list on the Blocked addresses page: a machine of the install's own (system), a network its people work from (team), or somebody invited to try its doors (guest)."
               }
             }
           },
@@ -2454,6 +2463,11 @@
             "restrictDefaultProject": {
               "type": "boolean",
               "description": "Argo CD's default project (ADR 0066 D10; INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT): restricted to the platform org's gitops repo and Argo CD's own objects in its namespace."
+            },
+            "orgClusterMemory": {
+              "type": "string",
+              "pattern": "^([1-9][0-9]*Gi)?$",
+              "description": "Argo CD's controllers and the clusters orgs own (INFRARED_ARGOCD_ORG_CLUSTER_MEMORY): a whole number of Gi, such as 4Gi, runs two application controllers with this memory limit each, one of them for the clusters orgs own; empty, one controller for every cluster and no limit."
             }
           }
         },

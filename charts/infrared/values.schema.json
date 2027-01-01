@@ -2248,6 +2248,17 @@
         }
       }
     },
+    "managedWorkstations": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Managed workstations (workspace TODO 1571): desktops that Infrared itself makes, turns on and off, saves and moves, each at one of the install's WorkstationPlaces.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Run managed workstations (INFRARED_MANAGED_WORKSTATIONS, operator), with the operator's rights on Workstations and WorkstationPlaces. Turned off again, every workstation goes on as it is, and nobody saves, moves, starts or stops one."
+        }
+      }
+    },
     "networkService": {
       "type": "object",
       "additionalProperties": false,

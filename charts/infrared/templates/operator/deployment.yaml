@@ -633,6 +633,14 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- if .Values.managedWorkstations.enabled }}
+            # Managed workstations (managedWorkstations, workspace TODO 1571):
+            # the operator makes, saves and moves each Workstation with
+            # spec.managed at its WorkstationPlace, with the rights of
+            # managed-workstations-rbac.yaml.
+            - name: INFRARED_MANAGED_WORKSTATIONS
+              value: "true"
+            {{- end }}
             {{- if eq .Values.tenancy.controlPlane "closed" }}
             {{- if not .Values.tenancy.defaultCluster }}
             {{- fail "tenancy.controlPlane: closed needs tenancy.defaultCluster, the shared workload Cluster tenants' zones move to" }}

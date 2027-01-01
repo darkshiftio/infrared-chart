@@ -448,6 +448,16 @@ The Helm chart for Infrared (`charts/infrared`), published to
   which the API reads under the rule on Secrets it already had. The CRD comes with
   `make sync-operator`. The rollout flag `addressBlocks` is infrared-api's, set in
   `api.flags` and never here.
+- Managed workstations (workspace TODO 1571): env `INFRARED_MANAGED_WORKSTATIONS`
+  (`managedWorkstations.enabled`) on the operator alone, only when enabled.
+  `templates/operator/managed-workstations-rbac.yaml`, rendered only then: a
+  ClusterRole that reads `workstations` and `workstationplaces`, patches the first
+  and the status of both, and deletes neither, bound to the operator's
+  ServiceAccount; no generated rule, since neither reconciler carries a kubebuilder
+  marker. Each workstation's keys, the Secret `workstation-key-<its home's ID>` in
+  the release namespace, are written under the generated rules on Secrets. What the
+  operator may do on a place's cluster is that cluster's to grant: no template
+  renders anything for it. The CRDs come with `make sync-operator`.
 - infrared-docs-internal ADR 0122, Valkey, the API's shared cache, one value
   for both sides, `cache.valkey.enabled`, rendered only when true. On the
   operator, env `INFRARED_CACHE_VALKEY`; the operator stops at start on any

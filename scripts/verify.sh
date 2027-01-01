@@ -4350,6 +4350,42 @@ refuse "a kind of never-blocked address nobody reads fails" "at '/addressBlocks/
   --set 'addressBlocks.neverBlock[0].cidr=198.51.100.0/24,addressBlocks.neverBlock[0].name=the office,addressBlocks.neverBlock[0].kind=office'
 refuse "the token itself as a value fails" "at '/addressBlocks/cloudflare'" "${blocks_on[@]}" --set addressBlocks.cloudflare.token=ci-token
 
+# Managed workstations (managedWorkstations, workspace TODO 1571): off by
+# default, no variable and no right. On, the switch on the operator alone, and a
+# ClusterRole on Workstations and WorkstationPlaces, without delete, bound to the
+# operator's ServiceAccount; nothing else of the render changes.
+step "managed workstations (managedWorkstations; workspace TODO 1571)"
+# The CRDs, from the operator that runs them (infrared-operator api/v0.225.0): without these
+# fields the API server would drop how a place is laid out, and which retry of a move was done.
+if [[ "$(crd_at workstationplaces '.properties.spec.properties.kubeVirt.type')" == '"object"' ]]; then
+  ok "the WorkstationPlace CRD has spec.kubeVirt"
+else bad "the WorkstationPlace CRD lacks spec.kubeVirt (run hack/sync-operator.sh)"; fi
+if [[ "$(crd_at workstations '.properties.status.properties.managed.properties.retriedMove.type')" == '"string"' ]]; then
+  ok "the Workstation CRD has status.managed.retriedMove"
+else bad "the Workstation CRD lacks status.managed.retriedMove (run hack/sync-operator.sh)"; fi
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" >"$out/managed-workstations-off.yaml"
+helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" --set managedWorkstations.enabled=true >"$out/managed-workstations.yaml"
+if helm lint --strict "$chart" --set managedWorkstations.enabled=true >"$out/lint.log" 2>&1; then ok "lint with managed workstations on"
+else cat "$out/lint.log"; bad "lint with managed workstations on"; fi
+check defaults.yaml "no managed workstations by default: no variable and no right" 'INFRARED_MANAGED_WORKSTATIONS|-managed-workstations$' 0
+check managed-workstations.yaml "managedWorkstations.enabled: one variable, on one Deployment" '^ +- name: INFRARED_MANAGED_WORKSTATIONS$' 1
+if [[ "$(openv managed-workstations INFRARED_MANAGED_WORKSTATIONS)" == true ]]; then ok "and that is the operator's"
+else bad "the operator gets INFRARED_MANAGED_WORKSTATIONS '$(openv managed-workstations INFRARED_MANAGED_WORKSTATIONS)'"; fi
+if [[ "$(diff <(objects managed-workstations-off) <(objects managed-workstations) | grep '^[<>]')" == "> ClusterRole//infrared-operator-managed-workstations
+> ClusterRoleBinding//infrared-operator-managed-workstations" ]]; then ok "on, a ClusterRole and its binding are the only new objects"
+else bad "managed workstations change the objects: $(diff <(objects managed-workstations-off) <(objects managed-workstations) | tr '\n' ' ')"; fi
+if [[ "$(yq -N -r 'select(.kind == "ClusterRole" and .metadata.name == "infrared-operator-managed-workstations") | .rules[] |
+    ((.apiGroups | join(",")) + "/" + (.resources | join(",")) + ": " + (.verbs | join(",")))' "$out/managed-workstations.yaml")" == "infrared.darkshift.io/workstations: get,list,watch,patch
+infrared.darkshift.io/workstationplaces: get,list,watch
+infrared.darkshift.io/workstations/status,workstationplaces/status: patch" ]]; then ok "the operator reads both kinds, patches the first and the status of both, and deletes neither"
+else bad "the operator's rights for managed workstations are: $(yq -N 'select(.kind == "ClusterRole" and .metadata.name == "infrared-operator-managed-workstations") | .rules' "$out/managed-workstations.yaml" | tr '\n' ' ')"; fi
+if [[ "$(yq -N -r 'select(.kind == "ClusterRoleBinding" and .metadata.name == "infrared-operator-managed-workstations") |
+    .roleRef.kind + "/" + .roleRef.name + " to " + .subjects[0].kind + " " + .subjects[0].namespace + "/" + .subjects[0].name + ", " + (.subjects | length | tostring)' \
+    "$out/managed-workstations.yaml")" == "ClusterRole/infrared-operator-managed-workstations to ServiceAccount infrared/infrared-operator, 1" ]]; then ok "bound to the operator's ServiceAccount alone"
+else bad "the binding for managed workstations binds otherwise"; fi
+refuse "a setting of managed workstations the chart does not read fails" "at '/managedWorkstations'" --set managedWorkstations.enable=true
+refuse "managedWorkstations.enabled that is no bool fails" "at '/managedWorkstations/enabled'" --set-string managedWorkstations.enabled=true
+
 step "the approvals role (operator.agentGate; infrared-docs-internal ADR 0115, workspace TODO 1027)"
 # The CRDs, from the operator that reads them (infrared-operator api/v0.183.0): without these
 # fields the API server would drop what the catalog, the API and the operator write. The agent
@@ -4483,7 +4519,7 @@ refuse "a key of agent.image the chart does not read fails" "at '/agent/image'" 
 refuse "a key of agent the chart does not read fails" "at '/agent'" --set agent.enabled=true
 
 step "kubeconform"
-for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store media-unmounted actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks valkey gitea-go-modules agent-image agent-image-ghcr umbrella-agent; do
+for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store media-unmounted actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks valkey gitea-go-modules managed-workstations agent-image agent-image-ghcr umbrella-agent; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

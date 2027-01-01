@@ -29,8 +29,19 @@ spec:
     - jsonPath: .status.lastReport.receivedAt
       name: Reported
       type: date
+    - jsonPath: .status.managed.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
     - jsonPath: .spec.source
       name: Source
+      priority: 1
+      type: string
+    - jsonPath: .spec.managed.place
+      name: Wanted at
+      priority: 1
+      type: string
+    - jsonPath: .status.managed.move.step
+      name: Move
       priority: 1
       type: string
     - jsonPath: .metadata.creationTimestamp
@@ -41,7 +52,8 @@ spec:
       openAPIV3Schema:
         description: |-
           Workstation is one workstation that reports what waits on a person: who
-          reports it, where it runs, and its open and recent notices.
+          reports it, where it runs, and its open and recent notices. A managed one is
+          run by Infrared, at the WorkstationPlace its spec names.
         properties:
           apiVersion:
             description: |-
@@ -62,9 +74,108 @@ spec:
             type: object
           spec:
             description: |-
-              WorkstationSpec is who reports a workstation: set by infrared-api at its
-              first report, and fixed after it.
+              WorkstationSpec is who reports a workstation, set by infrared-api at its
+              first report and fixed after it, and for a managed one what it is to be.
             properties:
+              managed:
+                description: |-
+                  Managed is what a managed workstation is to be: required with source
+                  managed, refused without it.
+                properties:
+                  googleServiceAccount:
+                    description: |-
+                      GoogleServiceAccount is the address of the Google account it acts as.
+                      It is an address and no right: the operator makes no account and no
+                      grant, and says which one is missing. Empty: it has no Google account.
+                    maxLength: 100
+                    pattern: ^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$
+                    type: string
+                  groups:
+                    description: |-
+                      Groups are the groups whose members may open it, in any one of them, on
+                      top of the group the gateway asks of everybody: they only narrow who gets
+                      in. Empty: whoever the gateway lets in.
+                    items:
+                      maxLength: 254
+                      pattern: ^[a-z0-9][a-z0-9._+-]*@[a-z0-9][a-z0-9.-]*$
+                      type: string
+                    maxItems: 20
+                    type: array
+                    x-kubernetes-list-type: set
+                  id:
+                    description: |-
+                      ID is the workstation's own and its home's: one ID for both, by which
+                      its home is known at every place, after a restore too. The operator
+                      writes it once. A person writes one to adopt a home that carries it.
+                    pattern: ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$
+                    type: string
+                  image:
+                    description: |-
+                      Image names one of the images its place offers. A new digest under that
+                      name is taken at the workstation's next start.
+                    maxLength: 63
+                    minLength: 1
+                    type: string
+                  place:
+                    description: |-
+                      Place names the WorkstationPlace it runs at. Another one is a move: its
+                      home goes there, and the workstation with it. At one place each name is
+                      there once, whichever orgs the workstations are of.
+                    maxLength: 31
+                    minLength: 1
+                    type: string
+                  power:
+                    default: Running
+                    description: Power is Running, or Stopped, which saves its home
+                      first.
+                    enum:
+                    - Running
+                    - Stopped
+                    type: string
+                  size:
+                    description: Size is how big it is, within its place's limits.
+                    properties:
+                      cpu:
+                        anyOf:
+                        - type: integer
+                        - type: string
+                        description: CPU is its cores, such as 2.
+                        pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                        x-kubernetes-int-or-string: true
+                      home:
+                        anyOf:
+                        - type: integer
+                        - type: string
+                        description: Home is the room for its home, such as 100Gi.
+                        pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                        x-kubernetes-int-or-string: true
+                      memory:
+                        anyOf:
+                        - type: integer
+                        - type: string
+                        description: Memory is its machine's, such as 5632Mi.
+                        pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                        x-kubernetes-int-or-string: true
+                    required:
+                    - cpu
+                    - home
+                    - memory
+                    type: object
+                    x-kubernetes-validations:
+                    - message: cpu, memory and home are each more than zero
+                      rule: '[self.cpu, self.memory, self.home].all(q, quantity(string(q)).isGreaterThan(quantity(''0'')))'
+                required:
+                - image
+                - place
+                - size
+                type: object
+                x-kubernetes-validations:
+                - message: managed.id is its home's own and never changes
+                  rule: '!has(oldSelf.id) || (has(self.id) && self.id == oldSelf.id)'
+                - message: 'a home never shrinks where it is: only a move to another
+                    place may name a smaller one'
+                  rule: self.place != oldSelf.place || quantity(string(self.size.home)).compareTo(quantity(string(oldSelf.size.home)))
+                    >= 0
               reporter:
                 description: |-
                   Reporter is who reports the workstation, as records name people (a
@@ -77,7 +188,8 @@ spec:
                 default: reported
                 description: |-
                   Source is who runs the workstation: reported, one that reports itself;
-                  managed is kept for one Infrared runs itself.
+                  managed, one that Infrared runs as managed says. A reported one may
+                  become managed, never the other way round.
                 enum:
                 - reported
                 - managed
@@ -93,10 +205,17 @@ spec:
             - reporter
             - user
             type: object
+            x-kubernetes-validations:
+            - message: 'managed goes with source managed: each needs the other'
+              rule: (has(self.source) && self.source == 'managed') == has(self.managed)
+            - message: 'a managed workstation stays managed: delete it to have its
+                home saved and its machine taken away'
+              rule: '!has(oldSelf.managed) || has(self.managed)'
           status:
             description: |-
               WorkstationStatus is the workstation's notice state, as its last report
-              gave it and the org's admins changed it.
+              gave it and the org's admins changed it, and for a managed one what the
+              operator found and did.
             properties:
               desktop:
                 description: |-
@@ -148,6 +267,200 @@ spec:
                 - epoch
                 - receivedAt
                 - seq
+                type: object
+              managed:
+                description: |-
+                  Managed is the operator's own part, of a managed workstation. A report
+                  leaves it as it is.
+                properties:
+                  conditions:
+                    description: |-
+                      Conditions: Ready is True once the workstation is as its spec says,
+                      stopped included; Progressing while the operator works on it; Degraded
+                      while it cannot, or waits for a person. Exactly one is True.
+                    items:
+                      description: Condition contains details for one aspect of the
+                        current state of this API Resource.
+                      properties:
+                        lastTransitionTime:
+                          description: |-
+                            lastTransitionTime is the last time the condition transitioned from one status to another.
+                            This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                          format: date-time
+                          type: string
+                        message:
+                          description: |-
+                            message is a human readable message indicating details about the transition.
+                            This may be an empty string.
+                          maxLength: 32768
+                          type: string
+                        observedGeneration:
+                          description: |-
+                            observedGeneration represents the .metadata.generation that the condition was set based upon.
+                            For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                            with respect to the current state of the instance.
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        reason:
+                          description: |-
+                            reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                            Producers of specific condition types may define expected values and meanings for this field,
+                            and whether the values are considered a guaranteed API.
+                            The value should be a CamelCase string.
+                            This field may not be empty.
+                          maxLength: 1024
+                          minLength: 1
+                          pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                          type: string
+                        status:
+                          description: status of the condition, one of True, False,
+                            Unknown.
+                          enum:
+                          - "True"
+                          - "False"
+                          - Unknown
+                          type: string
+                        type:
+                          description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                          maxLength: 316
+                          pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                          type: string
+                      required:
+                      - lastTransitionTime
+                      - message
+                      - reason
+                      - status
+                      - type
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - type
+                    x-kubernetes-list-type: map
+                  home:
+                    description: |-
+                      Home is the live copy of its home, as that copy itself said last. Empty
+                      until there is one.
+                    properties:
+                      generation:
+                        description: 'Generation counts its moves: of two copies,
+                          the higher is the newer.'
+                        format: int64
+                        minimum: 0
+                        type: integer
+                      id:
+                        description: ID is that home's own, and spec.managed.id.
+                        type: string
+                      place:
+                        description: Place is the WorkstationPlace it is at.
+                        type: string
+                    required:
+                    - generation
+                    - id
+                    - place
+                    type: object
+                  image:
+                    description: |-
+                      Image is the image it runs, by digest: while it is another than its
+                      place offers under that name, a newer one waits for the next start.
+                    type: string
+                  kept:
+                    description: |-
+                      Kept are the last saves of the copies its moves left behind, each until
+                      its day.
+                    items:
+                      description: |-
+                        WorkstationKeptSave is the last save of a copy that a move left behind. It
+                        is a save and never a machine, so nothing that is kept starts by itself.
+                      properties:
+                        generation:
+                          description: Generation is the copy's.
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        place:
+                          description: Place is the WorkstationPlace that keeps it.
+                          type: string
+                        until:
+                          description: |-
+                            Until is when the operator deletes it: the place's spec.keepFor.moved
+                            after the move.
+                          format: date-time
+                          type: string
+                      required:
+                      - generation
+                      - place
+                      - until
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - place
+                    - generation
+                    - until
+                    x-kubernetes-list-type: map
+                  move:
+                    description: Move is the move under way, or the last one while
+                      it stands as failed.
+                    properties:
+                      back:
+                        description: |-
+                          Back: the move was given up. The old copy goes on, and what was made at
+                          the new place goes.
+                        type: boolean
+                      failed:
+                        description: |-
+                          Failed says why the move was given up, when it was not called off, or why
+                          it is not begun: its home was found somewhere else than its record asks
+                          for, which may be older than that home. The workstation goes on where it
+                          is, and the operator does not stop it for another try by itself: only once
+                          place names another one, or somebody asks with the annotation
+                          infrared.darkshift.io/retry.move.
+                        type: string
+                      from:
+                        description: |-
+                          From is the WorkstationPlace its home leaves. Empty while a new
+                          workstation is made: it has no home yet.
+                        type: string
+                      since:
+                        description: |-
+                          Since is when that step was done, or when the move began. For one that is
+                          being made, it is when that began.
+                        format: date-time
+                        type: string
+                      step:
+                        description: |-
+                          Step is the last step that is done. Empty before the first, and in a move
+                          that goes back once the old copy goes on.
+                        enum:
+                        - Checked
+                        - Prepared
+                        - Saved
+                        - Frozen
+                        - Carried
+                        - Started
+                        - Answered
+                        type: string
+                      to:
+                        description: To is the WorkstationPlace it goes to.
+                        type: string
+                      waiting:
+                        description: Waiting says what the move waits for, in a sentence.
+                        type: string
+                    required:
+                    - from
+                    - since
+                    - to
+                    type: object
+                  observedGeneration:
+                    description: ObservedGeneration is the spec generation the status
+                      was written for.
+                    format: int64
+                    type: integer
+                  savedAt:
+                    description: SavedAt is when the newest save that is in storage
+                      was made.
+                    format: date-time
+                    type: string
                 type: object
               open:
                 description: Open are the notices that wait on a person, oldest first.
@@ -227,7 +540,7 @@ spec:
               place:
                 description: |-
                   Place is where the workstation runs, as it last reported: cloud,
-                  laptop or home.
+                  laptop or home, or a managed one's WorkstationPlace.
                 maxLength: 31
                 pattern: ^[a-z][a-z0-9-]*$
                 type: string
@@ -312,6 +625,10 @@ spec:
         required:
         - spec
         type: object
+        x-kubernetes-validations:
+        - message: 'a managed workstation''s name is two words or more joined by hyphens,
+            at most 24 characters: it is its address and its agent''s name too'
+          rule: '!has(self.spec.managed) || (size(self.metadata.name) <= 24 && self.metadata.name.matches(''^[a-z]+(-[a-z0-9]+)+$''))'
     served: true
     storage: true
     subresources:

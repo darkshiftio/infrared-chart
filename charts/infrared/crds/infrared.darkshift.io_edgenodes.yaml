@@ -648,6 +648,13 @@ spec:
                             type: string
                           maxItems: 64
                           type: array
+                        message:
+                          description: |-
+                            Message says why the zone is not healthy on the node, such as why one
+                            of its pods' containers waits (ErrImagePull and what the registry
+                            answered), cut short: the node's word, empty while nothing waits.
+                          maxLength: 1024
+                          type: string
                         name:
                           description: Name is the zone, as the node names it, such
                             as site.

@@ -2816,6 +2816,17 @@ gitea:
         ENABLE_BASIC_AUTHENTICATION: true
       cron.update_checker:
         ENABLED: false
+      # Gitea Actions and the package registry, both on by Gitea's default, are
+      # off: Infrared registers no runner and keeps no package in Gitea. With
+      # Actions on, a repository's workflow files queue jobs that nothing runs,
+      # and Infrared's QA steps wait on their pending statuses. Off, they also
+      # keep out of reach the advisories that need a runner (GHSA-93pj-3x56-5gc2,
+      # GHSA-pvjf-7jrm-6w9g) or a pushed image (GHSA-7cq7-4v93-8wjm). An install
+      # that runs its own runner sets actions.ENABLED to true.
+      actions:
+        ENABLED: false
+      packages:
+        ENABLED: false
     # Settings from the environment, which the gitea chart applies to app.ini
     # after the config above, at every start of the pod. An install that sets
     # its own additionalConfigFromEnvs list replaces this whole list (Helm

@@ -1,0 +1,41 @@
+{{- /*
+Managed workstations (managedWorkstations.enabled, workspace TODO 1571): the
+operator's rights on Workstations and WorkstationPlaces, rendered only while it
+is on. It deletes neither. Each workstation's keys are a Secret in the release
+namespace, which the generated rules already let it write. What it does on the
+cluster of a place, that cluster grants.
+*/}}
+{{- if .Values.managedWorkstations.enabled }}
+{{- $operator := include "infrared.componentName" (dict "root" . "component" "operator") }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $operator }}-managed-workstations
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+rules:
+  - apiGroups: [infrared.darkshift.io]
+    resources: [workstations]
+    verbs: [get, list, watch, patch]
+  - apiGroups: [infrared.darkshift.io]
+    resources: [workstationplaces]
+    verbs: [get, list, watch]
+  - apiGroups: [infrared.darkshift.io]
+    resources: [workstations/status, workstationplaces/status]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $operator }}-managed-workstations
+  labels:
+    {{- include "infrared.componentLabels" (dict "root" . "component" "operator") | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $operator }}-managed-workstations
+subjects:
+  - kind: ServiceAccount
+    name: {{ $operator }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

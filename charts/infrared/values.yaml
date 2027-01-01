@@ -920,6 +920,20 @@ addressBlocks:
   # people work from, guest somebody invited to try its doors.
   neverBlock: []
 
+# Managed workstations (workspace TODO 1571): desktops that Infrared itself
+# makes, turns on and off, saves and moves. Each is a Workstation with
+# spec.managed, at one of the install's WorkstationPlaces: clusters of the
+# platform's own that a person prepared for them. Off: the operator looks after
+# no workstation, and reaches no cluster for one.
+managedWorkstations:
+  # -- Run managed workstations (INFRARED_MANAGED_WORKSTATIONS, operator; an
+  # operator image with their reconcilers, which an older one ignores), with the
+  # operator's rights of templates/operator/managed-workstations-rbac.yaml,
+  # rendered only now. What it may do on a place's cluster, that cluster says to
+  # whoever its Cluster's kubeconfig signs in. Turned off again, every
+  # workstation goes on as it is, and nobody saves, moves, starts or stops one.
+  enabled: false
+
 # How the install fences one org from another and from the platform: a hosted
 # plane's tenancy (infrared-docs-internal ADR 0066). Every switch is off by
 # default, so an install that sets none behaves as before.

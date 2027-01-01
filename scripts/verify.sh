@@ -4340,6 +4340,14 @@ refuse "the token itself as a value fails" "at '/addressBlocks/cloudflare'" "${b
 # ClusterRole on Workstations and WorkstationPlaces, without delete, bound to the
 # operator's ServiceAccount; nothing else of the render changes.
 step "managed workstations (managedWorkstations; workspace TODO 1571)"
+# The CRDs, from the operator that runs them (infrared-operator api/v0.225.0): without these
+# fields the API server would drop how a place is laid out, and which retry of a move was done.
+if [[ "$(crd_at workstationplaces '.properties.spec.properties.kubeVirt.type')" == '"object"' ]]; then
+  ok "the WorkstationPlace CRD has spec.kubeVirt"
+else bad "the WorkstationPlace CRD lacks spec.kubeVirt (run hack/sync-operator.sh)"; fi
+if [[ "$(crd_at workstations '.properties.status.properties.managed.properties.retriedMove.type')" == '"string"' ]]; then
+  ok "the Workstation CRD has status.managed.retriedMove"
+else bad "the Workstation CRD lacks status.managed.retriedMove (run hack/sync-operator.sh)"; fi
 helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" >"$out/managed-workstations-off.yaml"
 helm template infrared "$chart" -n infrared "${fixed_secrets[@]}" --set managedWorkstations.enabled=true >"$out/managed-workstations.yaml"
 if helm lint --strict "$chart" --set managedWorkstations.enabled=true >"$out/lint.log" 2>&1; then ok "lint with managed workstations on"

@@ -44,6 +44,10 @@ spec:
       name: Move
       priority: 1
       type: string
+    - jsonPath: .status.managed.conditions[?(@.status=="True")].message
+      name: Message
+      priority: 1
+      type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
@@ -456,6 +460,12 @@ spec:
                       was written for.
                     format: int64
                     type: integer
+                  retriedMove:
+                    description: |-
+                      RetriedMove is the value of the annotation
+                      infrared.darkshift.io/retry.move that was taken up last. Another value
+                      asks for another try of a move that failed.
+                    type: string
                   savedAt:
                     description: SavedAt is when the newest save that is in storage
                       was made.

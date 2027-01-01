@@ -42,7 +42,9 @@ spec:
           one cluster, with the images it offers and how much it holds (workspace TODO
           1571, infrared-docs-internal docs/workstations/managed-workstations.md). A
           platform admin writes it, in the install's own repository, since each
-          workstation there costs a machine. No controller acts on it yet.
+          workstation there costs a machine. It is read only while the chart's
+          managedWorkstations.enabled is on, and its status says whether the cluster
+          is prepared for workstations, which a person does.
         properties:
           apiVersion:
             description: |-
@@ -66,10 +68,20 @@ spec:
               WorkstationPlaceSpec is what one place offers, and how long it keeps what
               it saves.
             properties:
+              address:
+                description: |-
+                  Address is where people open the workstations there, such as
+                  https://workstations.example.com: each is at /my/<name> under it. Without
+                  one, a workstation there says nothing of where it is opened.
+                maxLength: 253
+                pattern: ^https?://[a-z0-9]([-.a-z0-9]*[a-z0-9])?(:[0-9]{1,5})?$
+                type: string
               cluster:
                 description: |-
                   Cluster names the Cluster the place is on, one with spec.register false:
-                  Infrared reaches it, and runs none of its own applications there.
+                  Infrared reaches it, and runs none of its own applications there. A cluster
+                  is one place alone: of two that name it, the older one is used, and the
+                  other says so.
                 maxLength: 253
                 minLength: 1
                 type: string
@@ -122,6 +134,73 @@ spec:
                       Moved is how long it keeps the last save of a copy that a move left
                       behind.
                     type: string
+                type: object
+              kubeVirt:
+                description: KubeVirt is what the cluster of a KubeVirt place was
+                  prepared with.
+                properties:
+                  blocked:
+                    description: |-
+                      Blocked are ranges that a workstation does not reach, beside the private and
+                      the reserved ones: the public address of the cluster's API server, for example.
+                    items:
+                      format: cidr
+                      pattern: ^[0-9.]+/[0-9]+$
+                      type: string
+                    maxItems: 20
+                    type: array
+                    x-kubernetes-list-type: set
+                  dns:
+                    description: |-
+                      DNS is the address of the cluster's DNS: the one private address that a
+                      workstation reaches.
+                    format: ipv4
+                    type: string
+                  egress:
+                    description: |-
+                      Egress is where the gateways are that lead the workstations out, a /28 each: a
+                      range of /18 or bigger.
+                    format: cidr
+                    pattern: ^[0-9.]+/([89]|1[0-8])$
+                    type: string
+                    x-kubernetes-validations:
+                    - message: 'spec.kubeVirt.egress cannot change: each workstation
+                        there has its part of it'
+                      rule: self == oldSelf
+                  gateway:
+                    description: |-
+                      Gateway is the address of the place's gateway on its own network, the subnet
+                      ws-gateway: all that reaches a workstation.
+                    format: ipv4
+                    type: string
+                  links:
+                    description: |-
+                      Links is where the links are between the place's gateway and the
+                      workstations' networks, a /30 each: a /24.
+                    format: cidr
+                    pattern: ^[0-9.]+/24$
+                    type: string
+                    x-kubernetes-validations:
+                    - message: 'spec.kubeVirt.links cannot change: each workstation
+                        there has its part of it'
+                      rule: self == oldSelf
+                  networks:
+                    description: |-
+                      Networks is where the workstations' networks are, a /24 each: a range of /18
+                      or bigger.
+                    format: cidr
+                    pattern: ^[0-9.]+/([89]|1[0-8])$
+                    type: string
+                    x-kubernetes-validations:
+                    - message: 'spec.kubeVirt.networks cannot change: each workstation
+                        there has its part of it'
+                      rule: self == oldSelf
+                required:
+                - dns
+                - egress
+                - gateway
+                - links
+                - networks
                 type: object
               limits:
                 description: Limits are how many workstations the place holds, and
@@ -190,15 +269,19 @@ spec:
             - limits
             - runtime
             type: object
+            x-kubernetes-validations:
+            - message: spec.kubeVirt goes with runtime KubeVirt, and with no other
+              rule: (self.runtime == 'KubeVirt') == has(self.kubeVirt)
           status:
             description: WorkstationPlaceStatus is what the operator last found of
               a place.
             properties:
               conditions:
                 description: |-
-                  Conditions: Ready is True while the place answers and can run what it
-                  offers; Progressing while the operator prepares it; Degraded while it
-                  cannot be reached, or waits for a person. Exactly one is True.
+                  Conditions: Ready is True while the place answers and its cluster has all
+                  that workstations need; Degraded while it cannot be reached, or lacks
+                  something, which the message names. Exactly one is True, and Progressing
+                  never is: a person prepares the cluster.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.

@@ -145,9 +145,10 @@ The Helm chart for Infrared (`charts/infrared`), published to
 - ADR 0066 D4, D5, D6 and D10, the rest of the tenancy: env
   `INFRARED_TENANT_PODS` (`tenancy.tenantPods`, JSON `{"placement": ...}`),
   `INFRARED_TENANT_QUOTAS` (`tenancy.quotas`, JSON `{"zones", "builds"}`),
-  `INFRARED_ADMISSION_POLICIES`, `INFRARED_DENY_LOGGING` and
-  `INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT` on the operator, each rendered
-  only when set, and `INFRARED_ADMISSION_PLATFORM_NAMESPACES`
+  `INFRARED_ADMISSION_POLICIES`, `INFRARED_DENY_LOGGING`,
+  `INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT` and
+  `INFRARED_ARGOCD_ORG_CLUSTER_MEMORY` (`tenancy.argoCD.orgClusterMemory`, a
+  whole number of Gi) on the operator, each rendered only when set, and `INFRARED_ADMISSION_PLATFORM_NAMESPACES`
   (`tenancy.admissionPolicies.platformNamespaces`, JSON, the install's own
   platform namespaces Argo CD may make) only with the admission policies and
   a non-empty list. The operator parses the JSON strictly, so a key the schema

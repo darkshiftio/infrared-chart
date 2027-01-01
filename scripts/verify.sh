@@ -1084,13 +1084,13 @@ if grep -qx '  storageClassName: "linode-block-storage-retain"' <<<"$pvc" && gre
 else bad "Gitea's claim is not 10Gi of linode-block-storage-retain, kept and never pruned"; fi
 cfg="$(obj gitea Secret gitea-inline-config)"
 missing=""
-for want in DB_TYPE=sqlite3 ADAPTER=memory TYPE=level DISABLE_REGISTRATION=true REQUIRE_SIGNIN_VIEW=true \
+for want in DB_TYPE=sqlite3 SQLITE_JOURNAL_MODE=WAL ADAPTER=memory TYPE=level DISABLE_REGISTRATION=true REQUIRE_SIGNIN_VIEW=true \
     ENABLE_BASIC_AUTHENTICATION=true DISABLE_SSH=true START_SSH_SERVER=false OFFLINE_MODE=true "ROOT_URL=$gitea_url/"; do
   # A section with one key renders on its own line: `database: DB_TYPE=sqlite3`.
   grep -qxE " +([^ :]+: )?$want" <<<"$cfg" || missing="$missing $want"
 done
 if [[ -z "$missing" ]] && ! grep -q DISABLE_REGULAR_ORG_CREATION <<<"$cfg"; then
-  ok "Gitea: SQLite, memory cache, LevelDB queue, sign-in, no registration, basic auth, no SSH, ROOT_URL is INFRARED_GITEA_URL/"
+  ok "Gitea: SQLite with a write-ahead log, memory cache, LevelDB queue, sign-in, no registration, basic auth, no SSH, ROOT_URL is INFRARED_GITEA_URL/"
 else bad "Gitea's settings lack:$missing (or refuse users new organizations, which the API's bot needs)"; fi
 # Actions and the package registry off, each a section of one key: no runner
 # is registered, and a workflow with none leaves its commit's status pending.
@@ -1767,10 +1767,10 @@ for pair in extension-simple:extension-plain extension-simple-false:extension-pl
   else bad "$with changed http.conf or server.conf"; fi
 done
 # refuse <description> <expected error> <helm template args...>: the render must fail with that error.
-refuse() {
+refuse() { # the text goes to grep by file, never as an argument: some name a credential's setting
   local desc="$1" want="$2"; shift 2
   if helm template infrared "$chart" -n infrared "$@" >/dev/null 2>"$out/refuse.log"; then bad "$desc (rendered)"
-  elif grep -qF -- "$want" "$out/refuse.log"; then ok "$desc"
+  elif grep -qF -f <(printf '%s\n' "$want") "$out/refuse.log"; then ok "$desc"
   else cat "$out/refuse.log"; bad "$desc (wrong error)"; fi
 }
 # The licence (license.key or license.existingSecret): the Secret the API and
@@ -3276,12 +3276,12 @@ tenancy_on=(--set tenancy.tenantPods.enabled=true
   --set-json 'tenancy.tenantPods.placement={"nodeSelector":{"infrared.darkshift.io/pool":"tenants"},"tolerations":[{"key":"infrared.darkshift.io/tenants","operator":"Equal","value":"true","effect":"NoSchedule"}],"runtimeClassName":"gvisor"}'
   --set tenancy.quotas.enabled=true --set tenancy.admissionPolicies.enabled=true
   --set tenancy.denyLogging.enabled=true --set tenancy.argoCD.restrictDefaultProject=true
-  --set tenancy.remoteClusters.enabled=true)
+  --set tenancy.argoCD.orgClusterMemory=4Gi --set tenancy.remoteClusters.enabled=true)
 helm template infrared "$chart" -n infrared --include-crds "${tenancy_on[@]}" >"$out/tenancy.yaml"
 if helm lint --strict "$chart" "${install[@]}" "${tenancy_on[@]}" >"$out/lint.log" 2>&1; then
   ok "lint install with the rest of the tenancy"
 else cat "$out/lint.log"; bad "lint install with the rest of the tenancy"; fi
-for v in INFRARED_TENANT_PODS INFRARED_TENANT_QUOTAS INFRARED_ADMISSION_POLICIES INFRARED_ADMISSION_PLATFORM_NAMESPACES INFRARED_DENY_LOGGING INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT INFRARED_TENANT_REMOTE_CLUSTERS; do
+for v in INFRARED_TENANT_PODS INFRARED_TENANT_QUOTAS INFRARED_ADMISSION_POLICIES INFRARED_ADMISSION_PLATFORM_NAMESPACES INFRARED_DENY_LOGGING INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT INFRARED_ARGOCD_ORG_CLUSTER_MEMORY INFRARED_TENANT_REMOTE_CLUSTERS; do
   check defaults.yaml "$v handed to nobody by default" "$v" 0
 done
 # The install's own platform namespaces, which Argo CD may make while the
@@ -3310,6 +3310,9 @@ switches="$(openv tenancy INFRARED_ADMISSION_POLICIES),$(openv tenancy INFRARED_
 if [[ "$switches" == true,true,true,true ]]; then
   ok "the admission policies, deny logging, Argo CD's default project and the tenancy on workload clusters handed to the operator"
 else bad "INFRARED_ADMISSION_POLICIES, INFRARED_DENY_LOGGING, INFRARED_ARGOCD_RESTRICT_DEFAULT_PROJECT, INFRARED_TENANT_REMOTE_CLUSTERS are $switches"; fi
+if [[ "$(openv tenancy INFRARED_ARGOCD_ORG_CLUSTER_MEMORY)" == 4Gi ]]; then
+  ok "the memory of Argo CD's two controllers handed to the operator"
+else bad "INFRARED_ARGOCD_ORG_CLUSTER_MEMORY is '$(openv tenancy INFRARED_ARGOCD_ORG_CLUSTER_MEMORY)'"; fi
 helm template infrared "$chart" -n infrared --set tenancy.tenantPods.enabled=true --set tenancy.quotas.enabled=true \
   --set tenancy.quotas.zones.cpu=500m >"$out/tenancy-bare.yaml"
 if [[ "$(openv tenancy-bare INFRARED_TENANT_PODS)" == '{"placement":{}}' ]] \
@@ -3319,7 +3322,8 @@ else bad "INFRARED_TENANT_PODS is '$(openv tenancy-bare INFRARED_TENANT_PODS)', 
 if [[ "$(objects tenancy)" == "$(objects defaults)" ]]; then ok "none renders an object of its own"
 else bad "the tenancy renders objects of its own: $(diff <(objects defaults) <(objects tenancy) | tr '\n' ' ')"; fi
 for key in tenancy.tenantPods.placement.resources.limits.memory=1Gi tenancy.quotas.zones.gpus=1 tenancy.quotas.builds.concurrency=0 \
-  tenancy.admissionPolicies.on=true tenancy.argoCD.restrictDefault=true tenancy.tenantPods.placement.runtimeClassName=Not_A_Name \
+  tenancy.admissionPolicies.on=true tenancy.argoCD.restrictDefault=true tenancy.argoCD.orgClusterMemory=true \
+  tenancy.argoCD.orgClusterMemory=512Mi tenancy.tenantPods.placement.runtimeClassName=Not_A_Name \
   'tenancy.admissionPolicies.platformNamespaces={Not_A_Namespace}'; do
   if helm template infrared "$chart" -n infrared --set "$key" >/dev/null 2>&1; then bad "the schema took $key"
   else ok "the schema refuses $key"; fi
@@ -4021,7 +4025,7 @@ if [[ "$(crd_at clusters '.properties.spec.properties.register.type')" == '"bool
    [[ "$(crd_at clusters '[.properties.spec["x-kubernetes-validations"][].message] | any_c(. == "register cannot change: it is set when the Cluster is made")')" == true ]]; then
   ok "the Cluster CRD has spec.register, which cannot change"
 else bad "the Cluster CRD lacks spec.register or its rule (run hack/sync-operator.sh)"; fi
-if [[ "$(crd_at conformancesuites '.properties.spec.properties.install.properties | keys | sort')" == '["backup","chart","content","domain","loss","subchart","templateVersion","valuesFrom","version"]' ]] &&
+if [[ "$(crd_at conformancesuites '.properties.spec.properties.install.properties | keys | sort')" == '["backup","chart","content","domain","loss","steps","subchart","templateVersion","valuesFrom","version"]' ]] &&
    [[ "$(crd_at conformancesuites '.properties.spec.required')" == '["monthlyCapUSD","templates"]' ]]; then
   ok "the ConformanceSuite CRD has spec.install, and spec.workload is optional"
 else bad "the ConformanceSuite CRD lacks spec.install, or still requires spec.workload (run hack/sync-operator.sh)"; fi
@@ -4094,11 +4098,13 @@ else bad "a refused Cloudflare credential is printed, or nothing was refused"; f
 # EdgeNodes; and a Role in the edge nodes' namespace alone on
 # ComputeInstances, with delete, and to read Secrets. On without where and as
 # whom nodes are built fails, and so does a registry for nodes without the
-# install's own registry, read by identity alone.
+# install's own registry, read by identity alone, in the stores' org layout
+# (workspace TODO 1526: in the flat one a node may read none of its images).
 step "edge nodes"
 edge_on=(--set edgeNodes.enabled=true --set edgeNodes.project=darkshift-preprod
   --set edgeNodes.subnetwork=edge-nodes-us-central1 --set edgeNodes.serviceAccount=edge-node@darkshift-preprod.iam.gserviceaccount.com)
-edge_registry=(--set registry.address=10.43.0.50:5000 --set tenancy.registryPulls.enabled=true --set edgeNodes.registry=registry.example.com)
+edge_registry=(--set registry.address=10.43.0.50:5000 --set tenancy.registryPulls.enabled=true --set stores.enabled=true
+  --set stores.orgLayout.enabled=true --set edgeNodes.registry=registry.example.com)
 helm template infrared "$chart" -n infrared "${edge_on[@]}" >"$out/edge-nodes.yaml"
 helm template infrared "$chart" -n infrared "${edge_on[@]}" --set edgeNodes.namespace=edge-factory \
   --set edgeNodes.image=edge-node-rke2-v1-37-3-rke2r1-20261214-1 --set edgeNodes.tailnetLoginServer=https://headscale.example.com/ \
@@ -4203,6 +4209,10 @@ refuse "edgeNodes.registry without the install's own registry fails" "edgeNodes.
   "${edge_on[@]}" "${edge_registry[@]}" --set registry.address=
 refuse "edgeNodes.registry where the registry reads for anyone fails" "edgeNodes.registry needs tenancy.registryPulls.enabled" \
   "${edge_on[@]}" "${edge_registry[@]}" --set tenancy.registryPulls.enabled=false
+refuse "edgeNodes.registry in the stores' flat layout fails" "edgeNodes.registry needs stores.enabled and stores.orgLayout.enabled" \
+  "${edge_on[@]}" "${edge_registry[@]}" --set stores.orgLayout.enabled=false
+refuse "edgeNodes.registry without the stores fails" "edgeNodes.registry needs stores.enabled and stores.orgLayout.enabled" \
+  "${edge_on[@]}" "${edge_registry[@]}" --set stores.enabled=false
 refuse "a registry for edge nodes with a scheme fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=https://registry.example.com
 refuse "a registry for edge nodes with a path fails" "at '/edgeNodes/registry'" --set edgeNodes.registry=registry.example.com/v2
 
@@ -4281,7 +4291,7 @@ else bad "addressBlocks off renders: $(added address-blocks-off address-blocks-o
 # block_vars <render> <Deployment>: its variables for address blocks, in order.
 block_vars() { yq -N -r "select(.kind == \"Deployment\" and .metadata.name == \"$2\") | .spec.template.spec.containers[0].env[]
   | select(.name | test(\"^INFRARED_ADDRESS_BLOCKS\")) | .name + \"=\" + .value" "$out/$1.yaml"; }
-blocks_never='INFRARED_ADDRESS_BLOCKS_NEVER_BLOCK=[{"cidr":"198.51.100.0/24","name":"the office"},{"cidr":"2001:db8:1::/48","name":"the office'"'"'s IPv6"}]'
+blocks_never='INFRARED_ADDRESS_BLOCKS_NEVER_BLOCK=[{"cidr":"198.51.100.0/24","kind":"team","name":"the office"},{"cidr":"2001:db8:1::/48","name":"the office'"'"'s IPv6"}]'
 if [[ "$(block_vars address-blocks infrared-operator)" == "INFRARED_ADDRESS_BLOCKS=true
 INFRARED_ADDRESS_BLOCKS_CLOUDFLARE_ACCOUNT=$blocks_account
 INFRARED_ADDRESS_BLOCKS_TOKEN_SECRET=infrared-platform-tokens
@@ -4321,6 +4331,8 @@ refuse "no key for the Cloudflare token fails" "at '/addressBlocks/cloudflare/to
 refuse "an address never blocked with nobody's name fails" "missing property 'name'" "${blocks_on[@]}" --set 'addressBlocks.neverBlock[0].cidr=198.51.100.0/24'
 refuse "a host name on the never-block list fails" "at '/addressBlocks/neverBlock/0/cidr'" "${blocks_on[@]}" \
   --set 'addressBlocks.neverBlock[0].cidr=office.example.com,addressBlocks.neverBlock[0].name=the office'
+refuse "a kind of never-blocked address nobody reads fails" "at '/addressBlocks/neverBlock/0/kind'" "${blocks_on[@]}" \
+  --set 'addressBlocks.neverBlock[0].cidr=198.51.100.0/24,addressBlocks.neverBlock[0].name=the office,addressBlocks.neverBlock[0].kind=office'
 refuse "the token itself as a value fails" "at '/addressBlocks/cloudflare'" "${blocks_on[@]}" --set addressBlocks.cloudflare.token=ci-token
 
 step "the approvals role (operator.agentGate; infrared-docs-internal ADR 0115, workspace TODO 1027)"

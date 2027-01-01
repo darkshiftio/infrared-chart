@@ -484,6 +484,14 @@ The Helm chart for Infrared (`charts/infrared`), published to
   `monitoring` and points Alertmanager at it, and no ClusterRole rule changed.
   The template's `infrared` Application does not carry the value, so an
   install's values file turns it on and off.
+- Workspace TODO 1489, private Go modules for Products on Gitea: env
+  `INFRARED_GITEA_GO_MODULES` (`operator.giteaGoModules`) on the operator,
+  rendered only when true; the operator stops at start on any value but `true`
+  or empty, so it is never rendered off. The chart renders nothing else for it:
+  the operator writes each Gitea org's `gitea-git-credentials-<org>` Secret in
+  the org's builds namespace and binds `GOPRIVATE` and the Secret onto
+  qualifying `go` and `auto` kpack `Image`s, under the Secret rules its
+  ClusterRole already had.
 - Every new value goes in `values.yaml`, `values.schema.json` and the README
   table. Every behaviour worth keeping gets an assertion in `scripts/verify.sh`.
 - Flags (infrared-docs-internal ADR 0058 and 0061) are declared in infrared-api,

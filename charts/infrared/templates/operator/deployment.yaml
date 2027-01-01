@@ -354,6 +354,14 @@ spec:
             - name: INFRARED_BUILD_SECRETS
               value: "true"
             {{- end }}
+            {{- if .Values.operator.giteaGoModules }}
+            # A Product on Gitea whose Go code imports a private module of its
+            # org builds with the org's read-only Gitea credential, scoped to
+            # that host alone (workspace TODO 1489). The operator stops at
+            # start on any value but true or empty.
+            - name: INFRARED_GITEA_GO_MODULES
+              value: "true"
+            {{- end }}
             {{- if .Values.operator.tenantStores }}
             # A zone that asks for a database gets one on the tenants' store
             # (ADR 0120), which the gitops template installs.

@@ -279,6 +279,9 @@ helm template infrared "$chart" -n infrared --set operator.agentIssuesSkipTriage
 helm template infrared "$chart" -n infrared --set operator.agentGate=true >"$out/agent-gate.yaml"
 # A Product's work gate passes without review where it asks for it (operator.approveWithoutReview, TODO 1200).
 helm template infrared "$chart" -n infrared --set operator.approveWithoutReview=true >"$out/approve-without-review.yaml"
+# A Product on Gitea whose Go code imports a private module of its org builds with it (operator.giteaGoModules, TODO 1489),
+# with the CRDs as defaults has them, so the two hold the same objects.
+helm template infrared "$chart" -n infrared --include-crds --set operator.giteaGoModules=true >"$out/gitea-go-modules.yaml"
 # Valkey, the API's shared cache, which the gitops template runs (cache.valkey.enabled, ADR 0122), with the
 # CRDs as defaults has them, so the two hold the same objects.
 helm template infrared "$chart" -n infrared --include-crds --set cache.valkey.enabled=true >"$out/valkey.yaml"
@@ -345,7 +348,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, mcp-servers, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, media-unmounted, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, mcp-servers, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, gitea-go-modules, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, media-unmounted, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -354,7 +357,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed mcp-servers gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed mcp-servers gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review gitea-go-modules valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store media-unmounted \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -781,6 +784,17 @@ if diff <(operator_env valkey | grep -v -- '"INFRARED_CACHE_VALKEY"') <(operator
     && diff <(render_objects valkey) <(render_objects defaults) >/dev/null; then
   ok "cache.valkey.enabled changes the operator's environment by its one variable, and renders no object of its own"
 else bad "cache.valkey.enabled changes more than the operator's INFRARED_CACHE_VALKEY"; fi
+# Private Go modules for Products on Gitea (operator.giteaGoModules, TODO 1489): nothing by default; on, "true" for
+# the operator alone, and nothing else rendered. The operator stops at start on any value but "true" or empty.
+check defaults.env "no Gitea Go module binding by default" '^INFRARED_GITEA_GO_MODULES=' 0
+check install.env "no Gitea Go module binding unless operator.giteaGoModules is set" '^INFRARED_GITEA_GO_MODULES=' 0
+check agent-gate.env "another operator switch turns no Gitea Go module binding on" '^INFRARED_GITEA_GO_MODULES=' 0
+has gitea-go-modules.env "operator.giteaGoModules handed to the operator" 'INFRARED_GITEA_GO_MODULES="true"'
+check gitea-go-modules.yaml "operator.giteaGoModules: on the operator alone" '^ +- name: INFRARED_GITEA_GO_MODULES$' 1
+if diff <(operator_env gitea-go-modules | grep -v -- '"INFRARED_GITEA_GO_MODULES"') <(operator_env defaults) >/dev/null \
+    && diff <(render_objects gitea-go-modules) <(render_objects defaults) >/dev/null; then
+  ok "operator.giteaGoModules changes the operator's environment by its one variable, and renders no object of its own"
+else bad "operator.giteaGoModules changes more than the operator's INFRARED_GITEA_GO_MODULES"; fi
 check defaults.env "a summary keeps the closing scene it was made with by default" '^INFRARED_SUMMARY_VIDEO_LIVE_SCENE=' 0
 has live-scene.env "a summary's closing scene follows its deployment" 'INFRARED_SUMMARY_VIDEO_LIVE_SCENE="true"'
 check live-scene-no-videos.env "no closing scene without summary videos" '^INFRARED_SUMMARY_VIDEO_LIVE_SCENE=' 0
@@ -2006,6 +2020,7 @@ refuse "operator.deadLetterExpiry as a string fails" "at '/operator/deadLetterEx
 refuse "operator.agentIssuesSkipTriage as a string fails" "at '/operator/agentIssuesSkipTriage'" --set-string operator.agentIssuesSkipTriage=true
 refuse "operator.agentGate as a string fails" "at '/operator/agentGate'" --set-string operator.agentGate=true
 refuse "operator.approveWithoutReview as a string fails" "at '/operator/approveWithoutReview'" --set-string operator.approveWithoutReview=true
+refuse "operator.giteaGoModules as a string fails" "at '/operator/giteaGoModules'" --set-string operator.giteaGoModules=true
 refuse "stores.orgLayout.enabled as a string fails" "at '/stores/orgLayout/enabled'" --set-string stores.orgLayout.enabled=true
 refuse "a window that is not a time in RFC 3339 fails" "at '/stores/orgLayout/window'" --set stores.orgLayout.window=tonight
 refuse "a window without its offset fails" "at '/stores/orgLayout/window'" --set stores.orgLayout.window=2026-11-20T03:00:00
@@ -4504,7 +4519,7 @@ refuse "a key of agent.image the chart does not read fails" "at '/agent/image'" 
 refuse "a key of agent the chart does not read fails" "at '/agent'" --set agent.enabled=true
 
 step "kubeconform"
-for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store media-unmounted actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks managed-workstations valkey agent-image agent-image-ghcr umbrella-agent; do
+for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store media-unmounted actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks valkey gitea-go-modules managed-workstations agent-image agent-image-ghcr umbrella-agent; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

@@ -2109,6 +2109,16 @@ operator:
   # API's rollout flag buildSecrets, which lets an org name them. Off, a build reads none, as before.
   # Until the operator reads rollout flags (ADR 0061 decision 9).
   buildSecrets: false
+  # -- Let a Product on Gitea whose Go code imports a private module of its org build with it
+  # (INFRARED_GITEA_GO_MODULES, operator; workspace TODO 1489): the operator writes
+  # gitea-git-credentials-<org>, a Paketo git-credentials service binding holding the org's
+  # read-only Gitea bot token scoped to its Gitea host alone (never listed on the builder
+  # ServiceAccount), and binds it with portless GOPRIVATE (and GIT_CONFIG_* url.<fetch>/.insteadOf
+  # https://<host>/ where the build's Gitea address differs from https://<host>) on scaffolded Go
+  # and auto kpack Images on Gitea, excluding node, static and GitHub Products. Off, builds get
+  # neither, as before.
+  # Until the operator reads rollout flags (ADR 0061 decision 9).
+  giteaGoModules: false
   # -- Give a Product's environment the Postgres database it asks for (INFRARED_TENANT_STORES,
   # operator; infrared-docs-internal ADR 0120): for a zone that declares database, the operator
   # makes a role and a database on the tenants' store of the cluster the zone runs on, and adds

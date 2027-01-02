@@ -1,0 +1,16 @@
+# CI: the stores' objects outside the cluster, in two buckets on Google Cloud
+# Storage (stores.objectStore), on an install with a registry and its backups in
+# Google Cloud Storage too. No key is named anywhere.
+stores:
+  enabled: true
+  objectStore:
+    provider: gcs
+    buckets:
+      registry: acme-infrared-registry
+      media: acme-infrared-media
+registry:
+  address: "10.43.0.50:5000"
+backup:
+  bucket: acme-infrared-backup
+  endpoint: https://storage.googleapis.com
+  region: us-central1

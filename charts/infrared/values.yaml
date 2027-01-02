@@ -511,6 +511,24 @@ stores:
   # every file on two of them. It is the install's to say, never derived from
   # the nodes the cluster has at a moment.
   singleNode: false
+  # Where the stores' objects are: Zot's images and the API's videos and
+  # pictures. With a provider, which needs enabled and both buckets, they are in
+  # two buckets outside the cluster that the install's owner makes, and the
+  # gitops template installs no SeaweedFS, no Postgres of the platform's and no
+  # Agent Substrate. For a new install: nothing moves the objects of an
+  # install that runs SeaweedFS.
+  objectStore:
+    # -- Empty: SeaweedFS in the cluster. `gcs`: Google Cloud Storage, reached
+    # by Workload Identity with no key (INFRARED_OBJECT_STORE_PROVIDER, operator
+    # and API). Grant the ServiceAccount zot in the namespace registry read and
+    # write on the registry bucket, and the API's ServiceAccount list and read
+    # there and read and write on the media bucket.
+    provider: ""
+    buckets:
+      # -- The bucket Zot keeps images in, under `zot/` (INFRARED_OBJECT_STORE_BUCKET_REGISTRY, operator; INFRARED_REGISTRY_BUCKET, API). Required with a provider.
+      registry: ""
+      # -- The bucket the API keeps videos and pictures in (INFRARED_OBJECT_STORE_BUCKET_MEDIA, operator; INFRARED_MEDIA_BUCKET, API). Required with a provider.
+      media: ""
   orgLayout:
     # -- With enabled, every store keeps an org's files under one path per org
     # and kind, <store>/<org>/<kind>/<name> (INFRARED_STORES_ORG_LAYOUT,
@@ -2024,7 +2042,9 @@ summaryvideo:
   # objectStore, then storage.mount false; from objectStore, back
   # through both, which copies what the bucket gained to the volume. Nothing
   # deletes the volume's files: its claim stays until a person deletes it.
-  # Volume in every 0.1 release.
+  # Volume in every 0.1 release. With stores.objectStore.provider the files are
+  # in that provider's media bucket alone, whether this says volume or
+  # objectStore, with no volume; both is refused.
   store: volume
   storage:
     # -- The API keeps the videos on this volume.

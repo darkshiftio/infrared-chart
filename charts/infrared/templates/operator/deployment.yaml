@@ -749,6 +749,17 @@ spec:
             - name: INFRARED_STORES_SINGLE_NODE
               value: "true"
             {{- end }}
+            {{- with include "infrared.objectStore" . }}
+            # The stores' objects outside the cluster (stores.objectStore): the
+            # gitops template renders Zot on the registry bucket, and no
+            # SeaweedFS, Postgres or Agent Substrate.
+            - name: INFRARED_OBJECT_STORE_PROVIDER
+              value: {{ . | quote }}
+            - name: INFRARED_OBJECT_STORE_BUCKET_REGISTRY
+              value: {{ $.Values.stores.objectStore.buckets.registry | quote }}
+            - name: INFRARED_OBJECT_STORE_BUCKET_MEDIA
+              value: {{ $.Values.stores.objectStore.buckets.media | quote }}
+            {{- end }}
             {{- if .Values.stores.orgLayout.enabled }}
             # One path per org and kind in every store (stores.orgLayout,
             # infrared-docs-internal ADR 0087): the registry's repositories
@@ -770,12 +781,12 @@ spec:
             - name: INFRARED_STORES_POLICIES
               value: "true"
             {{- end }}
-            {{- if ne (.Values.summaryvideo.store | default "volume") "volume" }}
+            {{- if ne (include "infrared.mediaStore" .) "volume" }}
             # Where the API keeps the videos and pictures (summaryvideo.store,
             # ADR 0087 D4): the gitops template makes the bucket media, its
             # identities and the API's way to it.
             - name: INFRARED_MEDIA_STORE
-              value: {{ .Values.summaryvideo.store | quote }}
+              value: {{ include "infrared.mediaStore" . | quote }}
             {{- end }}
             {{- end }}
             {{- with include "infrared.backup" . }}

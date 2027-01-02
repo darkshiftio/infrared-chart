@@ -272,8 +272,11 @@ cloud: ""
 gitops:
   # -- Version of infrared-gitops-template the API asks the operator to render
   # (INFRARED_GITOPS_TEMPLATE_VERSION): a tag, or a full 40-character commit SHA
-  # to install from a branch of the template. Here v0.1.93: Grafana keeps the admin password
-  # that it was made with, and no longer starts again for a new one (#173, workspace TODO
+  # to install from a branch of the template. Here v0.1.94: the dashboards are files beside the
+  # metrics stack's chart, so that its Argo CD Application stays under what a cluster stores,
+  # and a sync that does not end is an alert (#176, workspace TODO 1584); v0.1.93 before it:
+  # Grafana keeps the admin password that it was made with, and no longer starts again for a
+  # new one (#173, workspace TODO
   # 1553); alerts for managed workstations that need a person (#167, #174, workspace TODO 1571),
   # for the API near its memory limit (#168), for an operation that it fails on the forge's
   # answers (#172, workspace TODO 1578) and for a weekly install suite that stops passing
@@ -422,7 +425,7 @@ gitops:
   # held or pinned to a later tag; otherwise it keeps its spec.template.version
   # until that is patched. A tag, never a commit, so the API can tell a later pin
   # from an older one.
-  templateVersion: v0.1.93
+  templateVersion: v0.1.94
   # -- The OCI repository of this chart, host and path with no oci://
   # (INFRARED_CHART_REPO, operator): the gitops template's `infrared` Application
   # pulls the chart from it, and the operator registers it with Argo CD, with the

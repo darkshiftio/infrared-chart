@@ -887,6 +887,15 @@ spec:
                     maximum: 365
                     minimum: 0
                     type: integer
+                  giteaEvents:
+                    description: |-
+                      GiteaEvents says whether issues and pull requests on the org's Gitea
+                      repos start its AgentWorkflows (their event and onChange triggers).
+                      Unset or false, they start no runs, since runs spend the org's model
+                      tokens: an org admin turns it on. Either way, a push to a default
+                      branch deploys, and a close or a merge still cancels or tells its run.
+                      It acts only where the install sends Gitea's events to Infrared.
+                    type: boolean
                   githubEvents:
                     description: |-
                       GitHubEvents says whether issues and pull requests on the org's GitHub

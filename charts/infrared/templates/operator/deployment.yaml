@@ -843,6 +843,18 @@ spec:
             - name: INFRARED_GITEA_ADMIN_SECRET
               value: "infrared-gitea-admin"
             {{- end }}
+            {{- if and .Values.gitea.enabled .Values.operator.giteaReviewUser.enabled }}
+            # Each org's own Gitea user for Infrared's approvals, which reads its
+            # Product repositories and nothing else, made as Gitea's site admin:
+            # the operator approves as it just before its own merge, so a
+            # protected branch counts the gate's approval (operator.giteaReviewUser).
+            - name: INFRARED_GITEA_REVIEW_USER
+              value: "true"
+            {{- if not .Values.runner.giteaStepsUser.enabled }}
+            - name: INFRARED_GITEA_ADMIN_SECRET
+              value: "infrared-gitea-admin"
+            {{- end }}
+            {{- end }}
             {{- if .Values.oidc.enabled }}
             # Infrared as the OpenID Connect provider of the install's own tools
             # (oidc.enabled, ADR 0053): with Grafana's or Argo CD's address, the

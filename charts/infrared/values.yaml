@@ -2173,6 +2173,20 @@ operator:
   # switch, not a rollout flag: off by default everywhere, and saas1 keeps it off until an org-level
   # control exists.
   approveWithoutReview: false
+  giteaReviewUser:
+    # -- Each org on the chart's Gitea gets a Gitea user for Infrared's approvals at the forge
+    # (INFRARED_GITEA_REVIEW_USER and INFRARED_GITEA_ADMIN_SECRET, operator, rendered only when true and
+    # gitea.enabled): the operator makes it as Gitea's site admin (infrared-gitea-admin), restricted,
+    # with no repositories or organizations of its own, on a team of its own that reads the code and
+    # pull requests of the org's Product repositories and nothing of its gitops repository. Just
+    # before the operator merges a pull request of a Product on Gitea, it approves it as that user at
+    # the commit the gate approved, whatever passed the gate, so a protected branch that asks for one
+    # approval counts Infrared's: Gitea refuses an approval from a pull request's own poster, and this
+    # user opens none. It is never a step's token and never in a run's pod. Its name and password are
+    # in the Secret gitea-review in the org's namespace, which the operator alone writes and reads.
+    # Without gitea.enabled it renders nothing. Off: no such user is made and no approval is posted,
+    # as before.
+    enabled: false
   # -- Build a Product's commit from the Dockerfile at its repo's root (INFRARED_DOCKERFILE_BUILDS,
   # operator, as JSON; infrared-docs-internal ADR 0123, infrared-operator #225): the Release checks
   # the Dockerfile against `registries` (empty: the operator's seven defaults) and refuses one it

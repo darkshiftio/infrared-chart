@@ -3308,6 +3308,17 @@
           "pattern": "^$|^(https://[^\\s/?#]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]{1,5})?)(/[^\\s?#]*)?$",
           "description": "INFRARED_GITEA_BROWSER_URL (api): the address browsers open this Gitea at, such as https://git.example.com; Gitea's ROOT_URL follows it, with a trailing slash (ADR 0053). Set, Infrared can register its own Gitea connector (ADR 0042), and with oidc.enabled and installation.previews.signInURL Gitea signs people in through Infrared. Needs gitea.enabled."
         },
+        "events": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Gitea's events reach the API: its events listener (port 18091), the operator's hook on each org's Gitea organization (INFRARED_GITEA_EVENTS_URL), and Gitea's [security] ALLOWED_HOST_LIST and [webhook] DELIVER_TIMEOUT. Needs gitea.enabled.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Send Gitea's events to the API. Needs gitea.enabled."
+            }
+          }
+        },
         "fullnameOverride": {
           "const": "gitea",
           "description": "Fixed: the Service the operator and the API reach is gitea-http."

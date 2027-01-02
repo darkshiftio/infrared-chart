@@ -736,6 +736,18 @@ reads it at the setup wizard's forge step to make an org's bot user. Installed i
 a namespace other than `infrared`, set `gitea.gitea.config.server.ROOT_URL` to
 match: Gitea 28 takes its host from it and no longer reads `DOMAIN`.
 
+`gitea.events.enabled` sends Gitea's events to the API (workspace TODO 244).
+The API listens for them on a port of its own, `events` (18091, one helper,
+`infrared.apiEventsPort`), that only Gitea's pods reach where the fence is on,
+and the operator keeps one hook, `infrared-events`, on each org's Gitea
+organization, delivering there. Gitea may then deliver to a private address on
+that port alone, and waits 15 seconds for an answer; the allow entry is read by
+Gitea's other outbound calls too, which may so reach a private address on
+18091. Off, the two entries of `additionalConfigFromEnvs` are Gitea's defaults.
+An install that sets its own `additionalConfigFromEnvs` list replaces both, as
+it replaces the rest. The two entries change Gitea's pod, so the upgrade that
+brings them restarts Gitea once.
+
 `gitea.browserURL` is the address browsers open this Gitea at, if they can
 (`INFRARED_GITEA_BROWSER_URL`, rendered only when set, and refused without
 `gitea.enabled`). Gitea's `ROOT_URL` follows it, with a trailing slash, so the
@@ -1221,6 +1233,7 @@ only after the pin to a chart with `api.flags` is Synced.
 | `platformTokens.alertsSlackWebhook` | `""` | Slack's incoming webhook for the install's own alerts (workspace TODO 1117), `https://hooks.slack.com/services/...`, rendered into `infrared-platform-tokens`, key `alerts-slack-webhook`, for `observability.alerts.slack.enabled`: the gitops template copies it into `monitoring`, where Alertmanager reads it. Anyone who holds it can post to its channel: pass it with `--set-file`, never in a values file. Whitespace around it is trimmed; the render refuses anything else and never prints it. With `existingSecret`, a person adds the key to that Secret |
 | `gitea.enabled` | `false` | Run Gitea, the chart's gitea dependency, and hand its address to the operator and the API (`INFRARED_GITEA_URL`) and its admin Secret to the API (`INFRARED_GITEA_ADMIN_SECRET`). See "Gitea" |
 | `gitea.browserURL` | `""` | The address browsers open that Gitea at, `https://` (plain `http://` only for localhost), with `gitea.enabled` only (`INFRARED_GITEA_BROWSER_URL`, api). Gitea's `ROOT_URL` follows it, with a trailing slash; empty keeps `ROOT_URL` the Service address. Set, Infrared may register its own Gitea connector there, and with `oidc.enabled` and `installation.previews.signInURL` Gitea signs people in through Infrared; empty keeps both off. See "Gitea" |
+| `gitea.events.enabled` | `false` | Gitea's events reach the API, with `gitea.enabled` only (the render fails without it): the API's events listener (`INFRARED_EVENTS_ADDR` `:18091`, container and Service port `events`), with the network fence a rule admitting Gitea's pods to TCP 18091 alone, the operator's `INFRARED_GITEA_EVENTS_URL` (the API's Service on 18091), where each org's bot keeps a hook on its Gitea organization, and Gitea's `[security] ALLOWED_HOST_LIST = private:18091` and `[webhook] DELIVER_TIMEOUT = 15`. Off, Gitea keeps its defaults (empty and 5). The API acts on them only under its rollout flag `giteaEvents` (`api.flags`), and an org's issues and pull requests start runs only once an org admin turns them on. See "Gitea" |
 | `gitea.persistence.storageClass` / `.size` | `""` / `10Gi` | StorageClass and size of Gitea's volume; empty uses the cluster's default class |
 | `gitea.*` | one pod, SQLite, no Ingress or SSH | The gitea chart's own values, preset as "Gitea" describes. `gitea.fullnameOverride` (`gitea`) and `gitea.gitea.admin.existingSecret` (`infrared-gitea-admin`) are fixed |
 | `giteaAdmin.existingSecret` | `""` | `infrared-gitea-admin` when it already exists, as under Argo CD; the chart then renders none |

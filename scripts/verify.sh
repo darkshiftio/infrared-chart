@@ -4518,6 +4518,75 @@ refuse "an agent.image with no repository fails" "at '/agent/image/repository'" 
 refuse "a key of agent.image the chart does not read fails" "at '/agent/image'" --set agent.image.registry=ghcr.io/darkshiftio
 refuse "a key of agent the chart does not read fails" "at '/agent'" --set agent.enabled=true
 
+# --- Gitea's events (gitea.events.enabled, workspace TODO 244): a block of its own.
+step "Gitea's events (gitea.events.enabled)"
+# Off by default: no events listener, Service port, NetworkPolicy rule or
+# operator URL, and Gitea keeps its defaults. On: all of them, at the port one
+# helper holds, and the fence's rule only while the fence is on.
+helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" --set tenancy.networkPolicies.enabled=true \
+  --set gitea.events.enabled=true >"$out/gitea-events.yaml"
+helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" --set gitea.events.enabled=true \
+  >"$out/gitea-events-unfenced.yaml"
+if helm lint --strict "$chart" "${install[@]}" "${gitea[@]}" --set tenancy.networkPolicies.enabled=true \
+  --set gitea.events.enabled=true >"$out/lint.log" 2>&1; then
+  ok "lint install with Gitea's events and the network fence"
+else cat "$out/lint.log"; bad "lint install with Gitea's events and the network fence"; fi
+# yqr <yq expression> <file>: yq's answer without the blank line it prints for
+# each document that answers nothing.
+yqr() { yq -N -r "$1" "$2" | grep -v '^[[:space:]]*$' || true; }
+# apiq <render> <yq expression on the API's Deployment's container api>
+apiq() {
+  yqr "select(.kind == \"Deployment\" and .metadata.name == \"infrared-api\") | .spec.template.spec.containers[]
+    | select(.name == \"api\") | $2" "$out/$1.yaml"
+}
+# giteaenv <render> <name>: that entry of Gitea's environment as NAME=value,
+# once for all of Gitea's containers that carry it; nothing when none does.
+giteaenv() {
+  yqr "select(.kind == \"Deployment\" and .metadata.name == \"gitea\") | .spec.template.spec | ((.initContainers // [])[], .containers[])
+    | .env[]? | select(.name == \"$2\") | .name + \"=\" + .value" "$out/$1.yaml" | sort -u
+}
+events_rule='select(.kind == "NetworkPolicy" and .metadata.name == "infrared-api") | .spec.ingress[]
+  | select(.from[0].podSelector.matchLabels."app.kubernetes.io/name" == "gitea")'
+for f in defaults gitea network-policies-gitea; do
+  if [[ -z "$(apiq "$f" '.ports[] | select(.name == "events") | .name')" && -z "$(apiq "$f" '.env[] | select(.name == "INFRARED_EVENTS_ADDR") | .name')" &&
+    -z "$(openv "$f" INFRARED_GITEA_EVENTS_URL)" && -z "$(yqr "$events_rule" "$out/$f.yaml")" &&
+    -z "$(yqr 'select(.kind == "Service" and .metadata.name == "infrared-api") | .spec.ports[] | select(.name == "events") | .name' "$out/$f.yaml")" ]]; then
+    ok "$f: no events listener, port, rule or operator URL while gitea.events.enabled is off"
+  else bad "$f renders a part of Gitea's events while gitea.events.enabled is off"; fi
+done
+if [[ "$(giteaenv gitea GITEA__SECURITY__ALLOWED_HOST_LIST)" == GITEA__SECURITY__ALLOWED_HOST_LIST= &&
+  "$(giteaenv gitea GITEA__WEBHOOK__DELIVER_TIMEOUT)" == GITEA__WEBHOOK__DELIVER_TIMEOUT=5 ]]; then
+  ok "off, Gitea keeps its defaults: no allowed host, a delivery timeout of 5 seconds"
+else bad "off, Gitea's allowed hosts are '$(giteaenv gitea GITEA__SECURITY__ALLOWED_HOST_LIST)' and its timeout '$(giteaenv gitea GITEA__WEBHOOK__DELIVER_TIMEOUT)'"; fi
+if [[ "$(apiq gitea-events '.env[] | select(.name == "INFRARED_EVENTS_ADDR") | .value')" == :18091 &&
+  "$(apiq gitea-events '.ports[] | select(.name == "events") | .containerPort')" == 18091 ]]; then
+  ok "on, the API listens for Gitea's events on :18091, its container port events"
+else bad "on, the API's events listener is not :18091 on the container port events"; fi
+if [[ "$(yqr 'select(.kind == "Service" and .metadata.name == "infrared-api") | .spec.ports[] | select(.name == "events") | .port + "/" + .targetPort' "$out/gitea-events.yaml")" == 18091/events ]]; then
+  ok "on, the Service infrared-api has the port events, 18091, to the target port events"
+else bad "on, the Service infrared-api lacks the port events, 18091 to events"; fi
+if [[ "$(openv gitea-events INFRARED_GITEA_EVENTS_URL)" == http://infrared-api.infrared.svc.cluster.local:18091 ]]; then
+  ok "on, the operator tells Gitea to deliver to the API's Service on 18091"
+else bad "on, INFRARED_GITEA_EVENTS_URL is '$(openv gitea-events INFRARED_GITEA_EVENTS_URL)'"; fi
+if [[ "$(yqr "$events_rule"' | [.from[0].podSelector.matchLabels."app.kubernetes.io/instance", (.from | length), (.ports | length), .ports[0].protocol, .ports[0].port] | map(tostring) | join("/")' "$out/gitea-events.yaml")" == infrared/1/1/TCP/18091 ]]; then
+  ok "on, with the fence, the API admits the release's Gitea pods on TCP 18091 alone"
+else bad "on, the NetworkPolicy infrared-api's rule for Gitea is not its pods on TCP 18091 alone"; fi
+if [[ -z "$(yqr 'select(.kind == "NetworkPolicy") | .metadata.name' "$out/gitea-events-unfenced.yaml")" ]]; then
+  ok "on, without the fence, no NetworkPolicy"
+else bad "on, without the fence, a NetworkPolicy is rendered"; fi
+if [[ "$(giteaenv gitea-events GITEA__SECURITY__ALLOWED_HOST_LIST)" == GITEA__SECURITY__ALLOWED_HOST_LIST=private:18091 &&
+  "$(giteaenv gitea-events GITEA__WEBHOOK__DELIVER_TIMEOUT)" == GITEA__WEBHOOK__DELIVER_TIMEOUT=15 ]]; then
+  ok "on, Gitea may deliver to a private address on 18091 alone, and waits 15 seconds"
+else bad "on, Gitea's allowed hosts are '$(giteaenv gitea-events GITEA__SECURITY__ALLOWED_HOST_LIST)' and its timeout '$(giteaenv gitea-events GITEA__WEBHOOK__DELIVER_TIMEOUT)'"; fi
+check gitea-events.yaml "on, no deprecated [webhook] ALLOWED_HOST_LIST and no EGRESS_MODE" 'GITEA__WEBHOOK__ALLOWED_HOST_LIST|EGRESS_MODE' 0
+refuse "Gitea's events without gitea.enabled fail" "gitea.events.enabled needs gitea.enabled" --set gitea.events.enabled=true
+refuse "a key of gitea.events the chart does not read fails" "at '/gitea/events'" "${gitea[@]}" --set gitea.events.port=1
+for f in gitea-events gitea-events-unfenced; do
+  if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
+  else bad "kubeconform $f"; fi
+done
+# --- end of Gitea's events.
+
 step "kubeconform"
 for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store media-unmounted actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks valkey gitea-go-modules managed-workstations agent-image agent-image-ghcr umbrella-agent; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"

@@ -2603,6 +2603,19 @@ gitea:
   # Gitea signs people in through Infrared (ADR 0053). Argo CD, kpack, the
   # operator and the API keep reaching Gitea at its Service. Needs `enabled`.
   browserURL: ""
+  # Gitea's events (workspace TODO 244): the API listens on a port of its own,
+  # `events` (18091), that only Gitea's pods reach, and the operator keeps
+  # each org's hook on its Gitea organization, sending pushes, issues and pull
+  # requests there (INFRARED_GITEA_EVENTS_URL). Gitea may then deliver to a
+  # private address on that port alone ([security] ALLOWED_HOST_LIST), and
+  # waits 15 seconds for an answer ([webhook] DELIVER_TIMEOUT). The API acts
+  # on them only where its rollout flag giteaEvents is on (api.flags), and an
+  # org's issues and pull requests start runs only once an org admin turns
+  # them on (the Organization's spec.runs.giteaEvents). Off, nothing of this
+  # is rendered and Gitea keeps its defaults.
+  events:
+    # -- Send Gitea's events to the API. Needs `enabled`.
+    enabled: false
   # -- Fixed: the Deployment is `gitea` and its Service `gitea-http`.
   fullnameOverride: gitea
   replicaCount: 1
@@ -2874,6 +2887,15 @@ gitea:
       # Gitea's pod, which restarts Gitea.
       - name: GITEA__SERVER__ROOT_URL
         value: '{{ with .Values.browserURL }}{{ trimSuffix "/" . }}/{{ else }}{{ .Values.gitea.config.server.ROOT_URL }}{{ end }}'
+      # Gitea's events (gitea.events.enabled, here .Values.events.enabled): on,
+      # Gitea may deliver a hook to a private address on the API's events port
+      # alone, and waits 15 seconds for the answer; off, both are Gitea's
+      # defaults, empty and 5. Never [webhook] ALLOWED_HOST_LIST, which Gitea 28
+      # deprecates, and never EGRESS_MODE.
+      - name: GITEA__SECURITY__ALLOWED_HOST_LIST
+        value: '{{ if .Values.events.enabled }}private:{{ include "infrared.apiEventsPort" . }}{{ end }}'
+      - name: GITEA__WEBHOOK__DELIVER_TIMEOUT
+        value: '{{ if .Values.events.enabled }}15{{ else }}5{{ end }}'
       # Infrared's sign-in (ADR 0053), from the ConfigMap infrared-gitea-sign-in,
       # whose keys exist only while it is on: registration through the source
       # infrared alone, the username from the nickname claim, no linking to an

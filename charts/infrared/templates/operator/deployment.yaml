@@ -827,6 +827,13 @@ spec:
             - name: INFRARED_GITEA_URL
               value: {{ include "infrared.giteaURL" . | quote }}
             {{- end }}
+            {{- if include "infrared.giteaEvents" . }}
+            # Gitea's events (gitea.events.enabled): each org's bot keeps a hook on
+            # its Gitea organization that delivers here; unset, the operator
+            # removes the hooks and Secrets it made.
+            - name: INFRARED_GITEA_EVENTS_URL
+              value: {{ include "infrared.giteaEventsURL" . | quote }}
+            {{- end }}
             {{- if and .Values.gitea.enabled .Values.runner.giteaStepsUser.enabled }}
             # Each org's own Gitea user for its agent steps, on a team that holds
             # its Product repositories and never its gitops repository, made as

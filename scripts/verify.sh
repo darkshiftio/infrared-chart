@@ -254,6 +254,13 @@ helm template infrared "$chart" -n infrared "${mcp_server[@]}" >"$out/mcp-server
 helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" --set runner.giteaStepsUser.enabled=true \
   >"$out/gitea-steps-user.yaml"
 helm template infrared "$chart" -n infrared "${install[@]}" --set runner.giteaStepsUser.enabled=true >"$out/gitea-steps-user-nogitea.yaml"
+# Each org's own Gitea user for Infrared's approvals at the forge (operator.giteaReviewUser):
+# with the chart's Gitea, with the steps user too, and without Gitea, where it renders nothing.
+helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" --set operator.giteaReviewUser.enabled=true \
+  >"$out/gitea-review-user.yaml"
+helm template infrared "$chart" -n infrared "${install[@]}" "${gitea[@]}" --set operator.giteaReviewUser.enabled=true \
+  --set runner.giteaStepsUser.enabled=true >"$out/gitea-review-steps-user.yaml"
+helm template infrared "$chart" -n infrared "${install[@]}" --set operator.giteaReviewUser.enabled=true >"$out/gitea-review-user-nogitea.yaml"
 # An org's agent steps as Agent Substrate actors (runner.actors, infrared-docs-internal
 # ADR 0089): its hosts the runners' egress hosts, or its own, and an agent image given.
 helm template infrared "$chart" -n infrared --set runner.actors.enabled=true >"$out/actors.yaml"
@@ -348,7 +355,7 @@ mirror_lint='registry.example.com/golangci/golangci-lint:v2.15.0-alpine@sha256:0
 helm template infrared "$chart" -n infrared --set "runner.goToolchainImage=$mirror_go,runner.golangciLintImage=$mirror_lint" \
   >"$out/runner-tools.yaml"
 helm template infrared "$chart" -n infrared --set runner.e2eImage= >"$out/no-e2e-image.yaml"
-ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, mcp-servers, gitea-steps-user, gitea-steps-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, gitea-go-modules, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, media-unmounted, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
+ok "rendered defaults, digests, adopted, mcp-existing, mcp-shared-public, other-release, ecr, extensions, extensions-shared, extensions-own, extensions-own-leftover, ghcr, install, ghcr-adopted, stores-adopted, backup-key, gitea, gitea-adopted, backups, backups-nogitea, backups-adopted, backups-gcs, restore, restore-point, restore-gcs, test-actors, test-actors-adopted, test-actors-named, single-node, single-node-adopted, single-node-no-stores, move-issues, security-evidence, security-evidence-off, security-evidence-no-platform, security-evidence-platform-alone, security-evidence-retry-alone, security-evidence-grype-copy-alone, bedrock, anthropic-federation, step-mcp-credentials, step-mcp-alone, mcp-tools-listed, mcp-servers, gitea-steps-user, gitea-steps-user-nogitea, gitea-review-user, gitea-review-steps-user, gitea-review-user-nogitea, actors, actors-hosts, actors-elastic, external-zones, preview-fallback, follow-ups, read-org-repos, supersede-waiting-runs, agent-issues-skip-triage, agent-gate, approve-without-review, gitea-go-modules, valkey, live-scene, live-scene-no-videos, illustrations, illustrations-no-videos, storage-layout, storage-layout-no-stores, storage-layout-window, storage-layout-window-off, media-both, media-object-store, media-unmounted, declined-outcomes, dead-letter-expiry-off, support-desk, metrics-storage, code-index, code-index-install, code-index-main, code-index-adopted, code-index-adopted-old, code-index-adopted-record, registry-token, registry-token-adopted, aws, aws-irsa, aws-adopted, runner-tools, no-e2e-image, telemetry, no-plane, callers"
 
 # envs <render>: every literal env entry of a render as NAME=value, one per line,
 # into <render>.env, for assertions on the operator's inputs.
@@ -357,7 +364,7 @@ envs() {
     "$out/$1.yaml" >"$out/$1.env"
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
-    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed mcp-servers gitea-steps-user gitea-steps-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review gitea-go-modules valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
+    test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed mcp-servers gitea-steps-user gitea-steps-user-nogitea gitea-review-user gitea-review-steps-user gitea-review-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review gitea-go-modules valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
     storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store media-unmounted \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
@@ -1397,6 +1404,39 @@ if diff "$out/gitea.yaml" "$out/gitea-steps-user.yaml" | grep -E '^[<>]' |
   diff "$out/gitea.yaml" "$out/gitea-steps-user.yaml" || true; bad "runner.giteaStepsUser changes more than the operator's two variables"
 else ok "runner.giteaStepsUser: the operator's two variables, and nothing else, added to the Gitea render"; fi
 check gitea-steps-user-nogitea.env "runner.giteaStepsUser without Gitea: nothing of Gitea handed on" '^INFRARED_GITEA_' 0
+# Each org's own Gitea user for Infrared's approvals (operator.giteaReviewUser): off, no
+# INFRARED_GITEA_REVIEW_USER anywhere; true with the chart's Gitea, the switch and the admin
+# Secret's name on the operator, and nothing else changed; with the steps user too, the admin
+# Secret's name once; true without Gitea, nothing. The operator writes each org's gitea-review
+# itself: no template renders it.
+for f in defaults install gitea gitea-adopted gitea-steps-user gitea-steps-user-nogitea gitea-review-user-nogitea; do
+  check "$f.env" "$f: no approval is posted at the forge (no INFRARED_GITEA_REVIEW_USER)" '^INFRARED_GITEA_REVIEW_USER=' 0
+done
+has gitea-review-user.env "operator.giteaReviewUser: each org's own Gitea user for Infrared's approvals" 'INFRARED_GITEA_REVIEW_USER="true"'
+if [[ "$(objn gitea-review-user Deployment infrared-operator '^            - name: INFRARED_GITEA_(REVIEW_USER|ADMIN_SECRET)$')" == 2 ]]; then
+  ok "operator.giteaReviewUser: INFRARED_GITEA_REVIEW_USER and INFRARED_GITEA_ADMIN_SECRET on the operator"
+else bad "operator.giteaReviewUser: INFRARED_GITEA_REVIEW_USER and INFRARED_GITEA_ADMIN_SECRET are not both on the operator"; fi
+check gitea-review-user.yaml "operator.giteaReviewUser: on no other Deployment" '^ +- name: INFRARED_GITEA_REVIEW_USER$' 1
+check gitea-review-user.env "operator.giteaReviewUser alone: no steps user" '^INFRARED_GITEA_STEPS_USER=' 0
+has gitea-review-user.env "operator.giteaReviewUser: the operator and the API read Gitea's site admin from infrared-gitea-admin" \
+  'INFRARED_GITEA_ADMIN_SECRET="infrared-gitea-admin"' 2
+if diff "$out/gitea.yaml" "$out/gitea-review-user.yaml" | grep -E '^[<>]' |
+    grep -vxE '> +(# .*|- name: INFRARED_GITEA_(REVIEW_USER|ADMIN_SECRET)|value: "(true|infrared-gitea-admin)")' | grep -q .; then
+  diff "$out/gitea.yaml" "$out/gitea-review-user.yaml" || true; bad "operator.giteaReviewUser changes more than the operator's two variables"
+else ok "operator.giteaReviewUser: the operator's two variables, and nothing else, added to the Gitea render"; fi
+if [[ "$(objn gitea-review-steps-user Deployment infrared-operator '^            - name: INFRARED_GITEA_(REVIEW_USER|STEPS_USER)$')" == 2 ]] &&
+   [[ "$(objn gitea-review-steps-user Deployment infrared-operator '^            - name: INFRARED_GITEA_ADMIN_SECRET$')" == 1 ]]; then
+  ok "operator.giteaReviewUser with runner.giteaStepsUser: both switches, and INFRARED_GITEA_ADMIN_SECRET once"
+else bad "operator.giteaReviewUser with runner.giteaStepsUser: not both switches, or INFRARED_GITEA_ADMIN_SECRET not exactly once"; fi
+if diff "$out/gitea-steps-user.yaml" "$out/gitea-review-steps-user.yaml" | grep -E '^[<>]' |
+    grep -vxE '> +(# .*|- name: INFRARED_GITEA_REVIEW_USER|value: "true")' | grep -q .; then
+  diff "$out/gitea-steps-user.yaml" "$out/gitea-review-steps-user.yaml" || true
+  bad "operator.giteaReviewUser changes more than one variable of the steps user's render"
+else ok "operator.giteaReviewUser: one variable, and nothing else, added to the steps user's render"; fi
+check gitea-review-user-nogitea.env "operator.giteaReviewUser without Gitea: nothing of Gitea handed on" '^INFRARED_GITEA_' 0
+for f in gitea gitea-review-user gitea-review-steps-user; do
+  check "$f.yaml" "$f: the chart renders no gitea-review, which the operator alone writes" '^  name: gitea-review$' 0
+done
 for f in gitea gitea-steps-user; do
   check "$f.yaml" "$f: the chart renders no gitea-steps, which the operator alone writes" '^  name: gitea-steps$' 0
 done
@@ -1841,6 +1881,9 @@ refuse "runner.mcpServers: none of Infrared's own names" "invalid propertyName '
 refuse "runner.giteaStepsUser.enabled takes true or false alone" "/runner/giteaStepsUser/enabled': got string, want boolean" \
   --set-string runner.giteaStepsUser.enabled=yes
 refuse "runner.giteaStepsUser takes enabled alone" "additional properties 'perOrg' not allowed" --set runner.giteaStepsUser.perOrg=true
+refuse "operator.giteaReviewUser.enabled takes true or false alone" "/operator/giteaReviewUser/enabled': got string, want boolean" \
+  --set-string operator.giteaReviewUser.enabled=yes
+refuse "operator.giteaReviewUser takes enabled alone" "additional properties 'user' not allowed" --set operator.giteaReviewUser.user=someone
 refuse "operator.supportResearch without operator.supportDesk fails" "operator.supportResearch needs operator.supportDesk" \
   --set operator.supportResearch=true
 refuse "operator.supportFixes without operator.supportResearch fails" "operator.supportFixes needs operator.supportResearch" \

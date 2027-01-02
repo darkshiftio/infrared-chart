@@ -492,6 +492,13 @@ The Helm chart for Infrared (`charts/infrared`), published to
   the org's builds namespace and binds `GOPRIVATE` and the Secret onto
   qualifying `go` and `auto` kpack `Image`s, under the Secret rules its
   ClusterRole already had.
+- Workspace TODO 244, Infrared's approval at the forge on Gitea: env
+  `INFRARED_GITEA_REVIEW_USER` (`operator.giteaReviewUser.enabled`) on the
+  operator, rendered only when true and `gitea.enabled`, with
+  `INFRARED_GITEA_ADMIN_SECRET`, which is rendered once whether or not
+  `runner.giteaStepsUser.enabled` is on too. The chart renders nothing else for
+  it: the operator writes each org's `gitea-review` Secret in the org's
+  namespace, under the Secret rules its ClusterRole already had.
 - Every new value goes in `values.yaml`, `values.schema.json` and the README
   table. Every behaviour worth keeping gets an assertion in `scripts/verify.sh`.
 - Flags (infrared-docs-internal ADR 0058 and 0061) are declared in infrared-api,

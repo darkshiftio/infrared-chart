@@ -604,6 +604,12 @@ spec:
             # The API's own Prometheus metrics, on a port of their own off the public listener (ADR 0044).
             - name: INFRARED_METRICS_ADDR
               value: {{ printf ":%d" (int .Values.api.metricsPort) | quote }}
+            {{- if include "infrared.giteaEvents" . }}
+            # Gitea's events, on a listener of their own that only Gitea's pods
+            # reach (gitea.events.enabled).
+            - name: INFRARED_EVENTS_ADDR
+              value: {{ printf ":%s" (include "infrared.apiEventsPort" .) | quote }}
+            {{- end }}
             {{- with .Values.registry.address }}
             # The install's own registry, where steps publish and Releases take images from.
             - name: INFRARED_REGISTRY
@@ -647,4 +653,9 @@ spec:
             - name: metrics
               containerPort: {{ .Values.api.metricsPort }}
               protocol: TCP
+            {{- if include "infrared.giteaEvents" . }}
+            - name: events
+              containerPort: {{ include "infrared.apiEventsPort" . }}
+              protocol: TCP
+            {{- end }}
           {{- include "infrared.probes" (dict "port" "http") | nindent 10 }}

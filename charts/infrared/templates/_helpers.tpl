@@ -289,6 +289,37 @@ same with one; `make verify` checks that they agree.
 {{- printf "http://%s-http.%s.svc.cluster.local:%d" .Values.gitea.fullnameOverride .Release.Namespace (int .Values.gitea.service.http.port) }}
 {{- end }}
 
+{{/*
+The port of the API's events listener, named events (gitea.events.enabled):
+the container's, the Service's, the NetworkPolicy's, the operator's URL and
+Gitea's allow entry all take it from here. It takes any context, so Gitea's
+additionalConfigFromEnvs can include it.
+*/}}
+{{- define "infrared.apiEventsPort" -}}
+18091
+{{- end }}
+
+{{/*
+Whether Gitea's events reach the API (gitea.events.enabled): "true" or empty.
+It fails a render that asks for them without the Gitea this chart runs.
+*/}}
+{{- define "infrared.giteaEvents" -}}
+{{- if .Values.gitea.events.enabled }}
+{{- if not .Values.gitea.enabled }}
+{{- fail "gitea.events.enabled needs gitea.enabled: the events come from the Gitea this chart runs" }}
+{{- end }}
+{{- true }}
+{{- end }}
+{{- end }}
+
+{{/*
+Where the operator tells Gitea to deliver (INFRARED_GITEA_EVENTS_URL): the
+API's Service on its events port, without a trailing slash.
+*/}}
+{{- define "infrared.giteaEventsURL" -}}
+{{- printf "http://%s.%s.svc.cluster.local:%s" (include "infrared.componentName" (dict "root" . "component" "api")) .Release.Namespace (include "infrared.apiEventsPort" .) }}
+{{- end }}
+
 {{/* Name of the MCP token Secret. */}}
 {{- define "infrared.mcpAccessSecret" -}}
 {{- default (printf "%s-mcp-access" (include "infrared.fullname" .)) .Values.mcp.access.existingSecret }}

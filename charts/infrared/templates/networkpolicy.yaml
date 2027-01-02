@@ -16,8 +16,9 @@ release namespace's part:
                           carries files (ADR 0103), as runner pods or through
                           Agent Substrate's atenet-egress, the edge (zones' sign-in checks: Envoy's
                           pods, or Traefik's), Alertmanager (its webhooks) and
-                          Grafana (its sign-in) on 8080, and vmagent on the
-                          metrics port
+                          Grafana (its sign-in) on 8080, vmagent on the
+                          metrics port, and with gitea.events.enabled Gitea's
+                          pods on the events port
   infrared-zone-snapshot  a zone snapshot, which runs a tenant's page in headless
                           Chrome here, reaches DNS, the zones and the internet
                           outside the private ranges alone; each zone admits
@@ -187,6 +188,17 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.api.metricsPort }}
+    {{- if include "infrared.giteaEvents" . }}
+    # Gitea's pods, on the events port alone (gitea.events.enabled).
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: gitea
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - protocol: TCP
+          port: {{ include "infrared.apiEventsPort" . }}
+    {{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

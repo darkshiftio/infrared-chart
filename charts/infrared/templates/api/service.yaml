@@ -18,3 +18,10 @@ spec:
       port: {{ .Values.api.metricsPort }}
       targetPort: metrics
       protocol: TCP
+    {{- if include "infrared.giteaEvents" . }}
+    # Gitea's events (gitea.events.enabled).
+    - name: events
+      port: {{ include "infrared.apiEventsPort" . }}
+      targetPort: events
+      protocol: TCP
+    {{- end }}

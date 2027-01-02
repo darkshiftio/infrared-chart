@@ -1075,6 +1075,22 @@ spec:
                 required:
                 - command
                 type: object
+              forgeMove:
+                description: |-
+                  ForgeMove marks that a person moved the Product's forge by hand: from is
+                  where it ran before. Nothing acts on it. It is set in the edit that moves
+                  providerRef, and cleared when the move's window ends.
+                properties:
+                  from:
+                    description: 'From is the forge the Product ran on before the
+                      move: github or gitea.'
+                    enum:
+                    - github
+                    - gitea
+                    type: string
+                required:
+                - from
+                type: object
               gates:
                 description: |-
                   Gates says which of the three human gates the Product's work stops at
@@ -1396,7 +1412,9 @@ spec:
                   Product's repos: github or gitea. Empty means the org's forge (gitea when
                   the org has one, else github). It lets an org with two forges, such as a
                   platform org on Gitea that also connected a GitHub organization, keep
-                  each Product on one of them. It cannot change once set.
+                  each Product on one of them. It is never added or removed, and its name
+                  changes only in an edit that sets spec.forgeMove; infrared-api refuses any
+                  change to it.
                 properties:
                   name:
                     minLength: 1
@@ -1687,10 +1705,30 @@ spec:
               rule: '!has(self.delivery) || self.repos.all(r, !has(r.deploy) || r.deploy
                 || r.name != (has(self.delivery.repo) && self.delivery.repo != ''''
                 ? self.delivery.repo : self.repos[0].name))'
-            - message: 'providerRef cannot change: its kpack Image, Releases and runs
-                name the forge its repos live on; recreate the Product to move it'
-              rule: has(oldSelf.providerRef) == has(self.providerRef) && (!has(self.providerRef)
-                || self.providerRef.name == oldSelf.providerRef.name)
+            - message: 'providerRef cannot be added or removed: its kpack Image, Releases
+                and runs name the forge its repos live on; recreate the Product to
+                change whether it names one'
+              rule: has(oldSelf.providerRef) == has(self.providerRef)
+            - message: providerRef.name changes only in an edit that sets spec.forgeMove,
+                which says which forge the Product leaves
+              rule: '!(has(self.providerRef) && has(oldSelf.providerRef)) || self.providerRef.name
+                == oldSelf.providerRef.name || has(self.forgeMove)'
+            - message: 'spec.forgeMove needs spec.providerRef: a Product that names
+                no forge follows its org''s'
+              rule: '!has(self.forgeMove) || has(self.providerRef)'
+            - message: spec.forgeMove is added only in the edit that moves providerRef,
+                and its from is the forge providerRef named before
+              rule: '!has(self.forgeMove) || has(oldSelf.forgeMove) || (has(self.providerRef)
+                && has(oldSelf.providerRef) && self.providerRef.name != oldSelf.providerRef.name
+                && self.forgeMove.from == oldSelf.providerRef.name)'
+            - message: 'spec.forgeMove.from cannot change: clear spec.forgeMove once
+                the move ends, and set it again for another'
+              rule: '!(has(self.forgeMove) && has(oldSelf.forgeMove)) || self.forgeMove.from
+                == oldSelf.forgeMove.from'
+            - message: 'spec.forgeMove is removed only in an edit that keeps providerRef:
+                move providerRef first, with the marker kept, then clear it'
+              rule: has(self.forgeMove) || !has(oldSelf.forgeMove) || (has(self.providerRef)
+                && has(oldSelf.providerRef) && self.providerRef.name == oldSelf.providerRef.name)
             - message: 'the platform Product (kind platform, or a zone whose target
                 is controlPlane) takes no approveWithoutReview: its work gate always
                 waits for a person'

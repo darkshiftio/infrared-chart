@@ -82,7 +82,7 @@ install_gcs=(-f "$chart/ci/ghcr-values.yaml" -f "$chart/ci/install-values.yaml"
   --set backup.postgres.archive=false)
 
 step "helm lint"
-for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml ci/billing-values.yaml ci/address-blocks-values.yaml ci/visitor-limit-values.yaml; do
+for v in "" ci/digests-values.yaml ci/adopted-values.yaml ci/ecr-values.yaml ci/extensions-values.yaml ci/extensions-shared-values.yaml ci/extensions-own-values.yaml ci/ghcr-values.yaml ci/stores-adopted-values.yaml ci/registry-token-values.yaml ci/aws-values.yaml ci/flags-values.yaml ci/client-address-proof-values.yaml ci/storage-layout-values.yaml ci/media-object-store-values.yaml ci/gcs-object-store-values.yaml ci/security-evidence-values.yaml ci/mcp-shared-public-values.yaml ci/billing-values.yaml ci/address-blocks-values.yaml ci/visitor-limit-values.yaml; do
   if helm lint --strict "$chart" ${v:+-f "$chart/$v"} >"$out/lint.log" 2>&1; then
     ok "lint ${v:-defaults}"
   else
@@ -318,6 +318,9 @@ helm template infrared "$chart" -n infrared -f "$chart/ci/media-object-store-val
 # ...and with the media volume left out of the API's pod (summaryvideo.storage.mount, workspace TODO 678).
 helm template infrared "$chart" -n infrared -f "$chart/ci/media-object-store-values.yaml" \
   --set summaryvideo.storage.mount=false >"$out/media-unmounted.yaml"
+# The stores' objects outside the cluster (stores.objectStore), and a restore of such an install.
+helm template infrared "$chart" -n infrared -f "$chart/ci/gcs-object-store-values.yaml" >"$out/gcs-object-store.yaml"
+helm template infrared "$chart" -n infrared -f "$chart/ci/gcs-object-store-values.yaml" --set restore.enabled=true >"$out/gcs-object-store-restore.yaml"
 # A request the org's policy forbids ends Declined by default; false keeps DECLINE handled as
 # BLOCK (operator.declinedOutcomes, ADR 0076).
 helm template infrared "$chart" -n infrared --set operator.declinedOutcomes=false >"$out/declined-outcomes.yaml"
@@ -365,7 +368,7 @@ envs() {
 }
 for f in defaults digests ecr ghcr install ghcr-adopted stores-adopted gitea gitea-adopted backups backups-adopted backups-gcs restore restore-point restore-gcs \
     test-actors test-actors-adopted test-actors-named single-node single-node-adopted single-node-no-stores move-issues security-evidence security-evidence-off security-evidence-no-platform security-evidence-platform-alone security-evidence-retry-alone security-evidence-grype-copy-alone bedrock anthropic-federation step-mcp-credentials step-mcp-alone mcp-tools-listed mcp-servers gitea-steps-user gitea-steps-user-nogitea gitea-review-user gitea-review-steps-user gitea-review-user-nogitea actors actors-hosts actors-elastic external-zones preview-fallback follow-ups read-org-repos supersede-waiting-runs agent-issues-skip-triage agent-gate approve-without-review gitea-go-modules valkey live-scene live-scene-no-videos illustrations illustrations-no-videos declined-outcomes dead-letter-expiry-off support-desk support-research support-fixes support-settle metrics-storage \
-    storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store media-unmounted \
+    storage-layout storage-layout-no-stores storage-layout-window storage-layout-window-off media-both media-object-store media-unmounted gcs-object-store \
     code-index code-index-install code-index-adopted registry-token registry-token-adopted aws aws-irsa aws-adopted runner-tools telemetry no-plane callers mcp-shared-public; do envs "$f"; done
 # secret <render> <Secret> <key>: that key of that Secret, decoded.
 secret() {
@@ -885,6 +888,31 @@ check media-unmounted.env "storage.mount false: the API is told of no media fold
 check media-unmounted.yaml "storage.mount false: the API is placed anywhere" '^            topologyKey: kubernetes\.io/hostname$' 0
 check media-unmounted.yaml "storage.mount false: the API rolls with no pod down" '^      maxUnavailable: 0$' 1
 check media-unmounted.yaml "storage.mount false: the media volume's claim stays" '^  name: infrared-media$' 1
+# stores.objectStore.provider: the API and the operator get the provider and the two
+# buckets, and nothing of the store in the cluster: no endpoint, no key, no media volume.
+store_env() { # store_env <render> <component>: what that Deployment is told of the object store, one a line
+  yq -r "select(.kind == \"Deployment\" and .metadata.name == \"infrared-$2\") | .spec.template.spec.containers[0].env[]
+    | select(.name | test(\"^INFRARED_(OBJECT_STORE_|MEDIA_|REGISTRY_BUCKET|STORAGE_READER_)\")) | .name + \"=\" + (.value // \"a Secret\")" "$out/$1.yaml"
+}
+if [[ "$(store_env gcs-object-store api)" == "INFRARED_MEDIA_STORE=objectStore
+INFRARED_OBJECT_STORE_PROVIDER=gcs
+INFRARED_MEDIA_BUCKET=acme-infrared-media
+INFRARED_REGISTRY_BUCKET=acme-infrared-registry" ]] \
+  && [[ "$(store_env gcs-object-store operator)" == "INFRARED_OBJECT_STORE_PROVIDER=gcs
+INFRARED_OBJECT_STORE_BUCKET_REGISTRY=acme-infrared-registry
+INFRARED_OBJECT_STORE_BUCKET_MEDIA=acme-infrared-media
+INFRARED_MEDIA_STORE=objectStore" ]]; then
+  ok "objectStore gcs: the API and the operator get the provider and both buckets, no endpoint and no key"
+else bad "objectStore gcs: the API gets $(store_env gcs-object-store api | tr '\n' ' '), the operator $(store_env gcs-object-store operator | tr '\n' ' ')"; fi
+check gcs-object-store.yaml "objectStore gcs: nothing names the store in the cluster, its Secrets or an S3 key" 'seaweedfs|infrared-media-s3|infrared-storage-reader-s3|AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)' 0
+check gcs-object-store.yaml "objectStore gcs: no media volume, no claim of one, and the API on any node" '^  name: infrared-media$|^            topologyKey: kubernetes\.io/hostname$|INFRARED_MEDIA_DIR' 0
+check defaults.yaml "no object store outside the cluster by default" 'INFRARED_(OBJECT_STORE_|MEDIA_BUCKET|REGISTRY_BUCKET)' 0
+check media-object-store.yaml "the stores' own bucket media is no object store outside the cluster" 'INFRARED_(OBJECT_STORE_|MEDIA_BUCKET|REGISTRY_BUCKET)' 0
+if [[ "$(yq -o=json -I=0 'select(.kind == "Job" and .metadata.name == "infrared-restore") | .spec.template.spec
+    | [(.initContainers // [] | length), [.volumes[].name], [.containers[0].volumeMounts[].name], [.containers[0].env[] | select(.name == "INFRARED_OBJECT_STORE_PROVIDER") | .value]]' \
+    "$out/gcs-object-store-restore.yaml" | grep -vx '\[\]')" == '[0,["identity","tmp"],["identity","tmp"],["gcs"]]' ]]; then
+  ok "objectStore gcs: a restore has no Postgres sidecar and no volume for its dumps, and knows the provider"
+else bad "objectStore gcs: the restore's Job still waits for a Postgres, or is not told the provider"; fi
 has defaults.env "a request the policy forbids ends Declined by default" 'INFRARED_DECLINED_OUTCOMES="true"'
 check declined-outcomes.env "DECLINE handled as BLOCK with declinedOutcomes false" '^INFRARED_DECLINED_OUTCOMES=' 0
 has defaults.env "a dead-lettered run nobody retried expires by default" 'INFRARED_DEAD_LETTER_EXPIRY="true"'
@@ -1845,6 +1873,22 @@ else bad "infrared-license's license is not the licence, trimmed"; fi
 check license-existing.yaml "license.existingSecret renders no licence Secret" '^  name: infrared-license$' 0
 check license-existing.yaml "license.existingSecret is handed to the API and the operator" '^            - name: INFRARED_LICENSE_SECRET$' 2
 check license-existing.yaml "as the Secret's name" '^              value: "ci-license"$' 2
+gcs_store=(--set "stores.enabled=true,stores.objectStore.provider=gcs,stores.objectStore.buckets.registry=acme-registry,stores.objectStore.buckets.media=acme-media")
+refuse "an object store outside the cluster without the media bucket fails" \
+  "stores.objectStore.provider gcs needs stores.objectStore.buckets.registry and stores.objectStore.buckets.media" \
+  "${gcs_store[@]}" --set stores.objectStore.buckets.media=
+refuse "...and without the registry bucket" \
+  "stores.objectStore.provider gcs needs stores.objectStore.buckets.registry and stores.objectStore.buckets.media" \
+  "${gcs_store[@]}" --set stores.objectStore.buckets.registry=
+refuse "...and without the stores" "stores.objectStore.provider needs stores.enabled" "${gcs_store[@]}" --set stores.enabled=false
+refuse "...and with summaryvideo.store both" "summaryvideo.store both copies between" "${gcs_store[@]}" --set summaryvideo.store=both
+refuse "...and with an archive of the Postgres it has not" "backup.postgres.archive archives the platform's Postgres" \
+  "${gcs_store[@]}" --set backup.postgres.archive=true
+refuse "...and with the stores' org layout, a move inside SeaweedFS" "stores.orgLayout.enabled and stores.policies.enabled move and delete files in SeaweedFS" \
+  "${gcs_store[@]}" --set stores.orgLayout.enabled=true
+refuse "...and with the agents on Agent Substrate, which is left out" "runner.actors.enabled runs agents on Agent Substrate" \
+  "${gcs_store[@]}" --set runner.actors.enabled=true
+refuse "a provider the chart does not know fails" "value must be one of" "${gcs_store[@]}" --set stores.objectStore.provider=s3
 refuse "summaryvideo.storage.mount false fails while the volume keeps the media" \
   "summaryvideo.storage.mount false leaves the API without its media volume, and summaryvideo.store volume keeps" \
   --set summaryvideo.storage.mount=false
@@ -4631,7 +4675,7 @@ done
 # --- end of Gitea's events.
 
 step "kubeconform"
-for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store media-unmounted actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks valkey gitea-go-modules managed-workstations agent-image agent-image-ghcr umbrella-agent; do
+for f in defaults role-images digests adopted other ecr extensions extensions-shared extensions-own ghcr install ghcr-adopted stores-adopted backup-key gitea gitea-adopted backups backups-nogitea backups-adopted backups-gcs restore restore-point restore-gcs code-index code-index-install registry-token registry-token-adopted aws aws-irsa aws-adopted cloud-gcp cloud-irsa cloud-ec2 cloud-web registry-creds sign-in sign-in-install identity gitea-oidc gitea-oidc-no-sign-in-url gitea-localred flags network-policies network-policies-gitea registry-pulls tenancy tenancy-bare runtime-class caps caps-minutes agent-reach support-chat support-chat-key storage-layout media-both media-object-store gcs-object-store gcs-object-store-restore media-unmounted actors actors-hosts actors-elastic metrics-door metrics-clients metrics-enforced metrics-clients-write metrics-clients-actors node-exporter-auth install-conformance install-conformance-ghcr umbrella-drill-on private-edge private-edge-adopted slot-groups edge-nodes edge-nodes-full edge-nodes-registry address-blocks valkey gitea-go-modules managed-workstations agent-image agent-image-ghcr umbrella-agent; do
   if kubeconform -strict -ignore-missing-schemas -summary "$out/$f.yaml"; then ok "kubeconform $f"
   else bad "kubeconform $f"; fi
 done

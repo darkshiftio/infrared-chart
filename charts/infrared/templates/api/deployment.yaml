@@ -4,7 +4,8 @@
 {{- if and (include "infrared.edgeProofOn" .) (not .Values.api.clientAddressHeader) }}
 {{- fail "api.clientAddressProof.enabled needs api.clientAddressHeader: the edge's proof says when the API may believe that header, such as CF-Connecting-IP behind Cloudflare, and none is named" }}
 {{- end }}
-{{- $store := .Values.summaryvideo.store | default "volume" }}
+{{- $objectStore := include "infrared.objectStore" . }}
+{{- $store := include "infrared.mediaStore" . }}
 {{- if and (ne $store "volume") (not .Values.stores.enabled) }}
 {{- fail (printf "summaryvideo.store %s keeps the videos and pictures in the stores' bucket media, which needs stores.enabled (infrared-docs-internal ADR 0087 D4); volume keeps them on the API's own volume" $store) }}
 {{- end }}
@@ -12,8 +13,9 @@
 {{- fail (printf "summaryvideo.store %s copies the API's media volume into the bucket media, and summaryvideo.enabled is false: there is no volume and no video; set summaryvideo.store back to volume" $store) }}
 {{- end }}
 {{- /* Whether the API's pod has the media volume: unless summaryvideo.storage.mount
-is false, which leaves the API's files in the bucket media alone. */}}
-{{- $mountMedia := and .Values.summaryvideo.enabled (ne (toString .Values.summaryvideo.storage.mount) "false") }}
+is false, which leaves the API's files in the bucket media alone, or they are in
+an object store outside the cluster (stores.objectStore). */}}
+{{- $mountMedia := and .Values.summaryvideo.enabled (not $objectStore) (ne (toString .Values.summaryvideo.storage.mount) "false") }}
 {{- if and .Values.summaryvideo.enabled (not $mountMedia) (ne $store "objectStore") }}
 {{- fail (printf "summaryvideo.storage.mount false leaves the API without its media volume, and summaryvideo.store %s keeps the videos and pictures on it: move them into the stores' bucket media first, with both until every file is verified there, then objectStore (infrared-docs-internal ADR 0087 D7)" $store) }}
 {{- end }}
@@ -396,6 +398,7 @@ spec:
             # The API serves every file itself, never at a presigned URL.
             - name: INFRARED_MEDIA_STORE
               value: {{ $store | quote }}
+            {{- if not $objectStore }}
             - name: INFRARED_MEDIA_S3_ENDPOINT
               value: "http://seaweedfs-s3.stores.svc:8333"
             - name: INFRARED_MEDIA_S3_BUCKET
@@ -416,7 +419,19 @@ spec:
                   optional: true
             {{- end }}
             {{- end }}
-            {{- if .Values.stores.enabled }}
+            {{- end }}
+            {{- if $objectStore }}
+            # The stores' objects outside the cluster (stores.objectStore): the
+            # API keeps its videos and pictures in the media bucket, and reads
+            # the registry's for the storage views, as its own ServiceAccount
+            # (Workload Identity), with no endpoint and no key.
+            - name: INFRARED_OBJECT_STORE_PROVIDER
+              value: {{ $objectStore | quote }}
+            - name: INFRARED_MEDIA_BUCKET
+              value: {{ .Values.stores.objectStore.buckets.media | quote }}
+            - name: INFRARED_REGISTRY_BUCKET
+              value: {{ .Values.stores.objectStore.buckets.registry | quote }}
+            {{- else if .Values.stores.enabled }}
             # The S3 identity storage-reader's key, which the gitops template
             # copies here: List on each bucket, for the storage views' figures
             # by org and their listings where the filer refuses the API (ADR

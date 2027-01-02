@@ -297,6 +297,15 @@ The Helm chart for Infrared (`charts/infrared`), published to
   claim kept, until `summaryvideo.storage.mount` is false (workspace TODO 678):
   then no volume, no `INFRARED_MEDIA_DIR` and no node affinity, the claim still
   rendered, and the render fails under any other store.
+- The stores' objects outside the cluster (`stores.objectStore`, provider `gcs`;
+  `s3` is reserved and refused): `INFRARED_OBJECT_STORE_PROVIDER` on the operator,
+  the API and the restore's Job, `INFRARED_OBJECT_STORE_BUCKET_REGISTRY` and
+  `INFRARED_OBJECT_STORE_BUCKET_MEDIA` on the operator, `INFRARED_MEDIA_BUCKET`
+  and `INFRARED_REGISTRY_BUCKET` on the API, rendered only with a provider, and
+  then no `INFRARED_MEDIA_S3_*`, no `INFRARED_STORAGE_READER_S3_*`, no media
+  volume or claim, `INFRARED_MEDIA_STORE` `objectStore`, and a restore with no
+  Postgres sidecar. No key is a value or a Secret here: the ServiceAccounts'
+  grants are the bucket owner's.
 - infrared-docs-internal `docs/home-defense.md` step 5, the metrics' door:
   env `INFRARED_METRICS_AUTH` (`observability.metricsAuth.stage`) and
   `INFRARED_METRICS_TOKEN_AUDIENCE` (`.audience`) on the operator, rendered

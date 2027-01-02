@@ -625,6 +625,9 @@ spec.backup from it, beside the bucket.
 {{- if eq (include "infrared.backupProvider" .) "gcs" }}
 {{- fail "backup.postgres.archive is not offered with Google Cloud Storage yet: Barman writes its WAL archive through S3 with a key, which gcs has none of" }}
 {{- end }}
+{{- if include "infrared.objectStore" . }}
+{{- fail "backup.postgres.archive archives the platform's Postgres, and with stores.objectStore.provider there is none" }}
+{{- end }}
 {{- $_ := set $out "postgres" (dict "archive" true) }}{{ end }}
 {{- if $out }}{{ toJson $out }}{{ end }}
 {{- end }}
@@ -642,6 +645,47 @@ set; empty when none is.
 {{- with $r.gcInterval }}{{ $_ := set $out "gcInterval" . }}{{ end }}
 {{- with $r.gcDelay }}{{ $_ := set $out "gcDelay" . }}{{ end }}
 {{- if $out }}{{ toJson $out }}{{ end }}
+{{- end }}
+
+{{/*
+The object store outside the cluster (stores.objectStore.provider), or empty for
+SeaweedFS in the cluster. It checks what a provider needs, and fails the render
+without it.
+*/}}
+{{- define "infrared.objectStore" -}}
+{{- $o := .Values.stores.objectStore | default dict }}
+{{- $b := $o.buckets | default dict }}
+{{- with $o.provider }}
+{{- if not $.Values.stores.enabled }}
+{{- fail "stores.objectStore.provider needs stores.enabled: it says where the stores' objects are" }}
+{{- end }}
+{{- if not (and $b.registry $b.media) }}
+{{- fail (printf "stores.objectStore.provider %s needs stores.objectStore.buckets.registry and stores.objectStore.buckets.media: the buckets for the registry's images and for the API's videos and pictures" .) }}
+{{- end }}
+{{- if or $.Values.stores.orgLayout.enabled $.Values.stores.policies.enabled }}
+{{- fail "stores.orgLayout.enabled and stores.policies.enabled move and delete files in SeaweedFS, and with stores.objectStore.provider there is none: leave both off (registry.retention still applies)" }}
+{{- end }}
+{{- if $.Values.runner.actors.enabled }}
+{{- fail "runner.actors.enabled runs agents on Agent Substrate, which keeps its snapshots in SeaweedFS and its records in the platform's Postgres, and with stores.objectStore.provider there is neither" }}
+{{- end }}
+{{- . }}
+{{- end }}
+{{- end }}
+
+{{/*
+Where the API keeps the videos and pictures (INFRARED_MEDIA_STORE):
+summaryvideo.store, or with an object store outside the cluster objectStore, its
+media bucket alone, and volume, which renders nothing, without summary videos.
+*/}}
+{{- define "infrared.mediaStore" -}}
+{{- $store := .Values.summaryvideo.store | default "volume" }}
+{{- if include "infrared.objectStore" . }}
+{{- if eq $store "both" }}
+{{- fail "summaryvideo.store both copies between the API's volume and the stores' bucket media in the cluster, and with stores.objectStore.provider there is neither: leave it unset or set it to objectStore" }}
+{{- end }}
+{{- $store = ternary "objectStore" "volume" .Values.summaryvideo.enabled }}
+{{- end }}
+{{- $store }}
 {{- end }}
 
 {{/*

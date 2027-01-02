@@ -12,9 +12,12 @@ Complete), when it deletes this Job, its ClusterRoleBinding and the Secret
 infrared-backup-identity. So every right the Job has is in the one binding,
 some of them limited by name; the ClusterRole and the ServiceAccount stay,
 inert. Argo CD never renders any of this: the gitops repo carries no restore.
+With stores.objectStore.provider the install has no Postgres: no backup of it
+holds a dump, so the Job has no sidecar and no volume for one.
 */}}
 {{- with include "infrared.restore" . }}
 {{- $restore := . }}
+{{- $objectStore := include "infrared.objectStore" $ }}
 {{- $ctx := dict "root" $ "component" "restore" }}
 apiVersion: v1
 kind: ServiceAccount
@@ -111,6 +114,7 @@ spec:
         fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
+      {{- if not $objectStore }}
       initContainers:
         # The Postgres step, a native sidecar (restartPolicy Always): it runs
         # beside the restore container and is stopped when that one ends, so
@@ -217,6 +221,7 @@ spec:
               mountPath: /restore/postgres
             - name: tmp
               mountPath: /tmp
+      {{- end }}
       containers:
         - name: restore
           image: {{ include "infrared.operatorImage" $ }}
@@ -235,6 +240,12 @@ spec:
               value: {{ $restore | quote }}
             - name: INFRARED_BACKUP
               value: {{ include "infrared.backup" $ | quote }}
+            {{- with $objectStore }}
+            # The stores' objects never left this provider (stores.objectStore):
+            # the restore asks for no run of the buckets' mirror.
+            - name: INFRARED_OBJECT_STORE_PROVIDER
+              value: {{ . | quote }}
+            {{- end }}
             {{- /* Google Cloud Storage takes no key: the Job's ServiceAccount
             infrared-restore is the identity, granted the bucket's role outside
             Infrared. */}}
@@ -276,8 +287,10 @@ spec:
             - name: identity
               mountPath: /var/run/infrared/backup-identity
               readOnly: true
+            {{- if not $objectStore }}
             - name: postgres-restore
               mountPath: /restore/postgres
+            {{- end }}
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -289,12 +302,14 @@ spec:
             secretName: infrared-backup-identity
             optional: true
             defaultMode: 0440
+        {{- if not $objectStore }}
         # The decrypted dumps and the .pgpass, shared by the two containers
         # above, in memory and never on a disk; gone with the pod.
         - name: postgres-restore
           emptyDir:
             medium: Memory
             sizeLimit: 512Mi
+        {{- end }}
         - name: tmp
           emptyDir:
             sizeLimit: 2Gi

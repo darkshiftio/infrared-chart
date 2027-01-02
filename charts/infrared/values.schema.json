@@ -1764,6 +1764,34 @@
           "type": "boolean",
           "description": "With enabled, the object store runs on the cluster's one node, every file written once (INFRARED_STORES_SINGLE_NODE)."
         },
+        "objectStore": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Where the stores' objects are: with a provider, in two buckets outside the cluster instead of SeaweedFS. Needs enabled.",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["", "gcs"],
+              "description": "Empty: SeaweedFS in the cluster; gcs: Google Cloud Storage, by Workload Identity with no key (INFRARED_OBJECT_STORE_PROVIDER)."
+            },
+            "buckets": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "registry": {
+                  "type": "string",
+                  "pattern": "^([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$",
+                  "description": "The bucket Zot keeps images in; required with a provider."
+                },
+                "media": {
+                  "type": "string",
+                  "pattern": "^([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$",
+                  "description": "The bucket the API keeps videos and pictures in; required with a provider."
+                }
+              }
+            }
+          }
+        },
         "orgLayout": {
           "type": "object",
           "additionalProperties": false,

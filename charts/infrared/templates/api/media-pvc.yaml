@@ -1,4 +1,4 @@
-{{- if .Values.summaryvideo.enabled }}
+{{- if and .Values.summaryvideo.enabled (not (include "infrared.objectStore" .)) }}
 {{- /* Summary videos the API keeps (summaryvideo.enabled). */}}
 apiVersion: v1
 kind: PersistentVolumeClaim
